@@ -58,7 +58,7 @@ public class SwordCutter : MonoBehaviour
     // 同じ対象を二重に切らないためのガード。
     // Object.Destroy は遅延実行（フレーム終端）なので、消える前に OnTriggerStay 等が
     // 再度切ってしまうのを防ぐ。
-    readonly HashSet<int> alreadyCut = new HashSet<int>();
+    readonly HashSet<EntityId> alreadyCut = new HashSet<EntityId>();
 
     // 最後に切断に成功した時刻。クールダウン判定に使う。
     float lastCutTime = -999f;
