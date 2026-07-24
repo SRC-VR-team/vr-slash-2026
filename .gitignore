@@ -69,3 +69,10 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Unity Android build intermediates (CMake/Ninja). ローカルの絶対パスを含むため共有しない
+/.utmp/
+
+# Meta XR SDK がビルド時に自動生成する設定。環境ごとに変わるため共有しない
+/[Aa]ssets/[Rr]esources/OVRBuildConfig.asset
+/[Aa]ssets/[Rr]esources/OVRBuildConfig.asset.meta
