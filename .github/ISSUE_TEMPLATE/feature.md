@@ -1,7 +1,7 @@
 ---
-name: 機能追加              ← 選択画面に出るボタン名
-about: 新しい機能を実装する    ← その説明文
-labels: type:feature       ← 自動で付くラベル（今回は不要）
+name: 機能追加              
+about: 新しい機能を実装する 
+labels: type:feature       
 ---
 
                           ↓ ここから下が本文に入る
