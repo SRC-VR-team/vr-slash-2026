@@ -1,0 +1,11 @@
+# 自分たちが書くコードだけ整形する。
+# Assets/ 直下には Oculus SDK など取り込んだアセットが入っているため、
+# 全部を対象にすると他人のコードまで書き換わって差分が爆発する。
+
+*
+!Assets/_Project/Scripts/
+!Assets/_Project/Scripts/**
+
+# 取り込んだサンプル・外部由来のコードは除外する
+Assets/_Project/Scripts/Player/MeshCut.cs
+Assets/_Project/Scripts/Player/MeshCutExample.cs
