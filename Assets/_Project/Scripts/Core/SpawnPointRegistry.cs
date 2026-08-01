@@ -24,22 +24,22 @@ public interface ISpawnPoint
 /// </summary>
 public static class SpawnPointRegistry
 {
-    private static readonly List<ISpawnPoint> Points = new List<ISpawnPoint>();
-    private static readonly List<ISpawnPoint> Buffer = new List<ISpawnPoint>();
+    private static readonly List<ISpawnPoint> _points = new List<ISpawnPoint>();
+    private static readonly List<ISpawnPoint> _buffer = new List<ISpawnPoint>();
 
     public static void Register(ISpawnPoint point)
     {
-        if (point == null || Points.Contains(point))
+        if (point == null || _points.Contains(point))
         {
             return;
         }
 
-        Points.Add(point);
+        _points.Add(point);
     }
 
     public static void Unregister(ISpawnPoint point)
     {
-        Points.Remove(point);
+        _points.Remove(point);
     }
 
     /// <summary>
@@ -48,15 +48,15 @@ public static class SpawnPointRegistry
     /// </summary>
     public static IReadOnlyList<ISpawnPoint> GetByWave(int waveId)
     {
-        Buffer.Clear();
-        for (int i = 0; i < Points.Count; i++)
+        _buffer.Clear();
+        for (int i = 0; i < _points.Count; i++)
         {
-            if (Points[i] != null && Points[i].WaveId == waveId)
+            if (_points[i] != null && _points[i].WaveId == waveId)
             {
-                Buffer.Add(Points[i]);
+                _buffer.Add(_points[i]);
             }
         }
 
-        return Buffer;
+        return _buffer;
     }
 }

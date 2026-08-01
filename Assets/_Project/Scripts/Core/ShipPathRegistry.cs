@@ -26,7 +26,7 @@ public sealed class ShipPathSegment
 /// </summary>
 public static class ShipPathRegistry
 {
-    private static readonly Dictionary<int, ShipPathSegment> Segments =
+    private static readonly Dictionary<int, ShipPathSegment> _segments =
         new Dictionary<int, ShipPathSegment>();
 
     public static void Register(int stageId, ShipPathSegment segment)
@@ -36,17 +36,17 @@ public static class ShipPathRegistry
             return;
         }
 
-        Segments[stageId] = segment;
+        _segments[stageId] = segment;
     }
 
     public static void Unregister(int stageId)
     {
-        Segments.Remove(stageId);
+        _segments.Remove(stageId);
     }
 
     /// <summary>該当ステージの経路。無ければ null（Sandbox で Stage が無くても落ちない）。</summary>
     public static ShipPathSegment GetSegment(int stageId)
     {
-        return Segments.TryGetValue(stageId, out var segment) ? segment : null;
+        return _segments.TryGetValue(stageId, out var segment) ? segment : null;
     }
 }

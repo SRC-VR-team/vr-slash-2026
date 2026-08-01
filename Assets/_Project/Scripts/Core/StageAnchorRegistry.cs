@@ -20,21 +20,21 @@ public enum StageAnchorId
 /// </summary>
 public static class StageAnchorRegistry
 {
-    private static readonly Dictionary<StageAnchorId, Pose> Anchors =
+    private static readonly Dictionary<StageAnchorId, Pose> _anchors =
         new Dictionary<StageAnchorId, Pose>();
 
     public static void Register(StageAnchorId id, Pose pose)
     {
-        Anchors[id] = pose;
+        _anchors[id] = pose;
     }
 
     public static void Unregister(StageAnchorId id)
     {
-        Anchors.Remove(id);
+        _anchors.Remove(id);
     }
 
     public static bool TryGet(StageAnchorId id, out Pose pose)
     {
-        return Anchors.TryGetValue(id, out pose);
+        return _anchors.TryGetValue(id, out pose);
     }
 }
