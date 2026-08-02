@@ -7,7 +7,8 @@ using UnityEngine;
 /// </summary>
 public sealed class ScoreSystem : MonoBehaviour, IGameStateResettable
 {
-    [SerializeField] private ComboSystem _comboSystem;
+    [SerializeField]
+    private ComboSystem _comboSystem;
 
     public static event Action<int> OnScoreChanged;
 
@@ -25,9 +26,7 @@ public sealed class ScoreSystem : MonoBehaviour, IGameStateResettable
     }
 
     /// <summary>ステージ開始時。スコアはセッション単位なのでここでは戻さない。</summary>
-    public void ResetStage()
-    {
-    }
+    public void ResetStage() { }
 
     /// <summary>Title に戻るとき。</summary>
     public void ResetSession()
@@ -40,9 +39,10 @@ public sealed class ScoreSystem : MonoBehaviour, IGameStateResettable
     {
         if (_comboSystem == null)
         {
-            _comboSystem = GetComponentInParent<GameManager>() != null
-                ? GetComponentInParent<GameManager>().GetComponentInChildren<ComboSystem>(true)
-                : null;
+            _comboSystem =
+                GetComponentInParent<GameManager>() != null
+                    ? GetComponentInParent<GameManager>().GetComponentInChildren<ComboSystem>(true)
+                    : null;
         }
     }
 }

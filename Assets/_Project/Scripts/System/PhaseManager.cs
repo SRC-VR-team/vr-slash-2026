@@ -24,10 +24,12 @@ using UnityEngine;
 public sealed class PhaseManager : MonoBehaviour
 {
     /// <summary>Cleared の尺（秒）。コード変更なしで調整できるようにする。</summary>
-    [SerializeField] private float _clearedSeconds = 4f;
+    [SerializeField]
+    private float _clearedSeconds = 4f;
 
     /// <summary>GameOver 演出の尺（秒）。</summary>
-    [SerializeField] private float _gameOverSeconds = 3f;
+    [SerializeField]
+    private float _gameOverSeconds = 3f;
 
     public static event Action<GamePhase, GamePhase> OnPhaseChanged;
 
@@ -106,13 +108,11 @@ public sealed class PhaseManager : MonoBehaviour
     private void Update()
     {
         // Cleared / GameOver は演出の尺が過ぎたら自動で次へ。
-        if (Phase == GamePhase.Cleared &&
-            Time.time - _phaseEnteredAt >= _clearedSeconds)
+        if (Phase == GamePhase.Cleared && Time.time - _phaseEnteredAt >= _clearedSeconds)
         {
             SetPhase(GamePhase.Passthrough);
         }
-        else if (Phase == GamePhase.GameOver &&
-                 Time.time - _phaseEnteredAt >= _gameOverSeconds)
+        else if (Phase == GamePhase.GameOver && Time.time - _phaseEnteredAt >= _gameOverSeconds)
         {
             StageId = 1;
             ResetSession();

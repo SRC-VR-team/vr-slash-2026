@@ -17,8 +17,7 @@ public sealed class StageStats
     public float KillRatio => SpawnedCount > 0 ? (float)DefeatedCount / SpawnedCount : 1f;
 
     /// <summary>AliveSeconds の平均。1体をどれだけ早く倒せるか。敵数に依らない。</summary>
-    public float AvgAliveSeconds =>
-        DefeatedCount > 0 ? TotalAliveSeconds / DefeatedCount : 0f;
+    public float AvgAliveSeconds => DefeatedCount > 0 ? TotalAliveSeconds / DefeatedCount : 0f;
 
     public void Clear()
     {
@@ -43,11 +42,17 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
     private const int MaxDifficulty = 7;
 
     /// <summary>初期値。中央から始める。</summary>
-    [SerializeField] private int _initialDifficulty = 4;
+    [SerializeField]
+    private int _initialDifficulty = 4;
 
-    [SerializeField] private float _fastSeconds = 6f;
-    [SerializeField] private int _manyHits = 3;
-    [SerializeField] private int _overwhelmed = 12;
+    [SerializeField]
+    private float _fastSeconds = 6f;
+
+    [SerializeField]
+    private int _manyHits = 3;
+
+    [SerializeField]
+    private int _overwhelmed = 12;
 
     public static event Action<int, int> OnDifficultyChanged;
 
@@ -146,13 +151,19 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
     {
         int delta = 0;
 
-        if (s.DamageTakenCount == 0) delta++;                  // 無傷
-        if (s.KillRatio >= 0.95f) delta++;                     // ほぼ全滅させた
-        if (s.AvgAliveSeconds > 0f && s.AvgAliveSeconds <= _fastSeconds) delta++;  // 処理が速い
+        if (s.DamageTakenCount == 0)
+            delta++; // 無傷
+        if (s.KillRatio >= 0.95f)
+            delta++; // ほぼ全滅させた
+        if (s.AvgAliveSeconds > 0f && s.AvgAliveSeconds <= _fastSeconds)
+            delta++; // 処理が速い
 
-        if (s.DamageTakenCount >= _manyHits) delta--;          // 被弾が多い
-        if (s.KillRatio <= 0.5f) delta--;                      // 半分も倒せていない
-        if (s.PeakAlive >= _overwhelmed) delta--;              // 押し負けている
+        if (s.DamageTakenCount >= _manyHits)
+            delta--; // 被弾が多い
+        if (s.KillRatio <= 0.5f)
+            delta--; // 半分も倒せていない
+        if (s.PeakAlive >= _overwhelmed)
+            delta--; // 押し負けている
 
         return Mathf.Clamp(delta, -1, +1);
     }

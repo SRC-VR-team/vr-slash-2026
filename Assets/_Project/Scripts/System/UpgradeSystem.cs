@@ -35,9 +35,7 @@ public sealed class UpgradeSystem : MonoBehaviour, IGameStateResettable
     }
 
     /// <summary>強化はセッション単位。ステージをまたいでも失わない。</summary>
-    public void ResetStage()
-    {
-    }
+    public void ResetStage() { }
 
     public void ResetSession()
     {

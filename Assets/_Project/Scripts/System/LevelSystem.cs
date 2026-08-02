@@ -8,10 +8,12 @@ using UnityEngine;
 /// </summary>
 public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
 {
-    [SerializeField] private int[] _thresholds = { 100, 250, 500 };
+    [SerializeField]
+    private int[] _thresholds = { 100, 250, 500 };
 
     /// <summary>ゴール到達時のボーナス Exp（＝ステージ生存でレベルアップ）。</summary>
-    [SerializeField] private int _stageClearBonusExp = 50;
+    [SerializeField]
+    private int _stageClearBonusExp = 50;
 
     public static event Action<int, int> OnExpChanged;
 
@@ -24,8 +26,7 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     public int PendingUpgradeChoices { get; private set; }
 
     /// <summary>次のレベルまでの閾値。最大レベルなら現在値を返す。</summary>
-    public int NextThreshold =>
-        Level - 1 < _thresholds.Length ? _thresholds[Level - 1] : Exp;
+    public int NextThreshold => Level - 1 < _thresholds.Length ? _thresholds[Level - 1] : Exp;
 
     public void AddExp(int amount)
     {
@@ -60,9 +61,7 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
         PendingUpgradeChoices = Mathf.Max(0, PendingUpgradeChoices - 1);
     }
 
-    public void ResetStage()
-    {
-    }
+    public void ResetStage() { }
 
     // ゴール到達＝ステージ生存なので、Intermission / Cleared に入った瞬間にボーナスを入れる。
     private void OnEnable()
@@ -77,8 +76,10 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        if (prev == GamePhase.InStage &&
-            (next == GamePhase.Intermission || next == GamePhase.Cleared))
+        if (
+            prev == GamePhase.InStage
+            && (next == GamePhase.Intermission || next == GamePhase.Cleared)
+        )
         {
             AddStageClearBonus();
         }

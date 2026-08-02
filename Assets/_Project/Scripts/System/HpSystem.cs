@@ -7,10 +7,12 @@ using UnityEngine;
 /// </summary>
 public sealed class HpSystem : MonoBehaviour, IGameStateResettable
 {
-    [SerializeField] private float _maxHp = 100f;
+    [SerializeField]
+    private float _maxHp = 100f;
 
     /// <summary>被弾後の無敵時間（秒）。</summary>
-    [SerializeField] private float _invincibleSeconds = 0.5f;
+    [SerializeField]
+    private float _invincibleSeconds = 0.5f;
 
     public static event Action<float, float> OnHpChanged;
 

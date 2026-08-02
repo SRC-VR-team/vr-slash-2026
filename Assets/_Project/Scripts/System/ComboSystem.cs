@@ -8,9 +8,11 @@ using UnityEngine;
 public sealed class ComboSystem : MonoBehaviour, IGameStateResettable
 {
     /// <summary>この値を「超える」と倍率が発動する（combo &gt; 50）。>= と迷うので先に確定させた。</summary>
-    [SerializeField] private int _threshold = 50;
+    [SerializeField]
+    private int _threshold = 50;
 
-    [SerializeField] private float _multiplier = 1.2f;
+    [SerializeField]
+    private float _multiplier = 1.2f;
 
     public static event Action<int, float> OnComboChanged;
 

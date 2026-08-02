@@ -15,14 +15,29 @@ public sealed class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
 
     [Header("子オブジェクトの各 System（同じ Prefab 内なのでドラッグでOK）")]
-    [SerializeField] private ScoreSystem _scoreSystem;
-    [SerializeField] private HpSystem _hpSystem;
-    [SerializeField] private LevelSystem _levelSystem;
-    [SerializeField] private UpgradeSystem _upgradeSystem;
-    [SerializeField] private PhaseManager _phaseManager;
-    [SerializeField] private WaveSystem _waveSystem;
-    [SerializeField] private ComboSystem _comboSystem;
-    [SerializeField] private DifficultySystem _difficultySystem;
+    [SerializeField]
+    private ScoreSystem _scoreSystem;
+
+    [SerializeField]
+    private HpSystem _hpSystem;
+
+    [SerializeField]
+    private LevelSystem _levelSystem;
+
+    [SerializeField]
+    private UpgradeSystem _upgradeSystem;
+
+    [SerializeField]
+    private PhaseManager _phaseManager;
+
+    [SerializeField]
+    private WaveSystem _waveSystem;
+
+    [SerializeField]
+    private ComboSystem _comboSystem;
+
+    [SerializeField]
+    private DifficultySystem _difficultySystem;
 
     // ===== 読み取り専用（pull）===== 実処理は各 System に委譲するだけ
 
@@ -197,13 +212,20 @@ public sealed class GameManager : MonoBehaviour
         Instance = this;
 
         // Sandbox で子を差し替えていても落ちないよう、未設定なら自分の中から拾う。
-        if (_scoreSystem == null) _scoreSystem = GetComponentInChildren<ScoreSystem>(true);
-        if (_hpSystem == null) _hpSystem = GetComponentInChildren<HpSystem>(true);
-        if (_levelSystem == null) _levelSystem = GetComponentInChildren<LevelSystem>(true);
-        if (_upgradeSystem == null) _upgradeSystem = GetComponentInChildren<UpgradeSystem>(true);
-        if (_phaseManager == null) _phaseManager = GetComponentInChildren<PhaseManager>(true);
-        if (_waveSystem == null) _waveSystem = GetComponentInChildren<WaveSystem>(true);
-        if (_comboSystem == null) _comboSystem = GetComponentInChildren<ComboSystem>(true);
+        if (_scoreSystem == null)
+            _scoreSystem = GetComponentInChildren<ScoreSystem>(true);
+        if (_hpSystem == null)
+            _hpSystem = GetComponentInChildren<HpSystem>(true);
+        if (_levelSystem == null)
+            _levelSystem = GetComponentInChildren<LevelSystem>(true);
+        if (_upgradeSystem == null)
+            _upgradeSystem = GetComponentInChildren<UpgradeSystem>(true);
+        if (_phaseManager == null)
+            _phaseManager = GetComponentInChildren<PhaseManager>(true);
+        if (_waveSystem == null)
+            _waveSystem = GetComponentInChildren<WaveSystem>(true);
+        if (_comboSystem == null)
+            _comboSystem = GetComponentInChildren<ComboSystem>(true);
         if (_difficultySystem == null)
             _difficultySystem = GetComponentInChildren<DifficultySystem>(true);
     }

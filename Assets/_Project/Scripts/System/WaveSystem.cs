@@ -7,7 +7,8 @@ using UnityEngine;
 /// </summary>
 public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
 {
-    [SerializeField] private PhaseManager _phaseManager;
+    [SerializeField]
+    private PhaseManager _phaseManager;
 
     public static event Action<int> OnWaveStarted;
 
@@ -72,9 +73,10 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
     {
         if (_phaseManager == null)
         {
-            _phaseManager = GetComponentInParent<GameManager>() != null
-                ? GetComponentInParent<GameManager>().GetComponentInChildren<PhaseManager>(true)
-                : null;
+            _phaseManager =
+                GetComponentInParent<GameManager>() != null
+                    ? GetComponentInParent<GameManager>().GetComponentInChildren<PhaseManager>(true)
+                    : null;
         }
     }
 }
