@@ -4,39 +4,47 @@
 #   git config core.hooksPath .githooks
 #
 # やること
-#   1. CSharpier で整形（整形で差分が出たらコミットを止める。git add し直して再コミット）
+#   1. CSharpier で整形（★ステージした .cs だけ。他人のファイルには触らない）
 #   2. .meta の欠落チェック（.meta 無しで push すると相手の Unity が別 GUID を発行して参照が全部壊れる）
 #   3. 共有ファイルの巻き込み検出（Main.unity / EditorBuildSettings.asset）
 #
 # 通したくないときだけ： git commit --no-verify
 
-set -e
-
 RED='\033[31m'; YELLOW='\033[33m'; GREEN='\033[32m'; OFF='\033[0m'
 fail=0
 
+# ------------------------------------------------------------
+# 1. CSharpier（ステージしたファイルだけを対象にする）
+#
+#    ディレクトリごと整形すると、まだ整形されていない他人のファイルまで
+#    書き換わってしまう。自分がコミットしようとしている .cs だけを渡す。
+# ------------------------------------------------------------
 staged_cs=$(git diff --cached --name-only --diff-filter=ACM -- 'Assets/_Project/Scripts/*.cs')
 
-# ------------------------------------------------------------
-# 1. CSharpier
-# ------------------------------------------------------------
 if [ -n "$staged_cs" ]; then
-  if command -v dotnet >/dev/null 2>&1; then
-    if ! dotnet tool run csharpier -- --version >/dev/null 2>&1; then
-      printf "${YELLOW}[pre-commit] CSharpier が復元されていません。'dotnet tool restore' を1回実行してください。${OFF}\n"
-      printf "            今回は整形をスキップします。\n"
-    else
-      before=$(git diff --name-only)
-      dotnet tool run csharpier -- format Assets/_Project/Scripts >/dev/null
-      after=$(git diff --name-only)
-      if [ "$before" != "$after" ]; then
-        printf "${YELLOW}[pre-commit] CSharpier が整形しました。差分を確認して git add し直してください。${OFF}\n"
-        git diff --name-only | sed 's/^/            /'
-        fail=1
-      fi
-    fi
-  else
+  if ! command -v dotnet >/dev/null 2>&1; then
     printf "${YELLOW}[pre-commit] dotnet が見つかりません。整形をスキップします。${OFF}\n"
+    printf "            docs/開発環境セットアップ.md を参照してください。\n"
+  elif ! dotnet tool run csharpier -- --version >/dev/null 2>&1; then
+    printf "${YELLOW}[pre-commit] CSharpier が復元されていません。'dotnet tool restore' を1回実行してください。${OFF}\n"
+    printf "            今回は整形をスキップします。\n"
+  else
+    reformatted=""
+    for f in $staged_cs; do
+      [ -f "$f" ] || continue
+      before=$(git hash-object "$f")
+      dotnet tool run csharpier -- format "$f" >/dev/null 2>&1
+      after=$(git hash-object "$f")
+      if [ "$before" != "$after" ]; then
+        reformatted="$reformatted $f"
+      fi
+    done
+
+    if [ -n "$reformatted" ]; then
+      printf "${YELLOW}[pre-commit] CSharpier が整形しました。git add し直して、もう一度コミットしてください。${OFF}\n"
+      for f in $reformatted; do printf "            %s\n" "$f"; done
+      fail=1
+    fi
   fi
 fi
 
@@ -44,12 +52,12 @@ fi
 # 2. .meta の欠落
 # ------------------------------------------------------------
 missing_meta=""
-for f in $(git diff --cached --name-only --diff-filter=A -- 'Assets/*'); do
+added=$(git diff --cached --name-only --diff-filter=A -- 'Assets/*')
+for f in $added; do
   case "$f" in
     *.meta) continue ;;
   esac
-  # ディレクトリ自体は Git が追跡しないのでファイルだけ見る
-  if ! git diff --cached --name-only --diff-filter=A | grep -qx "$f.meta"; then
+  if ! printf '%s\n' "$added" | grep -qx "$f.meta"; then
     if [ ! -f "$f.meta" ]; then
       missing_meta="$missing_meta $f"
     fi
@@ -65,8 +73,7 @@ fi
 # ------------------------------------------------------------
 # 3. 共有ファイルの巻き込み
 # ------------------------------------------------------------
-guarded="Assets/_Project/Scenes/Main.unity ProjectSettings/EditorBuildSettings.asset"
-for g in $guarded; do
+for g in "Assets/_Project/Scenes/Main.unity" "ProjectSettings/EditorBuildSettings.asset"; do
   if git diff --cached --name-only | grep -qx "$g"; then
     printf "${RED}[pre-commit] 共有ファイルが混ざっています： %s${OFF}\n" "$g"
     printf "            意図的でなければ：git restore --staged '%s' && git checkout '%s'\n" "$g" "$g"
