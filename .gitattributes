@@ -27,3 +27,6 @@ Assets/_Project/Scenes/Main.unity lockable
 *.dll filter=lfs diff=lfs merge=lfs -text
 *.aar filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text
+
+# ===== フックは必ず LF（CRLF だと macOS / Linux で動かない）=====
+.githooks/** text eol=lf
