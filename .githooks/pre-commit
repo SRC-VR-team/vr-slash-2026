@@ -1,0 +1,91 @@
+#!/bin/sh
+#
+# コミット直前に走る。有効にするには各自1回だけ：
+#   git config core.hooksPath .githooks
+#
+# やること
+#   1. CSharpier で整形（★ステージした .cs だけ。他人のファイルには触らない）
+#   2. .meta の欠落チェック（.meta 無しで push すると相手の Unity が別 GUID を発行して参照が全部壊れる）
+#   3. 共有ファイルの巻き込み検出（Main.unity / EditorBuildSettings.asset）
+#
+# 通したくないときだけ： git commit --no-verify
+
+RED='\033[31m'; YELLOW='\033[33m'; GREEN='\033[32m'; OFF='\033[0m'
+fail=0
+
+# ------------------------------------------------------------
+# 1. CSharpier（ステージしたファイルだけを対象にする）
+#
+#    ディレクトリごと整形すると、まだ整形されていない他人のファイルまで
+#    書き換わってしまう。自分がコミットしようとしている .cs だけを渡す。
+# ------------------------------------------------------------
+staged_cs=$(git diff --cached --name-only --diff-filter=ACM -- 'Assets/_Project/Scripts/*.cs')
+
+if [ -n "$staged_cs" ]; then
+  if ! command -v dotnet >/dev/null 2>&1; then
+    printf "${YELLOW}[pre-commit] dotnet が見つかりません。整形をスキップします。${OFF}\n"
+    printf "            docs/開発環境セットアップ.md を参照してください。\n"
+  elif ! dotnet tool run csharpier -- --version >/dev/null 2>&1; then
+    printf "${YELLOW}[pre-commit] CSharpier が復元されていません。'dotnet tool restore' を1回実行してください。${OFF}\n"
+    printf "            今回は整形をスキップします。\n"
+  else
+    reformatted=""
+    for f in $staged_cs; do
+      [ -f "$f" ] || continue
+      before=$(git hash-object "$f")
+      dotnet tool run csharpier -- format "$f" >/dev/null 2>&1
+      after=$(git hash-object "$f")
+      if [ "$before" != "$after" ]; then
+        reformatted="$reformatted $f"
+      fi
+    done
+
+    if [ -n "$reformatted" ]; then
+      printf "${YELLOW}[pre-commit] CSharpier が整形しました。git add し直して、もう一度コミットしてください。${OFF}\n"
+      for f in $reformatted; do printf "            %s\n" "$f"; done
+      fail=1
+    fi
+  fi
+fi
+
+# ------------------------------------------------------------
+# 2. .meta の欠落
+# ------------------------------------------------------------
+missing_meta=""
+added=$(git diff --cached --name-only --diff-filter=A -- 'Assets/*')
+for f in $added; do
+  case "$f" in
+    *.meta) continue ;;
+  esac
+  if ! printf '%s\n' "$added" | grep -qx "$f.meta"; then
+    if [ ! -f "$f.meta" ]; then
+      missing_meta="$missing_meta $f"
+    fi
+  fi
+done
+
+if [ -n "$missing_meta" ]; then
+  printf "${RED}[pre-commit] .meta の無いアセットがあります。Unity を1度開けば生成されます。${OFF}\n"
+  for f in $missing_meta; do printf "            %s\n" "$f"; done
+  fail=1
+fi
+
+# ------------------------------------------------------------
+# 3. 共有ファイルの巻き込み
+# ------------------------------------------------------------
+for g in "Assets/_Project/Scenes/Main.unity" "ProjectSettings/EditorBuildSettings.asset"; do
+  if git diff --cached --name-only | grep -qx "$g"; then
+    printf "${RED}[pre-commit] 共有ファイルが混ざっています： %s${OFF}\n" "$g"
+    printf "            意図的でなければ：git restore --staged '%s' && git checkout '%s'\n" "$g" "$g"
+    printf "            意図的なら：git commit --no-verify\n"
+    fail=1
+  fi
+done
+
+if [ "$fail" -ne 0 ]; then
+  printf "${RED}[pre-commit] コミットを中止しました。${OFF}\n"
+  exit 1
+fi
+
+printf "${GREEN}[pre-commit] OK${OFF}\n"
+exit 0
