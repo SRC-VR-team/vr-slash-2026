@@ -17,24 +17,34 @@ public enum StageAnchorId
 /// <summary>
 /// 印の自己登録型レジストリ。Stage の StageAnchor が Awake で名乗る。
 /// 鉄則：取れなければ false を返すだけ。読む側はフォールバック位置で動く。
+///
+/// ★改修：3チャンク常駐（#60）なので UpgradeGate が同時に3つ存在する。
+///   鍵を (StageAnchorId, int stageId) の複合キーにして、今のステージのアンカーを引けるようにする。
+///   Dock はチャンクに属さないので stageId = 0 で登録する。
+///
+/// ★ヒント：C# のタプルはそのまま Dictionary の鍵にできる（下の _anchors を参照）。
+///   TryGet は _anchors.TryGetValue((id, stageId), out pose) を返すだけ。
 /// </summary>
 public static class StageAnchorRegistry
 {
-    private static readonly Dictionary<StageAnchorId, Pose> _anchors =
-        new Dictionary<StageAnchorId, Pose>();
+    private static readonly Dictionary<(StageAnchorId id, int stageId), Pose> _anchors =
+        new Dictionary<(StageAnchorId, int), Pose>();
 
-    public static void Register(StageAnchorId id, Pose pose)
+    public static void Register(StageAnchorId id, int stageId, Pose pose)
     {
-        _anchors[id] = pose;
+        // TODO: _anchors に (id, stageId) → pose を登録する
+        _anchors[(id, stageId)] = pose;
     }
 
-    public static void Unregister(StageAnchorId id)
+    public static void Unregister(StageAnchorId id, int stageId)
     {
-        _anchors.Remove(id);
+        // TODO: _anchors から (id, stageId) を消す
+        _anchors.Remove((id, stageId));
     }
 
-    public static bool TryGet(StageAnchorId id, out Pose pose)
+    public static bool TryGet(StageAnchorId id, int stageId, out Pose pose)
     {
-        return _anchors.TryGetValue(id, out pose);
+        // TODO: _anchors.TryGetValue((id, stageId), out pose) を返す
+        return _anchors.TryGetValue((id, stageId), out pose);
     }
 }
