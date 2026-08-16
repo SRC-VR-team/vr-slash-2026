@@ -20,7 +20,7 @@ public sealed class DebugDamageTarget : MonoBehaviour, IDamageable/* TODO(1): �
 
     public void TakeDamage(in DamageInfo info)
     {
-        Debug.Log($"This Enemy is {gameObject.name}!  Damage is {info.Amount},  Hit on {info.Point}");
+        Debug.Log($"This Enemy is {gameObject.name}!  Damage is {info.Amount},  Hit on {info.Point} Player hit it by {info.Type}");
     }
 
     // TODO(4): 「コンボに数えるか」を返すプロパティを実装する。
