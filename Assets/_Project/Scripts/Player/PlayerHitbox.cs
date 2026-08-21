@@ -8,7 +8,7 @@ using UnityEngine;
 /// ★HP の実体は HpSystem のみが持つ。ここに HP 変数を作らない（二重管理はバグの温床）。
 /// ★無敵時間（0.5秒）の判断も HpSystem 側。ここでは持たない。
 /// </summary>
-public sealed class PlayerHitbox : MonoBehaviour, IDamageable   // TODO(A): 実装すべきインターフェースが1つ足りない
+public sealed class PlayerHitbox : MonoBehaviour, IDamageable // TODO(A): 実装すべきインターフェースが1つ足りない
 {
     public void TakeDamage(in DamageInfo info)
     {
@@ -18,10 +18,7 @@ public sealed class PlayerHitbox : MonoBehaviour, IDamageable   // TODO(A): 実�
 
     public bool BuildsCombo
     {
-        get
-        {
-            return false;
-        }
+        get { return false; }
     }
 }
 
