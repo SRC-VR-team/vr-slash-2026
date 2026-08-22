@@ -15,5 +15,6 @@ public class DebugPointer : MonoBehaviour,IPointerTarget
     public void OnPointerSelect()
     {
         Debug.Log($"{gameObject.name}が選択されました。");
+        GameManager.Instance?.RequestSkipUpgrade();
     }
 }
