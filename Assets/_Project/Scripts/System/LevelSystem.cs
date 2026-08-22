@@ -19,6 +19,9 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
 
     public static event Action<int> OnLevelUp;
 
+    /// <summary>未消費の強化選択回数が変化した。PhaseManager #47 と UI #50 が購読する。</summary>
+    public static event Action<int> OnUpgradeChoicesChanged;
+
     public int Exp { get; private set; }
 
     public int Level { get; private set; } = 1;
@@ -41,7 +44,7 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
         while (Level - 1 < _thresholds.Length && Exp >= _thresholds[Level - 1])
         {
             Level++;
-            PendingUpgradeChoices++;
+            SetUpgradeChoices(PendingUpgradeChoices + 1);
             OnLevelUp?.Invoke(Level);
         }
     }
@@ -58,10 +61,18 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// </summary>
     public void ConsumeUpgradeChoice()
     {
-        PendingUpgradeChoices = Mathf.Max(0, PendingUpgradeChoices - 1);
+        SetUpgradeChoices(PendingUpgradeChoices - 1);
     }
 
     public void ResetStage() { }
+
+    public void ResetSession()
+    {
+        Exp = 0;
+        Level = 1;
+        SetUpgradeChoices(0);
+        OnExpChanged?.Invoke(Exp, NextThreshold);
+    }
 
     // ゴール到達＝ステージ生存なので、Intermission / Cleared に入った瞬間にボーナスを入れる。
     private void OnEnable()
@@ -85,11 +96,21 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
         }
     }
 
-    public void ResetSession()
+    /// <summary>
+    /// PendingUpgradeChoices を書き換える<b>唯一の場所</b>。
+    /// 増やす・減らす・ゼロに戻すのすべてがここを通るので、
+    /// 「値が変わったのにイベントが飛ばない」が構造的に起こらない。
+    /// このクラスの中でも PendingUpgradeChoices への直接代入・++ ・-- はしないこと。
+    /// </summary>
+    private void SetUpgradeChoices(int value)
     {
-        Exp = 0;
-        Level = 1;
-        PendingUpgradeChoices = 0;
-        OnExpChanged?.Invoke(Exp, NextThreshold);
+        int clamped = Mathf.Max(0, value);
+        if (PendingUpgradeChoices == clamped)
+        {
+            return;
+        }
+
+        PendingUpgradeChoices = clamped;
+        OnUpgradeChoicesChanged?.Invoke(PendingUpgradeChoices);
     }
 }
