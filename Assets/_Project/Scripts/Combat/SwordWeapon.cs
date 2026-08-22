@@ -36,6 +36,31 @@ public sealed class SwordWeapon : MonoBehaviour
 
     private HashSet<IDamageable> _hitThisSwing;
 
+    private bool _isActive = false;
+
+    private void OnEnable()
+    {
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+    }
+
+    private void OnDisable()
+    {
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+    }
+
+    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
+    {
+        if (next == GamePhase.InStage)
+        {
+            _isActive = true;
+        }
+        else
+        {
+            _isActive = false;
+            _hitThisSwing.Clear();
+        }
+    }
+
     private void Start()
     {
         _prevTipPosition = _bladeTip.position;
@@ -51,13 +76,17 @@ public sealed class SwordWeapon : MonoBehaviour
         float speed = direction.magnitude / Time.deltaTime;
         float degreeOfDirection = Vector3.Dot(direction.normalized, _bladeTip.forward);
         bool isSwing = speed * degreeOfDirection > _swingSpeedThreshold;
-        if (isSwing)
+
+        if (_isActive)
         {
-            Sweep();
-        }
-        else
-        {
-            _hitThisSwing.Clear();
+            if (isSwing)
+            {
+                Sweep();
+            }
+            else
+            {
+                _hitThisSwing.Clear();
+            }
         }
 
         _prevTipPosition = _bladeTip.position;

@@ -24,6 +24,31 @@ public sealed class GunWeapon : MonoBehaviour
     // 発射レート制限に使う。次に撃てる時刻。
     private float _nextFireTime;
 
+    private bool _isActive = false;
+
+    private void OnEnable()
+    {
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        _isActive = GameManager.Instance == null || GameManager.Instance.Phase == GamePhase.InStage;
+    }
+
+    private void OnDisable()
+    {
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+    }
+
+    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
+    {
+        if (next == GamePhase.InStage)
+        {
+            _isActive = true;
+        }
+        else
+        {
+            _isActive = false;
+        }
+    }
+
     private void Update()
     {
         Debug.DrawRay(_muzzle.position, _muzzle.forward * _stats.Range, Color.red);
@@ -31,11 +56,15 @@ public sealed class GunWeapon : MonoBehaviour
         //   ・入力は _input のプロパティを読む（FireHeld / FirePressed のどちらで撃つか設計判断）
         //   ・発射レート（_stats.FireRate = 1秒あたり発射数）を "今の時刻" と _nextFireTime で制限する
         //     ・間隔は何秒か？ 撃ったら次に撃てる時刻をどう更新するか？
+        if (_isActive)
+            return;
+
         if (_input.FireHeld)
         {
             if (Time.time - _nextFireTime > 0)
             {
                 _nextFireTime = Time.time + 1 / _stats.FireRate;
+
                 Fire();
             }
         }
