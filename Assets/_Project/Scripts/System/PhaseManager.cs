@@ -31,6 +31,9 @@ public sealed class PhaseManager : MonoBehaviour
     [SerializeField]
     private float _gameOverSeconds = 3f;
 
+    [SerializeField]
+    private LevelSystem _levelSystem;
+
     public static event Action<GamePhase, GamePhase> OnPhaseChanged;
 
     public GamePhase Phase { get; private set; } = GamePhase.Title;
@@ -67,6 +70,7 @@ public sealed class PhaseManager : MonoBehaviour
 
         StageId = stageId;
         SetPhase(isFinalStage ? GamePhase.Cleared : GamePhase.Intermission);
+        TryFinishIntermission();
     }
 
     /// <summary>Intermission で強化選択が終わったら次のステージへ。</summary>
@@ -98,11 +102,13 @@ public sealed class PhaseManager : MonoBehaviour
     private void OnEnable()
     {
         HpSystem.OnPlayerDead += HandlePlayerDead;
+        LevelSystem.OnUpgradeChoicesChanged += HandleUpgradeChoicesChanged;
     }
 
     private void OnDisable()
     {
         HpSystem.OnPlayerDead -= HandlePlayerDead;
+        LevelSystem.OnUpgradeChoicesChanged -= HandleUpgradeChoicesChanged;
     }
 
     private void Update()
@@ -128,6 +134,22 @@ public sealed class PhaseManager : MonoBehaviour
         }
 
         SetPhase(GamePhase.GameOver);
+    }
+
+    private void HandleUpgradeChoicesChanged(int pending)
+    {
+        TryFinishIntermission();
+    }
+
+    private void TryFinishIntermission()
+    {
+        if (Phase != GamePhase.Intermission)
+            return;
+        if (_levelSystem == null)
+            return;
+        if (_levelSystem.PendingUpgradeChoices > 0)
+            return;
+        NotifyUpgradeSelectionFinished();
     }
 
     private void SetPhase(GamePhase next)

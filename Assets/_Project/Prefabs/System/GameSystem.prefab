@@ -195,10 +195,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d6d159e457eeaae95d8823d9f8167d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _thresholds:
-  - 100
-  - 250
-  - 500
+  _thresholds: 64000000fa000000f4010000
   _stageClearBonusExp: 50
 --- !u!1 &7200000000000000004
 GameObject:
@@ -290,6 +287,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _clearedSeconds: 4
   _gameOverSeconds: 3
+  _levelSystem: {fileID: 7400000000000000003}
 --- !u!1 &7200000000000000006
 GameObject:
   m_ObjectHideFlags: 0

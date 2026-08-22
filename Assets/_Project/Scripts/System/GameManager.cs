@@ -207,6 +207,13 @@ public sealed class GameManager : MonoBehaviour
         }
     }
 
+    public void RequestReturnToTitle()
+    {
+        if (_phaseManager == null)
+            return;
+        _phaseManager.RequestReturnToTitle();
+    }
+
     private void Awake()
     {
         Instance = this;
