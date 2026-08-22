@@ -274,6 +274,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 128
   _maxDistance: 10
+  _active: 0
 --- !u!1 &999972091629316866
 GameObject:
   m_ObjectHideFlags: 0
@@ -740,6 +741,7 @@ GameObject:
   - component: {fileID: 8906614895116233817}
   - component: {fileID: 4683557171747520198}
   - component: {fileID: 9185939480173720977}
+  - component: {fileID: 719508509071696252}
   m_Layer: 0
   m_Name: PlayerRig
   m_TagString: Untagged
@@ -788,6 +790,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4d5e6f70718293a49a2b3c4d5e6f4704, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
+--- !u!114 &719508509071696252
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24a845a0185a9204c9476de144cd66f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShipMover
 --- !u!1 &8559628193823139521
 GameObject:
   m_ObjectHideFlags: 0
