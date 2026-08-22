@@ -34,7 +34,12 @@ public sealed class ShipMover : MonoBehaviour
             _wantMove = false;
             if (next == GamePhase.Title)
             {
-                transform.position = Vector3.zero;
+                var seg = ShipPathRegistry.GetSegment(1);
+                if (seg == null)
+                    return;
+                Vector3 position = seg.Points[0].position;
+                Quaternion rotation = seg.Points[0].rotation;
+                transform.SetPositionAndRotation(position, rotation);
             }
         }
     }
