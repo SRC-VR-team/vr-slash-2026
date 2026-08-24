@@ -14,6 +14,13 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
     [SerializeField]
     private float _invincibleSeconds = 0.5f;
 
+    /// <summary>
+    /// InStage 以外で被弾させないための参照（#55）。同じ GameSystem.prefab 内なのでドラッグでよい。
+    /// 未設定でも落ちない（Sandbox で GameSystem 単体を置いたときのため）。WaveSystem と同じ形。
+    /// </summary>
+    [SerializeField]
+    private PhaseManager _phaseManager;
+
     public static event Action<float, float> OnHpChanged;
 
     public static event Action OnPlayerDead;
@@ -28,10 +35,20 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
 
     public float MaxHp => _maxHp;
 
-    /// <summary>被弾。無敵時間中なら何も起きない（イベントも飛ばない）。</summary>
+    /// <summary>
+    /// 被弾。<b>InStage 以外・無敵時間中は何も起きない</b>（イベントも飛ばない）。
+    /// HP が減らないときに疑うのはこの3つのガード（死亡済み / フェーズ / 無敵時間）。
+    /// </summary>
     public void ApplyDamage(float amount)
     {
         if (_dead || amount <= 0f)
+        {
+            return;
+        }
+
+        // InStage 以外では被弾しない（#55）。イベント購読ではなく「そのとき読む」形にしているのは、
+        // OnPhaseChanged は変化しか伝えず、Play 開始直後（Title）に一度も飛ばないため。
+        if (_phaseManager != null && _phaseManager.Phase != GamePhase.InStage)
         {
             return;
         }
@@ -84,5 +101,13 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
     private void Awake()
     {
         Hp = _maxHp;
+
+        if (_phaseManager == null)
+        {
+            _phaseManager =
+                GetComponentInParent<GameManager>() != null
+                    ? GetComponentInParent<GameManager>().GetComponentInChildren<PhaseManager>(true)
+                    : null;
+        }
     }
 }

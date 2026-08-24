@@ -104,7 +104,7 @@ public sealed class GameManager : MonoBehaviour
 
         if (_levelSystem != null)
         {
-            _levelSystem.AddExp(info.Exp);
+            _levelSystem.AddExp(info.Exp, true);
         }
 
         if (_difficultySystem != null)

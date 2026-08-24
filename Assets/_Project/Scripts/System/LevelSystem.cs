@@ -1,4 +1,5 @@
 using System;
+using Unity.VisualScripting;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,9 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// <summary>ゴール到達時のボーナス Exp（＝ステージ生存でレベルアップ）。</summary>
     [SerializeField]
     private int _stageClearBonusExp = 50;
+
+    [SerializeField]
+    private PhaseManager _phaseManager;
 
     public static event Action<int, int> OnExpChanged;
 
@@ -31,8 +35,13 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// <summary>次のレベルまでの閾値。最大レベルなら現在値を返す。</summary>
     public int NextThreshold => Level - 1 < _thresholds.Length ? _thresholds[Level - 1] : Exp;
 
-    public void AddExp(int amount)
+    public void AddExp(int amount, bool isEnemyDefeated)
     {
+        if (_phaseManager.Phase != GamePhase.InStage && !isEnemyDefeated)
+        {
+            return;
+        }
+
         if (amount <= 0)
         {
             return;
@@ -52,7 +61,7 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// <summary>ゴール到達時のボーナス。</summary>
     public void AddStageClearBonus()
     {
-        AddExp(_stageClearBonusExp);
+        AddExp(_stageClearBonusExp, true);
     }
 
     /// <summary>
@@ -92,6 +101,7 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
             && (next == GamePhase.Intermission || next == GamePhase.Cleared)
         )
         {
+            Debug.Log("ステージクリアによる経験値が入ります。");
             AddStageClearBonus();
         }
     }
