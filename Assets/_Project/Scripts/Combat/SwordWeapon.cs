@@ -37,6 +37,15 @@ public sealed class SwordWeapon : MonoBehaviour
     private HashSet<IDamageable> _hitThisSwing;
 
     private bool _isActive = false;
+    public WeaponKind Kind
+    {
+        get { return WeaponKind.Gun; }
+    }
+
+    public Transform Transform
+    {
+        get { return this.transform; }
+    }
 
     private void OnEnable()
     {

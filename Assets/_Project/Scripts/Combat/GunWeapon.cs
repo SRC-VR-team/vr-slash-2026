@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 銃の射撃判定。入力(#37)を読み、発射レートに従って光線を飛ばし、
-/// 当たった物が IDamageable なら TakeDamage を呼ぶ。相手が敵か障害物かは知らない（タグ分岐しない）。
-/// PlayerRig 内に置き、他 Prefab は触らない。
+/// 銃の射撃判定。入力(#37)を読み、発射レートに従って撃つ。
+/// 撃つ「弾の内容」は装着モジュール(#51)が ShotSpec としてリストに足し、ここは Kind ごとに実行するだけ。
+/// 相手が敵か障害物かは知らない（タグ分岐しない）。PlayerRig 内に置き、他 Prefab は触らない。
 /// </summary>
 public sealed class GunWeapon : MonoBehaviour
 {
@@ -13,6 +14,9 @@ public sealed class GunWeapon : MonoBehaviour
 
     [SerializeField]
     private PlayerInput _input; // #37 の入力窓口。OVRInput は直接読まない
+
+    [SerializeField]
+    private WeaponModuleHost _host; // 装着モジュールの持ち主（#51）。無くても基本射撃は動く
 
     [Header("設定")]
     [SerializeField]
@@ -24,11 +28,25 @@ public sealed class GunWeapon : MonoBehaviour
     // 発射レート制限に使う。次に撃てる時刻。
     private float _nextFireTime;
 
-    private bool _isActive = false;
+    private bool _isActive;
+
+    // 毎フレーム new しないよう使い回す。
+    private readonly List<ShotSpec> _shots = new List<ShotSpec>();
+    private readonly RaycastHit[] _hitBuf = new RaycastHit[16];
+
+    // 貫通中に同じ相手へ二重にダメージを入れないための記録（#39 の剣と同じ考え方）。
+    private readonly HashSet<IDamageable> _hitThisShot = new HashSet<IDamageable>();
+
+    private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
+    private static readonly DistanceComparer _byDistance = new DistanceComparer();
+
+    /// <summary>装着モジュール。Host が無い Sandbox でも空リストで動く。</summary>
+    private IReadOnlyList<IWeaponModule> Modules => _host != null ? _host.Modules : _noModules;
 
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        // 購読は「これから起きる変化」しか受け取れないので、今の状態をここで1回同期する。
         _isActive = GameManager.Instance == null || GameManager.Instance.Phase == GamePhase.InStage;
     }
 
@@ -39,73 +57,183 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        if (next == GamePhase.InStage)
-        {
-            _isActive = true;
-        }
-        else
-        {
-            _isActive = false;
-        }
+        _isActive = next == GamePhase.InStage;
     }
 
     private void Update()
     {
         Debug.DrawRay(_muzzle.position, _muzzle.forward * _stats.Range, Color.red);
-        // TODO(B: 設計): 入力を読み、撃つべきか判断して Fire() を呼ぶ
-        //   ・入力は _input のプロパティを読む（FireHeld / FirePressed のどちらで撃つか設計判断）
-        //   ・発射レート（_stats.FireRate = 1秒あたり発射数）を "今の時刻" と _nextFireTime で制限する
-        //     ・間隔は何秒か？ 撃ったら次に撃てる時刻をどう更新するか？
-        if (_isActive)
-            return;
 
-        if (_input.FireHeld)
+        if (!_isActive)
         {
-            if (Time.time - _nextFireTime > 0)
-            {
-                _nextFireTime = Time.time + 1 / _stats.FireRate;
+            return;
+        }
 
-                Fire();
-            }
+        if ((_input.FirePressed || _input.FireHeld) && Time.time >= _nextFireTime)
+        {
+            _nextFireTime = Time.time + 1f / _stats.FireRate;
+            Fire();
         }
     }
 
+    /// <summary>
+    /// 1回の発射。撃つ弾の中身はモジュールが決め、ここは「集めて実行する」だけ。
+    /// ★順番に意味がある：FireContext は readonly なので、作る前にダメージを確定させる。
+    /// </summary>
     private void Fire()
     {
-        // TODO(A: 調べる): _muzzle の位置から前方へ光線を飛ばし、最初に当たった物を取る
-        //   ・当てる相手は _damageableMask に限定、射程は _stats.Range
-        //   ・当たり情報（位置・法線・当たった Collider）を受け取る型を調べて out で受ける
-        //
-        // 当たったら:
-        //   ・当たった Collider から IDamageable を「親をたどって」取得する
-        //     （なぜ子ではなく親をたどるのか、理由を言えるように）
-        //   ・取得できたら TakeDamage(new DamageInfo(...)) を呼ぶ（第4引数の DamageType は？）
-        //   ・相手の BuildsCombo が true のときだけ、GameManager に命中を報告する
-        //     （GameManager が無い Sandbox でも落ちない書き方で。#32 のどの記法か思い出す）
-        //   ・命中報告は1発1回。外したら報告しない
-        //   ・SpawnHitEffect(hit) を呼ぶ
-        Vector3 rayVector = _muzzle.forward;
-        Ray ray = new Ray(_muzzle.transform.position, rayVector);
-        RaycastHit hit;
-        if (Physics.Raycast(ray, out hit, _stats.Range, _damageableMask))
+        Debug.Log("銃を撃ちます");
+        // ① 常時補正を全モジュールに通して基礎ダメージを決める（HP低下時攻撃アップ等）
+        float baseDamage = _stats.Damage;
+        foreach (IWeaponModule m in Modules)
         {
-            IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
-            if (target != null)
+            m.ModifyDamage(ref baseDamage);
+        }
+
+        // ② 確定したダメージで発射情報を作る
+        var ctx = new FireContext(_muzzle.position, _muzzle.forward, baseDamage);
+
+        // ③ 各モジュールが「撃つ弾」をリストに足す。誰も他人の弾を書き換えない
+        _shots.Clear();
+        foreach (IWeaponModule m in Modules)
+        {
+            m.OnFire(in ctx, _shots);
+        }
+
+        // ④ 基本射撃の代わりになる弾（ReplacesBasic）が1つも無ければ、基本射撃を足す（#49）
+        bool hasPrimary = false;
+        foreach (ShotSpec s in _shots)
+        {
+            if (s.ReplacesBasic)
             {
-                target.TakeDamage(
-                    new DamageInfo(_stats.Damage, hit.point, hit.normal, DamageType.Gun)
-                );
-                if (target.BuildsCombo)
-                {
-                    GameManager.Instance?.ReportHitLanded(DamageType.Gun);
-                }
-                SpawnHitEffect(hit);
+                hasPrimary = true;
+                break;
             }
         }
+
+        if (!hasPrimary)
+        {
+            _shots.Add(ShotSpec.Basic(in ctx));
+        }
+
+        // ⑤ Kind に応じて実際に撃つ
+        foreach (ShotSpec s in _shots)
+        {
+            Execute(in s);
+        }
+    }
+
+    /// <summary>撃ち方ごとの実行。分岐が増えるのは「新しい撃ち方」を足すときだけ（モジュール追加では増えない）。</summary>
+    private void Execute(in ShotSpec s)
+    {
+        switch (s.Kind)
+        {
+            case ShotKind.Hitscan:
+                ExecuteHitscan(in s);
+                break;
+
+            case ShotKind.Piercing:
+                ExecutePiercing(in s);
+                break;
+
+            default:
+                Debug.LogWarning($"[GunWeapon] ShotKind.{s.Kind} は未実装です。");
+                break;
+        }
+    }
+
+    /// <summary>基本射撃。最初に当たった1体だけにダメージ。</summary>
+    private void ExecuteHitscan(in ShotSpec s)
+    {
+        if (
+            !Physics.Raycast(
+                s.Origin,
+                s.Direction,
+                out RaycastHit hit,
+                _stats.Range,
+                _damageableMask
+            )
+        )
+        {
+            return;
+        }
+
+        ApplyHit(in hit, s.Damage);
+    }
+
+    /// <summary>貫通弾。手前から順に、最大 PierceCount 体までダメージを与える。</summary>
+    private void ExecutePiercing(in ShotSpec s)
+    {
+        Debug.Log("レーザーを打ちます");
+        // ★Raycast は最初の1体しか返さないので、当たった全部を取ってから手前順に並べ替える。
+        int count = Physics.RaycastNonAlloc(
+            s.Origin,
+            s.Direction,
+            _hitBuf,
+            _stats.Range,
+            _damageableMask
+        );
+        if (count <= 0)
+        {
+            return;
+        }
+
+        System.Array.Sort(_hitBuf, 0, count, _byDistance);
+
+        _hitThisShot.Clear();
+        int pierced = 0;
+        for (int i = 0; i < count && pierced < s.PierceCount; i++)
+        {
+            // 相手が複数 Collider を持つと同じ敵に何度も入るので、1体1回に潰す。
+            IDamageable target = _hitBuf[i].collider.GetComponentInParent<IDamageable>();
+            if (target == null || !_hitThisShot.Add(target))
+            {
+                continue;
+            }
+
+            ApplyHit(in _hitBuf[i], s.Damage);
+            pierced++;
+        }
+    }
+
+    /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>
+    private void ApplyHit(in RaycastHit hit, float damage)
+    {
+        IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+        if (target == null)
+        {
+            return;
+        }
+
+        target.TakeDamage(new DamageInfo(damage, hit.point, hit.normal, DamageType.Gun));
+
+        // 障害物は数えない（#59）。GameManager が無い Sandbox でも落ちない書き方。
+        if (target.BuildsCombo)
+        {
+            GameManager.Instance?.ReportHitLanded(DamageType.Gun);
+        }
+
+        // 命中時の追加効果（ドレイン等）。弾の種類に関係なく全モジュールへ配る。
+        var hitCtx = new HitContext(hit.point, hit.normal, target, damage);
+        foreach (IWeaponModule m in Modules)
+        {
+            m.OnHit(in hitCtx);
+        }
+
+        SpawnHitEffect(hit);
     }
 
     private void SpawnHitEffect(RaycastHit hit)
     {
         // 演出。M1 は空でよい（必要なら Debug.DrawLine などで当たりを可視化）。
+    }
+
+    /// <summary>手前から順に並べ替えるための比較器。毎回 new しないよう static で持つ。</summary>
+    private sealed class DistanceComparer : IComparer<RaycastHit>
+    {
+        public int Compare(RaycastHit a, RaycastHit b)
+        {
+            return a.distance.CompareTo(b.distance);
+        }
     }
 }
