@@ -37,15 +37,6 @@ public sealed class SwordWeapon : MonoBehaviour
     private HashSet<IDamageable> _hitThisSwing;
 
     private bool _isActive = false;
-    public WeaponKind Kind
-    {
-        get { return WeaponKind.Gun; }
-    }
-
-    public Transform Transform
-    {
-        get { return this.transform; }
-    }
 
     private void OnEnable()
     {
@@ -85,7 +76,7 @@ public sealed class SwordWeapon : MonoBehaviour
         float speed = direction.magnitude / Time.deltaTime;
         float degreeOfDirection = Vector3.Dot(direction.normalized, _bladeTip.forward);
         bool isSwing = speed * degreeOfDirection > _swingSpeedThreshold;
-
+        //Debug.Log(isSwing);
         if (_isActive)
         {
             if (isSwing)
