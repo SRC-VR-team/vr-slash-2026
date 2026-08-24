@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8d4e80d9eceee2e15b3c9224e69bb01, type: 3}
+  m_Name: Homing
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
+  displayName: "\u30DB\u30FC\u30DF\u30F3\u30B0\u30E2\u30B8\u30E5\u30FC\u30EB"
+  description: "\u4E00\u756A\u8FD1\u3044\u6575\u306B\u5F53\u305F\u308B\u307E\u3067\u8FFD\u3044\u304B\u3051\u7D9A\u3051\u308B\u30EC\u30FC\u30B6\u30FC\u3092\u5C04\u51FA\u3002"
+  icon: {fileID: 0}
+  target: 1
+  socketName: barrel
+  modulePrefab: {fileID: 0}
