@@ -35,9 +35,14 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// <summary>次のレベルまでの閾値。最大レベルなら現在値を返す。</summary>
     public int NextThreshold => Level - 1 < _thresholds.Length ? _thresholds[Level - 1] : Exp;
 
+    /// <summary>
+    /// Exp を加算する。<paramref name="isEnemyDefeated"/> が true（＝敵撃破由来）のときだけ、
+    /// InStage 以外で弾く（#55）。クリアボーナスは Intermission に入った瞬間に入るので false で呼ぶこと。
+    /// PhaseManager が居ない Sandbox では通す（フェーズが分からないだけで、止める理由が無いため）。
+    /// </summary>
     public void AddExp(int amount, bool isEnemyDefeated)
     {
-        if (_phaseManager.Phase != GamePhase.InStage && !isEnemyDefeated)
+        if (isEnemyDefeated && _phaseManager != null && _phaseManager.Phase != GamePhase.InStage)
         {
             return;
         }
@@ -58,10 +63,13 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
         }
     }
 
-    /// <summary>ゴール到達時のボーナス。</summary>
+    /// <summary>
+    /// ゴール到達時のボーナス。<b>撃破由来ではない</b>ので false で呼ぶ。
+    /// true にすると、Intermission に入った瞬間に加算されるためガードに弾かれて毎回消える。
+    /// </summary>
     public void AddStageClearBonus()
     {
-        AddExp(_stageClearBonusExp, true);
+        AddExp(_stageClearBonusExp, false);
     }
 
     /// <summary>
@@ -103,6 +111,17 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
         {
             Debug.Log("ステージクリアによる経験値が入ります。");
             AddStageClearBonus();
+        }
+    }
+
+    private void Awake()
+    {
+        if (_phaseManager == null)
+        {
+            _phaseManager =
+                GetComponentInParent<GameManager>() != null
+                    ? GetComponentInParent<GameManager>().GetComponentInChildren<PhaseManager>(true)
+                    : null;
         }
     }
 
