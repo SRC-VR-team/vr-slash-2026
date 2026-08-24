@@ -177,7 +177,7 @@ MonoBehaviour:
   _damageableMask:
     serializedVersion: 2
     m_Bits: 64
-  _swingSpeedThreshold: 2
+  _swingSpeedThreshold: 1
 --- !u!1 &982335240820729489
 GameObject:
   m_ObjectHideFlags: 0
