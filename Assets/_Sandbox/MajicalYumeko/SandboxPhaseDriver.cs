@@ -11,6 +11,14 @@ using UnityEngine;
 /// </summary>
 public sealed class SandboxPhaseDriver : MonoBehaviour
 {
+    /// <summary>
+    /// キー 7 で適用する強化（#51 の装着テスト用）。Laser.asset などをドラッグする。
+    /// 本来 UI(#50) が選ぶものを、代わりにキーで撃つ。経路は本番と同じ
+    /// GameManager → UpgradeSystem → OnUpgradeApplied → WeaponModuleHost を通る。
+    /// </summary>
+    [SerializeField]
+    private UpgradeData _testUpgrade;
+
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
@@ -68,6 +76,20 @@ public sealed class SandboxPhaseDriver : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha6))
         {
             gm.RequestReturnToTitle();
+        }
+
+        // 7 … _testUpgrade を適用（#51 の装着テスト。強化選択UI(#50) の代役）
+        if (Input.GetKeyDown(KeyCode.Alpha7))
+        {
+            if (_testUpgrade == null)
+            {
+                Debug.LogWarning("[SandboxPhaseDriver] _testUpgrade が未設定です。");
+            }
+            else
+            {
+                gm.RequestUpgrade(_testUpgrade);
+                Debug.Log($"[Upgrade] {_testUpgrade.displayName} を適用（target={_testUpgrade.target} socket={_testUpgrade.socketName}）");
+            }
         }
 
         // 9 … Exp を足す（レベルアップさせて PendingUpgradeChoices を増やす用）

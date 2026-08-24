@@ -30,12 +30,15 @@ public sealed class DebugDamageTarget : MonoBehaviour, IDamageable/* TODO(1): хо
         {
             
             _hp -= info.Amount;
+            
             Debug.Log($"This Enemy is {gameObject.name}!  Damage is {info.Amount},  Hit on {info.Point} Player hit it by {info.Type}");
             if(_hp <= 0)
             {
                 GameManager.Instance?.ReportEnemyDefeated(new EnemyDefeatedInfo(_score,_exp,transform.position,1,_aliveTime));
                 _isDead = true;
             }
+            Destroy(this);
+
         }
     }
 

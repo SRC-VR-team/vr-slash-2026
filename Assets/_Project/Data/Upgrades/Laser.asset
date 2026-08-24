@@ -17,4 +17,4 @@ MonoBehaviour:
   icon: {fileID: 0}
   target: 1
   socketName: muzzle
-  modulePrefab: {fileID: 0}
+  modulePrefab: {fileID: 4516354220290985675, guid: fd7dead979468084f92a817719b123cb, type: 3}
