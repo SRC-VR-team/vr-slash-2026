@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d333ba6e7a2e3e2408e12c84857f7a63, type: 3}
+  m_Name: Catalogs
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeCatalog
+  all:
+  - {fileID: 11400000, guid: 1af69352a6cb7d842b68e1d67024a094, type: 2}
+  - {fileID: 11400000, guid: 4866533b62b192043acc860e938b7463, type: 2}
+  - {fileID: 11400000, guid: 50f6c67956f96e4478445571c4c18fff, type: 2}
+  - {fileID: 11400000, guid: 1615b998000337f469ecdc70396bb34a, type: 2}
+  - {fileID: 11400000, guid: 5dbf62c5666b7ea4dacc8d195db5e727, type: 2}

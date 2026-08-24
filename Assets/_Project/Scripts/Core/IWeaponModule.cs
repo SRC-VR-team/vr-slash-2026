@@ -15,6 +15,8 @@ public enum ShotKind
     Spread,
     Piercing,
     Homing,
+    Explosive,
+    Lightning,
 }
 
 /// <summary>
@@ -37,12 +39,26 @@ public struct ShotSpec
     /// <summary>Piercing 用。貫通する体数。</summary>
     public int PierceCount;
 
+    /// <summary>Explosive 用。着弾点を中心に巻き込む半径（m）。</summary>
+    public float ExplosionRadius;
+
+    /// <summary>Lightning 用。最初に当たった相手から何体へ伝播するか。</summary>
+    public int ChainCount;
+
     /// <summary>Homing 用。飛ばす弾の Prefab（アセット参照）。</summary>
     public GameObject ProjectilePrefab;
 
     /// <summary>
-    /// 基本の単発射撃。「弾を追加するモジュールが1つも無いとき」のフォールバック【確定】。
-    /// モジュール側は「自分が基本射撃を消すべきか」を考えなくてよい。
+    /// この弾が基本射撃の代わりになるか（#49）。
+    /// true  = 代替系（ショットガン・レーザー）。これが1つでもあれば基本射撃は出ない。
+    /// false = 追加系（ホーミング・爆発・伝播雷撃）。基本射撃と一緒に出る。
+    /// GunWeapon はこのフラグだけを見て、どのモジュールが付いているかは知らない。
+    /// </summary>
+    public bool ReplacesBasic;
+
+    /// <summary>
+    /// 基本の単発射撃。「ReplacesBasic の弾が1つも無いとき」のフォールバック【確定】。
+    /// モジュール側は「自分の弾が基本射撃の代わりになるか」を宣言するだけでよい。
     /// </summary>
     public static ShotSpec Basic(in FireContext ctx)
     {
@@ -55,6 +71,9 @@ public struct ShotSpec
             PelletCount = 1,
             SpreadAngle = 0f,
             PierceCount = 0,
+            ExplosionRadius = 0,
+            ChainCount = 0,
+            ReplacesBasic = false,
             ProjectilePrefab = null,
         };
     }
@@ -120,6 +139,6 @@ public interface IWeaponModule
     /// <summary>撃つ弾をリストに足すだけ。他のモジュールの存在を知らない。</summary>
     void OnFire(in FireContext ctx, List<ShotSpec> shots) { }
 
-    /// <summary>命中時の追加効果（爆発・伝播雷撃・ドレイン等）。</summary>
+    /// <summary>命中時の追加効果（ドレイン等）。爆発・伝播雷撃は弾なのでここではない。</summary>
     void OnHit(in HitContext ctx) { }
 }
