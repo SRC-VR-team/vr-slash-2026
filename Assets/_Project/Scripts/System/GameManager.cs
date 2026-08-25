@@ -111,6 +111,11 @@ public sealed class GameManager : MonoBehaviour
         {
             _difficultySystem.ReportEnemyDefeated(in info);
         }
+
+        if (_waveSystem != null)
+        {
+            _waveSystem.ReportEnemyDefeated(in info);
+        }
     }
 
     /// <summary>Player武器 → 攻撃が当たった（コンボ加算）。命中したときだけ呼ぶ。</summary>

@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class EnemySpawner : MonoBehaviour
+{
+    [SerializeField]
+    private EnemyHealth _enemyPrefab;
+
+    [SerializeField]
+    private float _spawnRadius;
+
+    private List<EnemyHealth> _alive = new List<EnemyHealth>();
+
+    private readonly Dictionary<int, int> _waveAlive = new Dictionary<int, int>();
+
+    private void OnEnable()
+    {
+        WaveSystem.OnWaveStarted += Spawn;
+        PhaseManager.OnPhaseChanged += HandleChangePhase;
+    }
+
+    private void OnDisable()
+    {
+        WaveSystem.OnWaveStarted -= Spawn;
+        PhaseManager.OnPhaseChanged -= HandleChangePhase;
+    }
+
+    private void Spawn(int waveId)
+    {
+        int spawned = 0;
+        IReadOnlyList<ISpawnPoint> points = SpawnPointRegistry.GetByWave(waveId);
+        foreach (ISpawnPoint point in points)
+        {
+            if (point.MinDifficulty > GameManager.Instance?.Difficulty)
+                continue;
+            Vector3 offset = Random.insideUnitCircle * _spawnRadius;
+            Vector3 pos = point.Transform.position + new Vector3(offset.x, 0, offset.y);
+            EnemyHealth eh = Instantiate(_enemyPrefab, pos, point.Transform.rotation);
+            _alive.Add(eh);
+            eh.Bind(this, waveId);
+            spawned++;
+        }
+        _waveAlive[waveId] = _waveAlive.GetValueOrDefault(waveId) + spawned;
+        GameManager.Instance?.ReportEnemiesSpawned(spawned);
+    }
+
+    private void HandleChangePhase(GamePhase prev, GamePhase next)
+    {
+        if (next != GamePhase.InStage)
+        {
+            DespawnAll();
+        }
+    }
+
+    public void NotifyDead(EnemyHealth eh, int waveId)
+    {
+        _alive.Remove(eh);
+        if (!_waveAlive.TryGetValue(waveId, out var n))
+            return;
+        _waveAlive[waveId] = --n;
+        if (n == 0)
+            GameManager.Instance?.ReportWaveCleared(waveId);
+    }
+
+    private void DespawnAll()
+    {
+        foreach (EnemyHealth eh in _alive)
+        {
+            if (eh != null)
+            {
+                eh.DespawnSilently();
+            }
+        }
+        _alive.Clear();
+        _waveAlive.Clear();
+    }
+}

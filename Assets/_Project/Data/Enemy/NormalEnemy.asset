@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2ca2d6a846d61c4a98a37f304c9bfb5, type: 3}
   m_Name: NormalEnemy
   m_EditorClassIdentifier: Assembly-CSharp::EnemyData
-  Hp: 0
-  AttackPoint: 0
-  Speed: 0
-  Score: 0
-  Exp: 0
-  WaterlineOffset: 0
+  Hp: 30
+  AttackPoint: 4
+  Speed: 2
+  Score: 30
+  Exp: 10
+  WaterlineOffset: 0.2

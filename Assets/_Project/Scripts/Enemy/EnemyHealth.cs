@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>
@@ -18,6 +20,8 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     [Header("攻撃予兆の判定に使う（#98）")]
     [SerializeField]
     private EnemyBrain _brain;
+
+    private EnemySpawner _spawner;
 
     private float _hp;
     private int _waveId;
@@ -74,12 +78,6 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     /// <summary>攻撃の構え中か。EnemyBrain の状態をそのまま見る（#98）。</summary>
     public bool IsTelegraphing => _brain != null && _brain.State == EnemyBrain.EnemyState.Attack;
 
-    /// <summary>どのウェーブの敵か。生成した Spawner が渡す（#43）。</summary>
-    public void SetWaveId(int id)
-    {
-        _waveId = id;
-    }
-
     /// <summary>プレイヤーが倒した。AliveSeconds は難易度調整の指標になる（#64）。</summary>
     private void Die()
     {
@@ -92,7 +90,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
         GameManager.Instance?.ReportEnemyDefeated(
             new EnemyDefeatedInfo(score, exp, transform.position, _waveId, aliveSeconds)
         );
-
+        _spawner?.NotifyDead(this, _waveId);
         Destroy(gameObject);
     }
 
@@ -104,5 +102,11 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     {
         _isAlive = false;
         Destroy(gameObject);
+    }
+
+    public void Bind(EnemySpawner spawn, int waveId)
+    {
+        _waveId = waveId;
+        _spawner = spawn;
     }
 }
