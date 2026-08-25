@@ -49,11 +49,30 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
         OnAliveCountChanged?.Invoke(AliveEnemies);
     }
 
-    /// <summary>そのウェーブを全滅させた。<b>加点・演出のためだけの報告で、進行には影響しない。</b></summary>
+    /// <summary>
+    /// 敵が1体倒された。残存数を1つ減らす。
+    /// <b>ウェーブ単位の残数を数えるのは EnemySpawner（#43）で、ここが持つのは表示用の全体数だけ。</b>
+    /// </summary>
+    public void ReportEnemyDefeated(in EnemyDefeatedInfo info)
+    {
+        if (AliveEnemies <= 0)
+        {
+            return;
+        }
+
+        AliveEnemies--;
+        OnAliveCountChanged?.Invoke(AliveEnemies);
+    }
+
+    /// <summary>
+    /// そのウェーブを全滅させた。<b>加点・演出のためだけの報告で、進行には影響しない。</b>
+    ///
+    /// ★ここで AliveEnemies を 0 にしてはいけない。
+    /// 前のウェーブを全滅させても次のウェーブの敵は生きているので、全体数とは無関係。
+    /// 減らすのは ReportEnemyDefeated（1体ずつ）だけ。
+    /// </summary>
     public void ReportWaveCleared(int waveId)
     {
-        AliveEnemies = 0;
-        OnAliveCountChanged?.Invoke(AliveEnemies);
         OnWaveCleared?.Invoke(waveId);
     }
 
