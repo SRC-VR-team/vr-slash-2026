@@ -89,6 +89,7 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
         Difficulty = Mathf.Clamp(Difficulty + delta, MinDifficulty, MaxDifficulty);
         if (Difficulty != prev)
         {
+            Debug.Log($"{prev} -> {Difficulty}");
             OnDifficultyChanged?.Invoke(prev, Difficulty);
         }
     }
@@ -117,12 +118,14 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
 
     private void OnEnable()
     {
+        WaveSystem.OnAliveCountChanged += HandleAliveCountChanged;
         HpSystem.OnDamageApplied += HandleDamageApplied;
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
     }
 
     private void OnDisable()
     {
+        WaveSystem.OnAliveCountChanged -= HandleAliveCountChanged;
         HpSystem.OnDamageApplied -= HandleDamageApplied;
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
     }
@@ -133,6 +136,14 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
         if (next == GamePhase.Intermission)
         {
             EvaluateOnIntermission();
+        }
+    }
+
+    private void HandleAliveCountChanged(int aliveCount)
+    {
+        if (Stats.PeakAlive < aliveCount)
+        {
+            Stats.PeakAlive = aliveCount;
         }
     }
 

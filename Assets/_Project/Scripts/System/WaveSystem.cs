@@ -21,6 +21,28 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
 
     public int AliveEnemies { get; private set; }
 
+    private void OnEnable()
+    {
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+    }
+
+    private void OnDisable()
+    {
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+    }
+
+    /// <summary>
+    /// InStage を抜けたら残存数を 0 にする。
+    /// EnemySpawner が同じタイミングで DespawnAll するので、実際に敵は居なくなる（#43）。
+    /// </summary>
+    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
+    {
+        if (prev == GamePhase.InStage)
+        {
+            SetAliveEnemies(0);
+        }
+    }
+
     /// <summary>
     /// Stage の増援ラインを船が通過した。
     /// InStage 以外（Intermission / Cleared）では無視する。
@@ -45,8 +67,7 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
             return;
         }
 
-        AliveEnemies += count;
-        OnAliveCountChanged?.Invoke(AliveEnemies);
+        SetAliveEnemies(AliveEnemies + count);
     }
 
     /// <summary>
@@ -55,13 +76,7 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
     /// </summary>
     public void ReportEnemyDefeated(in EnemyDefeatedInfo info)
     {
-        if (AliveEnemies <= 0)
-        {
-            return;
-        }
-
-        AliveEnemies--;
-        OnAliveCountChanged?.Invoke(AliveEnemies);
+        SetAliveEnemies(AliveEnemies - 1);
     }
 
     /// <summary>
@@ -79,13 +94,29 @@ public sealed class WaveSystem : MonoBehaviour, IGameStateResettable
     public void ResetStage()
     {
         WaveId = 0;
-        AliveEnemies = 0;
-        OnAliveCountChanged?.Invoke(AliveEnemies);
+        SetAliveEnemies(0);
     }
 
     public void ResetSession()
     {
         ResetStage();
+    }
+
+    /// <summary>
+    /// AliveEnemies を書き換える<b>唯一の場所</b>。増える・減る・0 に戻すのすべてがここを通るので、
+    /// 「値が変わったのにイベントが飛ばない」が構造的に起こらない。
+    /// このクラスの中でも AliveEnemies への直接代入・++ ・-- はしないこと。
+    /// </summary>
+    private void SetAliveEnemies(int value)
+    {
+        int clamped = Mathf.Max(0, value);
+        if (AliveEnemies == clamped)
+        {
+            return;
+        }
+
+        AliveEnemies = clamped;
+        OnAliveCountChanged?.Invoke(AliveEnemies);
     }
 
     private void Awake()
