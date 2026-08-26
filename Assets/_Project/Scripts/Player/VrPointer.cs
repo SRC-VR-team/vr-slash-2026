@@ -50,7 +50,14 @@ public sealed class VrPointer : MonoBehaviour
 
     void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        if (next == GamePhase.Intermission || next == GamePhase.Title || next == GamePhase.GameOver)
+        // Passthrough でも有効にする（#56）。現実が見えている間、「ゲームに戻る」ボタンだけは
+        // 押せる必要があるため。ここに含めないと Ray が飛ばず、Title へ戻れなくなる。
+        if (
+            next == GamePhase.Intermission
+            || next == GamePhase.Title
+            || next == GamePhase.GameOver
+            || next == GamePhase.Passthrough
+        )
         {
             _active = true;
         }
