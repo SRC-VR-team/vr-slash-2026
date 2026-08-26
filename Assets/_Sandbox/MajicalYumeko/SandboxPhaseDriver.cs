@@ -19,6 +19,21 @@ public sealed class SandboxPhaseDriver : MonoBehaviour
     [SerializeField]
     private UpgradeData _testUpgrade;
 
+    /// <summary>
+    /// キー 0 で計測値を出すため（#64）。GameManager は Stats を公開していないので直接見る。
+    /// 未設定ならシーンから探すので、挿し忘れても動く。
+    /// </summary>
+    [SerializeField]
+    private DifficultySystem _difficultySystem;
+
+    private void Start()
+    {
+        if (_difficultySystem == null)
+        {
+            _difficultySystem = FindAnyObjectByType<DifficultySystem>();
+        }
+    }
+
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
@@ -92,6 +107,32 @@ public sealed class SandboxPhaseDriver : MonoBehaviour
             }
         }
 
+        // K … 生きている敵を全部倒す（#64 の「全部倒した」パターン用）
+        //     ★FindObjectsOfType が返すのはその瞬間のスナップショット（ただの配列）なので、
+        //       中で Destroy されても回している最中に壊れない。
+        //       EnemySpawner._alive のような List を直接回すと Remove で例外になる。
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            EnemyHealth[] enemies = FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
+            foreach (EnemyHealth e in enemies)
+            {
+                Vector3 point = e.transform.position;
+                Vector3 normal = (transform.position - point).normalized;
+                e.TakeDamage(new DamageInfo(9999f, point, normal, DamageType.Gun));
+            }
+
+            Debug.Log($"[Kill] {enemies.Length} 体に致死ダメージ → AliveEnemies={gm.AliveEnemies}");
+        }
+
+        // 8 … 微小ダメージ（#64 の DamageTakenCount を増やす用。死なせずに被弾回数だけ稼ぐ）
+        //     ★HpSystem に 0.5 秒の無敵時間があるので、連打しても 1 回しか通らない。
+        //       難易度を下げるには _manyHits(=3) 回ぶん、間隔を空けて押すこと。
+        if (Input.GetKeyDown(KeyCode.Alpha8))
+        {
+            gm.ReportPlayerDamaged(0.1f);
+            Debug.Log($"[Damage] 0.1 を報告 → Hp={gm.Hp:0.##}（通らなければ無敵時間 or InStage 以外）");
+        }
+
         // 9 … Exp を足す（レベルアップさせて PendingUpgradeChoices を増やす用）
         if (Input.GetKeyDown(KeyCode.Alpha9))
         {
@@ -103,8 +144,26 @@ public sealed class SandboxPhaseDriver : MonoBehaviour
         {
             Debug.Log(
                 $"[State] Phase={gm.Phase} StageId={gm.StageId} "
-                    + $"Pending={gm.PendingUpgradeChoices} Level={gm.Level} Exp={gm.Exp} Hp={gm.Hp}"
+                    + $"Pending={gm.PendingUpgradeChoices} Level={gm.Level} Exp={gm.Exp} Hp={gm.Hp:0.##}"
             );
+
+            // #64 の計測値。Evaluate がどの条件で ±1 したかを数字で追える。
+            if (_difficultySystem == null)
+            {
+                Debug.Log($"[Diff] Difficulty={gm.Difficulty} Alive={gm.AliveEnemies}（DifficultySystem 未検出）");
+            }
+            else
+            {
+                StageStats s = _difficultySystem.Stats;
+                Debug.Log(
+                    $"[Diff] Difficulty={gm.Difficulty} Alive={gm.AliveEnemies}\n"
+                        + $"  Spawned={s.SpawnedCount} Defeated={s.DefeatedCount} KillRatio={s.KillRatio:0.00}"
+                        + $"（>=0.95 で +1 / <=0.5 で -1）\n"
+                        + $"  AvgAliveSeconds={s.AvgAliveSeconds:0.00}（<=6 で +1・0 は除外）\n"
+                        + $"  PeakAlive={s.PeakAlive}（>=12 で -1）"
+                        + $"  DamageTaken={s.DamageTakenCount}（0 で +1 / >=3 で -1）"
+                );
+            }
         }
     }
 }

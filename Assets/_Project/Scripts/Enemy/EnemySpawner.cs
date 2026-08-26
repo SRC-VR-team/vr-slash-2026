@@ -9,6 +9,9 @@ public sealed class EnemySpawner : MonoBehaviour
     [SerializeField]
     private float _spawnRadius;
 
+    [SerializeField]
+    private DifficultyTable _table;
+
     private List<EnemyHealth> _alive = new List<EnemyHealth>();
 
     private readonly Dictionary<int, int> _waveAlive = new Dictionary<int, int>();
@@ -33,12 +36,18 @@ public sealed class EnemySpawner : MonoBehaviour
         {
             if (point.MinDifficulty > GameManager.Instance?.Difficulty)
                 continue;
-            Vector3 offset = Random.insideUnitCircle * _spawnRadius;
-            Vector3 pos = point.Transform.position + new Vector3(offset.x, 0, offset.y);
-            EnemyHealth eh = Instantiate(_enemyPrefab, pos, point.Transform.rotation);
-            _alive.Add(eh);
-            eh.Bind(this, waveId);
-            spawned++;
+            int enemies = 1;
+            if (_table != null && GameManager.Instance != null)
+                enemies += _table.Get(GameManager.Instance.Difficulty).ExtraEnemiesPerWave;
+            for (int i = 0; i < enemies; i++)
+            {
+                Vector3 offset = Random.insideUnitCircle * _spawnRadius;
+                Vector3 pos = point.Transform.position + new Vector3(offset.x, 0, offset.y);
+                EnemyHealth eh = Instantiate(_enemyPrefab, pos, point.Transform.rotation);
+                _alive.Add(eh);
+                eh.Bind(this, waveId);
+                spawned++;
+            }
         }
         _waveAlive[waveId] = _waveAlive.GetValueOrDefault(waveId) + spawned;
         GameManager.Instance?.ReportEnemiesSpawned(spawned);
