@@ -46,3 +46,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
   _enemyPrefab: {fileID: 4273069200640479572, guid: c0b8e06f52541944089b841cb0bc0eb2, type: 3}
   _spawnRadius: 3
+  _table: {fileID: 11400000, guid: 5e21f74a44b31c146b730b88aac43084, type: 2}

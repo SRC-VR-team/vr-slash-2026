@@ -17,4 +17,5 @@ MonoBehaviour:
   Speed: 2
   Score: 30
   Exp: 10
+  KeepDistance: 3
   WaterlineOffset: 0.2

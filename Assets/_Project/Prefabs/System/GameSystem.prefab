@@ -151,6 +151,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _maxHp: 100
   _invincibleSeconds: 0.5
+  _phaseManager: {fileID: 7400000000000000005}
 --- !u!1 &7200000000000000003
 GameObject:
   m_ObjectHideFlags: 0
@@ -197,6 +198,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _thresholds: 64000000fa000000f4010000
   _stageClearBonusExp: 50
+  _phaseManager: {fileID: 7400000000000000005}
 --- !u!1 &7200000000000000004
 GameObject:
   m_ObjectHideFlags: 0

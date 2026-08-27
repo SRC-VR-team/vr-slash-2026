@@ -18,7 +18,15 @@ public class EnemyData : ScriptableObject
     public int Exp;
 
     /// <summary>
-    /// 水面からの沈み込み量（#44）。モデルのピボットは足元中心のままでよく、
+    /// プレイヤーからどれだけ離れた位置に取り付くか（m・#44）。
+    /// 接近を止める距離であり、同時に散開する円の半径でもある。
+    /// ★#45 の攻撃範囲より小さくしないと、敵が届かない位置で止まって一度も攻撃しない。
+    /// </summary>
+    public float KeepDistance;
+
+    /// <summary>
+    /// 水面からの Y オフセット（#44）。EnemyMotor がこの高さに固定して揺らす。
+    /// ★プラスで浮き、マイナスで沈む。モデルのピボットは足元中心のままでよく、
     /// 水面に浮かせる高さはここで決める。
     /// </summary>
     public float WaterlineOffset;
