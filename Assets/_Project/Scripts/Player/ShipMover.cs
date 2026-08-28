@@ -50,14 +50,36 @@ public sealed class ShipMover : MonoBehaviour
             _wantMove = false;
             if (next == GamePhase.Title)
             {
-                var seg = ShipPathRegistry.GetSegment(1);
-                if (seg == null)
-                    return;
-                Vector3 position = seg.Points[0].position;
-                Quaternion rotation = seg.Points[0].rotation;
-                transform.SetPositionAndRotation(position, rotation);
+                ReturnToDock();
             }
         }
+    }
+
+    /// <summary>
+    /// Title に戻ったとき、船を Dock へ戻す。
+    ///
+    /// ★優先するのは StageAnchor(Dock)。器（Stage.prefab）側にあり、
+    ///   チャンクと違って破棄されないので、StageStreamer が Clear した後でも必ず引ける。
+    ///   位置と向きの両方が取れるのも利点（原点を直書きすると向きが決まらない）。
+    ///
+    /// アンカーがまだ無い間は #40 の元の規約（Stage1 経路の始点＝Dock）で代替する。
+    /// どちらも取れないときは動かさない（Sandbox で Stage が無くても落ちない）。
+    /// </summary>
+    private void ReturnToDock()
+    {
+        if (StageAnchorRegistry.TryGet(StageAnchorId.Dock, 0, out Pose dock))
+        {
+            transform.SetPositionAndRotation(dock.position, dock.rotation);
+            return;
+        }
+
+        var seg = ShipPathRegistry.GetSegment(1);
+        if (seg == null || seg.Points == null || seg.Points.Length == 0)
+        {
+            return;
+        }
+
+        transform.SetPositionAndRotation(seg.Points[0].position, seg.Points[0].rotation);
     }
 
     private void Update()

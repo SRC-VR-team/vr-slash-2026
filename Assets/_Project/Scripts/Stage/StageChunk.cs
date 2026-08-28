@@ -32,7 +32,7 @@ public sealed class StageChunk : MonoBehaviour
     /// ★waveId はチャンク内ではローカル番号（1,2,3）で置き、ここでオフセットを足して全体で一意にする。
     ///   こうしないと、同じ Prefab を2回使ったとき waveId=1 が2組登録されて衝突する。
     /// </summary>
-    public void AssignStageId(int stageId)
+    public void AssignStageId(int stageId, bool isFinal)
     {
         StageId = stageId;
         int waveOffset = stageId * 100; // Stage1 → 101,102,103 / Stage2 → 201,...
@@ -49,7 +49,7 @@ public sealed class StageChunk : MonoBehaviour
 
         foreach (StageGoal x in GetComponentsInChildren<StageGoal>(true))
         {
-            x.AssignStageId(stageId);
+            x.AssignStageId(stageId, isFinal);
         }
 
         foreach (StageAnchor x in GetComponentsInChildren<StageAnchor>(true))

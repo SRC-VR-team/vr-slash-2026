@@ -20,9 +20,10 @@ public sealed class StageGoal : MonoBehaviour
     private bool _fired;
 
     /// <summary>#60 の Streamer が SetActive の直前に呼ぶ。Inspector では設定しない。</summary>
-    public void AssignStageId(int stageId)
+    public void AssignStageId(int stageId, bool isFinal)
     {
         _stageId = stageId;
+        _isFinalStage = isFinal;
     }
 
     private void OnTriggerEnter(Collider other)

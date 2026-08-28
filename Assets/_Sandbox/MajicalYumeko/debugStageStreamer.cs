@@ -86,7 +86,7 @@ public sealed class debugStageStreamer : MonoBehaviour
         }
 
         // ②番号を配る（GetComponentsInChildren(true) なので非アクティブでも拾える）
-        chunk.AssignStageId(_nextStageId);
+        chunk.AssignStageId(_nextStageId,true);
 
         // ③有効化。ここで各コンポーネントの Awake が走り、Registry に登録される
         chunk.gameObject.SetActive(true);
