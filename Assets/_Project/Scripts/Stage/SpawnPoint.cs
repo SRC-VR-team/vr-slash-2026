@@ -31,6 +31,16 @@ public sealed class SpawnPoint : MonoBehaviour, ISpawnPoint
     /// </summary>
     public Transform Transform => transform;
 
+    /// <summary>
+    /// 生成時に waveId をずらす（#33 の StageChunk が SetActive の直前に呼ぶ）。
+    /// 同じチャンク Prefab を2回使ったとき waveId=1 が2組登録されて衝突するのを防ぐ。
+    /// ★2回呼ぶと二重に足されるので、生成時に1回だけ。Inspector では設定しない。
+    /// </summary>
+    public void AssignWaveOffset(int offset)
+    {
+        _waveId += offset;
+    }
+
     private void Awake()
     {
         SpawnPointRegistry.Register(this);
