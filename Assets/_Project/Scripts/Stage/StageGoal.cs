@@ -1,0 +1,49 @@
+using UnityEngine;
+
+/// <summary>
+/// ステージのゴール（#34）。船が通過したら「ゴールに着いた」という<b>事実</b>を報告する。
+/// それがクリアを意味するかどうかは System が解釈する（#55）。
+///
+/// ★_isFinalStage は<b>ステージ構成データ</b>なのでトリガー自身が持つ。
+///   System 側に if (stageId == 2) と書くと、ステージが増えたときに壊れる。
+/// </summary>
+public sealed class StageGoal : MonoBehaviour
+{
+    [Header("どのステージのゴールか（生成時に配られる）")]
+    [SerializeField]
+    private int _stageId = 1;
+
+    [Header("最終ステージのゴールか（true なら Cleared、false なら Intermission へ）")]
+    [SerializeField]
+    private bool _isFinalStage;
+
+    private bool _fired;
+
+    /// <summary>#60 の Streamer が SetActive の直前に呼ぶ。Inspector では設定しない。</summary>
+    public void AssignStageId(int stageId)
+    {
+        _stageId = stageId;
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (_fired)
+        {
+            return;
+        }
+
+        _fired = true;
+        GameManager.Instance?.ReportGoalReached(_stageId, _isFinalStage);
+    }
+
+    private void OnDrawGizmos()
+    {
+        Gizmos.color = _isFinalStage ? Color.yellow : Color.green;
+        var box = GetComponent<BoxCollider>();
+        if (box != null)
+        {
+            Gizmos.matrix = transform.localToWorldMatrix;
+            Gizmos.DrawWireCube(box.center, box.size);
+        }
+    }
+}
