@@ -58,7 +58,7 @@ public sealed class EnemyMotor : MonoBehaviour
 
     private void Update()
     {
-        if (_state == EnemyBrain.EnemyState.Chase)
+        if (_state == EnemyBrain.EnemyState.Chase || _state == EnemyBrain.EnemyState.Attack)
         {
             Chase();
         }
