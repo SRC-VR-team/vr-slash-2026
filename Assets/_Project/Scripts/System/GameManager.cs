@@ -47,6 +47,12 @@ public sealed class GameManager : MonoBehaviour
 
     public int Level => _levelSystem != null ? _levelSystem.Level : 1;
 
+    /// <summary>
+    /// 次のレベルに必要な経験値（#53 のゲージ用）。
+    /// ★OnExpChanged は (exp, next) を渡してくるが、購読前の初期描画では pull が要る。
+    /// </summary>
+    public int NextExpThreshold => _levelSystem != null ? _levelSystem.NextThreshold : 0;
+
     /// <summary>未消費の強化選択回数。UI はこれが 0 になるまで選ばせる。</summary>
     public int PendingUpgradeChoices =>
         _levelSystem != null ? _levelSystem.PendingUpgradeChoices : 0;
@@ -62,6 +68,12 @@ public sealed class GameManager : MonoBehaviour
 
     /// <summary>コンボによる倍率（1.0 or 1.2）。</summary>
     public float ScoreMultiplier => _comboSystem != null ? _comboSystem.Multiplier : 1f;
+
+    /// <summary>
+    /// 倍率が発動する閾値（50）。★この値を「超える」と発動する（#58）。
+    /// UI が 50 を直書きすると、ComboSystem 側で調整したときに黙ってズレるのでここから取る。
+    /// </summary>
+    public int ComboThreshold => _comboSystem != null ? _comboSystem.Threshold : 0;
 
     public GamePhase Phase => _phaseManager != null ? _phaseManager.Phase : GamePhase.Title;
 
