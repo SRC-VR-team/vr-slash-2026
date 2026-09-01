@@ -967,7 +967,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShipPath
   _stageId: 1
-  _duration: 20
+  _duration: 60
   _sampleSpacing: 0.5
   _controlPoints: []
 --- !u!4 &7626242464109427565 stripped
