@@ -63,11 +63,11 @@ MonoBehaviour:
   - renderer: {fileID: 2298247904699831919}
     centerDegrees: 0
   - renderer: {fileID: 1954576682769061716}
-    centerDegrees: 0
+    centerDegrees: 180
   - renderer: {fileID: 7877730619449050652}
-    centerDegrees: 0
+    centerDegrees: 240
   - renderer: {fileID: 8659889531109865108}
-    centerDegrees: 0
+    centerDegrees: 120
   _range: 15
   _off: {r: 0.12, g: 0.13, b: 0.16, a: 1}
   _near: {r: 0.85, g: 0.85, b: 0.9, a: 1}
