@@ -157,9 +157,25 @@ public sealed class ScoreUI : MonoBehaviour
         }
     }
 
-    /// <summary>経験値ゲージだけ。★レベルはここで読まない（下の RedrawLevel を参照）。</summary>
+    /// <summary>
+    /// 経験値ゲージと、レベル表示の引き直し。
+    ///
+    /// ★レベルには「変わった」を伝えるイベントが無い（OnLevelUp は<b>上がったとき専用</b>）。
+    ///   ResetSession は Level = 1 にしたあと OnExpChanged だけを飛ばすので、
+    ///   ここで引き直さないと、ゲームオーバーで Title に戻ってもレベル表示が古いまま残る。
+    ///
+    /// ★AddExp の途中で呼ばれたときは、まだ Level++ 前の古い値が返る。
+    ///   ただし直後に OnLevelUp が飛んで RedrawLevel が正しい値で上書きするので、
+    ///   1回の AddExp が終わった時点の表示は正しくなる。
+    /// </summary>
     private void RedrawExp(int exp, int next)
     {
+        GameManager gm = GameManager.Instance;
+        if (gm != null && _levelLabel != null)
+        {
+            _levelLabel.SetText("Lv {0}", gm.Level);
+        }
+
         SetBar(_expBarPivot, _expFullScaleX, next > 0 ? (float)exp / next : 0f);
     }
 

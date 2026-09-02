@@ -117,10 +117,16 @@ public sealed class DockPanel : MonoBehaviour
         }
     }
 
-    /// <summary>Dock はチャンクに属さないので stageId = 0 で引く。</summary>
+    /// <summary>
+    /// ★読むのは Dock ではなく DockPanel。
+    ///   Dock は「船が停まる位置」で ShipMover が読んでいるので、そちらを読むと
+    ///   パネルが船と同じ点に出て、プレイヤーの中にボタンが埋まる。
+    ///
+    /// Dock はチャンクに属さないので stageId = 0 で引く。
+    /// </summary>
     private void PlaceAtDock()
     {
-        if (StageAnchorRegistry.TryGet(StageAnchorId.Dock, 0, out Pose pose))
+        if (StageAnchorRegistry.TryGet(StageAnchorId.DockPanel, 0, out Pose pose))
         {
             transform.SetPositionAndRotation(pose.position, pose.rotation);
         }
