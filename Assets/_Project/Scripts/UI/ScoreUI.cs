@@ -85,6 +85,7 @@ public sealed class ScoreUI : MonoBehaviour
     {
         ScoreSystem.OnScoreChanged += RedrawScore;
         LevelSystem.OnExpChanged += RedrawExp;
+        LevelSystem.OnLevelUp += RedrawLevel;
         ComboSystem.OnComboChanged += RedrawCombo;
         ComboSystem.OnComboBroken += ShowComboBroken;
 
@@ -107,6 +108,7 @@ public sealed class ScoreUI : MonoBehaviour
         // ★必ず外す。static event なので、外し忘れると破棄済みの UI が呼ばれ続ける。
         ScoreSystem.OnScoreChanged -= RedrawScore;
         LevelSystem.OnExpChanged -= RedrawExp;
+        LevelSystem.OnLevelUp -= RedrawLevel;
         ComboSystem.OnComboChanged -= RedrawCombo;
         ComboSystem.OnComboBroken -= ShowComboBroken;
     }
@@ -143,7 +145,7 @@ public sealed class ScoreUI : MonoBehaviour
         }
 
         RedrawScore(gm.Score);
-        RedrawExp(gm.Exp, gm.NextExpThreshold);
+        RedrawLevel(gm.Level); // 中でゲージも引き直す
         RedrawCombo(gm.Combo, gm.ScoreMultiplier);
     }
 
@@ -155,15 +157,50 @@ public sealed class ScoreUI : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 経験値ゲージと、レベル表示の引き直し。
+    ///
+    /// ★レベルには「変わった」を伝えるイベントが無い（OnLevelUp は<b>上がったとき専用</b>）。
+    ///   ResetSession は Level = 1 にしたあと OnExpChanged だけを飛ばすので、
+    ///   ここで引き直さないと、ゲームオーバーで Title に戻ってもレベル表示が古いまま残る。
+    ///
+    /// ★AddExp の途中で呼ばれたときは、まだ Level++ 前の古い値が返る。
+    ///   ただし直後に OnLevelUp が飛んで RedrawLevel が正しい値で上書きするので、
+    ///   1回の AddExp が終わった時点の表示は正しくなる。
+    /// </summary>
     private void RedrawExp(int exp, int next)
     {
-        if (_levelLabel != null)
+        GameManager gm = GameManager.Instance;
+        if (gm != null && _levelLabel != null)
         {
-            GameManager gm = GameManager.Instance;
-            _levelLabel.SetText("Lv {0}", gm != null ? gm.Level : 1);
+            _levelLabel.SetText("Lv {0}", gm.Level);
         }
 
         SetBar(_expBarPivot, _expFullScaleX, next > 0 ? (float)exp / next : 0f);
+    }
+
+    /// <summary>
+    /// レベル表示。★OnLevelUp を購読して更新する。
+    ///
+    /// LevelSystem.AddExp は OnExpChanged を<b>レベルアップ処理より前</b>に発火する。
+    /// そのため OnExpChanged の中で GameManager.Level を pull すると、必ず1回ぶん古い値になる
+    /// （強化は選べるのに Lv1 のまま、という形で表面化する）。
+    ///
+    /// 同じ理由で次の閾値も変わっているので、ここでゲージを引き直す。
+    /// OnExpChanged が渡してきた next は、レベルアップ前の閾値になっている。
+    /// </summary>
+    private void RedrawLevel(int level)
+    {
+        if (_levelLabel != null)
+        {
+            _levelLabel.SetText("Lv {0}", level);
+        }
+
+        GameManager gm = GameManager.Instance;
+        if (gm != null)
+        {
+            RedrawExp(gm.Exp, gm.NextExpThreshold);
+        }
     }
 
     /// <summary>

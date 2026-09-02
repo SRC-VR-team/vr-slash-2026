@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NormalEnemy
   m_EditorClassIdentifier: Assembly-CSharp::EnemyData
   Hp: 30
-  Speed: 2
+  Speed: 5
   Score: 30
   Exp: 10
   KeepDistance: 2

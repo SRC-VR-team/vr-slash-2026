@@ -12,6 +12,17 @@ public enum StageAnchorId
 
     /// <summary>通路のセキュリティゲート。強化選択パネルはここに自分を置く（#50）。</summary>
     UpgradeGate,
+
+    /// <summary>
+    /// Dock の操作パネルを出す位置（#54）。
+    ///
+    /// ★Dock とは別に用意する。Dock は「船が停まる位置」で ShipMover が読むので、
+    ///   パネルが同じ点を読むとプレイヤーの中にボタンが埋まる。
+    ///   船から手が届く前方に、少し離して置くこと。
+    ///
+    /// ★列挙は必ず末尾に足す。途中に挿入すると既存の Prefab に保存済みの _id が全部ずれる。
+    /// </summary>
+    DockPanel,
 }
 
 /// <summary>
