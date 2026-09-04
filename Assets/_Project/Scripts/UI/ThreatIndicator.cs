@@ -212,19 +212,13 @@ public sealed class ThreatIndicator : MonoBehaviour
     /// <summary>
     /// 方位の基準となる「リングの正面」。
     ///
-    /// ★transform.forward を直接読まない。
-    ///   リングを動かす HudPanelAnchor も LateUpdate なので、実行順が保証されず
-    ///   1フレーム古い向きを読むことがある。登録側（HudFollower）は Update で
-    ///   PlayerHudRegistry に入れているので、そちらから取れば必ず同じフレームの値になる。
+    /// ★2026-09-04：船固定に戻したので、リング自身の向き＝船の向きになる。
+    ///   設計ガイド #98 の元の方針（方位は船基準で計算する）と一致する。
+    ///   頭の向きを基準にすると、振り向くたびに光る位置が回って混乱する。
     /// </summary>
     private Vector3 ReferenceForward()
     {
-        if (PlayerHudRegistry.TryGet(HudAnchorId.Ring, out Pose pose))
-        {
-            return pose.rotation * Vector3.forward;
-        }
-
-        return transform.forward; // Sandbox で PlayerRig が無くても動く
+        return transform.forward;
     }
 
     private void OnDrawGizmosSelected()

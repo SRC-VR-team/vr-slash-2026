@@ -25,6 +25,18 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private LayerMask _damageableMask; // ★Inspector で Damageable レイヤーだけを選ぶ
 
+    [Header("狙いを示すビーム（InStage の間だけ出る）")]
+    [Tooltip("銃口から前方へ伸びる線。実機では発砲音も弾道も無いので、これが唯一の手がかりになる")]
+    [SerializeField]
+    private LineRenderer _beam;
+
+    [SerializeField]
+    private Color _beamColor = new Color(0.4f, 0.85f, 1f, 0.6f);
+
+    [Tooltip("敵に当たっているときの色。当たり判定が通っているかを色で見分ける")]
+    [SerializeField]
+    private Color _beamHitColor = new Color(1f, 0.3f, 0.2f, 0.9f);
+
     // 発射レート制限に使う。次に撃てる時刻。
     private float _nextFireTime;
 
@@ -62,7 +74,10 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void Update()
     {
+        // ★Debug.DrawRay は Scene ビュー専用で、実機・Game ビューには何も出ない。
+        //   実機で「撃てているのか」がまったく分からなかったので、LineRenderer で見せる。
         Debug.DrawRay(_muzzle.position, _muzzle.forward * _stats.Range, Color.red);
+        DrawAimBeam();
 
         if (!_isActive)
         {
@@ -225,7 +240,53 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void SpawnHitEffect(RaycastHit hit)
     {
-        // 演出。M1 は空でよい（必要なら Debug.DrawLine などで当たりを可視化）。
+        // 演出。当たった手応えは EnemyView.PlayHit（被弾フラッシュ）が担当している。
+    }
+
+    /// <summary>
+    /// 狙いのビーム。InStage の間だけ出す。
+    ///
+    /// ★当たり判定と同じ Ray・同じマスクで引く。見えている線と実際の判定がズレると、
+    ///   「当たっているように見えるのに当たらない」という最悪の切り分け不能状態になる。
+    ///   逆に一致していれば、色が変わるかどうかでレイヤー設定の誤りまで一目で分かる。
+    /// </summary>
+    private void DrawAimBeam()
+    {
+        if (_beam == null)
+        {
+            return;
+        }
+
+        if (!_isActive || _muzzle == null)
+        {
+            _beam.enabled = false;
+            return;
+        }
+
+        _beam.enabled = true;
+        _beam.positionCount = 2;
+
+        Vector3 origin = _muzzle.position;
+        Vector3 end = origin + _muzzle.forward * _stats.Range;
+
+        bool hitSomething = Physics.Raycast(
+            new Ray(origin, _muzzle.forward),
+            out RaycastHit hit,
+            _stats.Range,
+            _damageableMask
+        );
+
+        if (hitSomething)
+        {
+            end = hit.point;
+        }
+
+        _beam.SetPosition(0, origin);
+        _beam.SetPosition(1, end);
+
+        Color c = hitSomething ? _beamHitColor : _beamColor;
+        _beam.startColor = c;
+        _beam.endColor = c;
     }
 
     /// <summary>手前から順に並べ替えるための比較器。毎回 new しないよう static で持つ。</summary>
