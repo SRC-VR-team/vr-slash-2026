@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1553123306511692803}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: AttackCenterPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -45,7 +45,7 @@ GameObject:
   - component: {fileID: 4044933284007209813}
   - component: {fileID: 8933395629264014107}
   - component: {fileID: 6832369199457012967}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Model
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -188,6 +188,8 @@ MonoBehaviour:
   _renderer: {fileID: 0}
   _attackColor: {r: 1, g: 0.82, b: 0.15, a: 1}
   _deadColor: {r: 0.28, g: 0.28, b: 0.3, a: 1}
+  _hitColor: {r: 1, g: 0.15, b: 0.1, a: 1}
+  _hitSeconds: 0.08
 --- !u!1 &9203073380763288149
 GameObject:
   m_ObjectHideFlags: 0
@@ -203,7 +205,7 @@ GameObject:
   - component: {fileID: 1861831010600374132}
   - component: {fileID: 7220748408052919026}
   - component: {fileID: 3461774797746359209}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: EnemyGrunt
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -241,7 +243,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyBrain
   _motor: {fileID: 4320500558793415945}
   _attack: {fileID: 1861831010600374132}
-  _view: {fileID: 0}
+  _view: {fileID: 3461774797746359209}
 --- !u!114 &4273069200640479572
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -256,6 +258,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
   _data: {fileID: 11400000, guid: 088a02d061cac0e48adc32dd59bf9c4d, type: 2}
   _brain: {fileID: 7735441630409326064}
+  _view: {fileID: 3461774797746359209}
 --- !u!114 &4320500558793415945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -327,6 +330,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyView
   _animator: {fileID: 0}
-  _renderer: {fileID: 0}
+  _renderer: {fileID: 2729007380457613335}
   _attackColor: {r: 1, g: 0.82, b: 0.15, a: 1}
   _deadColor: {r: 0.28, g: 0.28, b: 0.3, a: 1}
+  _hitColor: {r: 1, g: 0.15, b: 0.1, a: 1}
+  _hitSeconds: 0.08

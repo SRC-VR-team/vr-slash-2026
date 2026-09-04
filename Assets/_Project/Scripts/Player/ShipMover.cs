@@ -29,6 +29,9 @@ public sealed class ShipMover : MonoBehaviour
     private float[] _cumulative;
     private float _totalLength;
 
+    /// <summary>終端に着いたことを報告済みか。★1本の経路につき1回だけ報告する。</summary>
+    private bool _reportedStop;
+
     private void OnEnable() => PhaseManager.OnPhaseChanged += HandlePhaseChanged;
 
     private void OnDisable() => PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
@@ -98,12 +101,22 @@ public sealed class ShipMover : MonoBehaviour
             _points = seg.Points;
             _duration = seg.Duration;
             _elapsed = 0;
+            _reportedStop = false; // 新しい経路になったので報告し直す
             BuildCumulative();
         }
         _elapsed += Time.deltaTime;
 
         Pose p = Evaluate(Progress(_elapsed));
         transform.SetPositionAndRotation(p.position, p.rotation);
+
+        // ★終端に着いた瞬間を1回だけ報告する。
+        //   休息区間で「船が止まってから次へ進む」を成立させるための材料（#47 が判断する）。
+        //   ここでフェーズを見て遷移させない。事実だけを渡す（§5.1）。
+        if (!_reportedStop && _elapsed >= _duration)
+        {
+            _reportedStop = true;
+            GameManager.Instance?.ReportShipStopped();
+        }
     }
 
     /// <summary>

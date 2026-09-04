@@ -24,6 +24,20 @@ public sealed class EnemyView : MonoBehaviour
     [SerializeField]
     private Color _deadColor = new Color(0.28f, 0.28f, 0.3f); // 灰
 
+    [Header("被弾した瞬間のフラッシュ")]
+    [SerializeField]
+    private Color _hitColor = new Color(1f, 0.15f, 0.1f); // 赤
+
+    [Tooltip("光っている時間（秒）。長いと連射で光りっぱなしになる")]
+    [SerializeField]
+    private float _hitSeconds = 0.08f;
+
+    /// <summary>被弾フラッシュの残り秒。0 以下なら光っていない。</summary>
+    private float _hitLeft;
+
+    /// <summary>いまの状態。フラッシュが消えたときに戻る色を決めるために覚えておく。</summary>
+    private EnemyBrain.EnemyState _state = EnemyBrain.EnemyState.Idle;
+
     // ★Animator のパラメータ名は文字列で毎回渡すとタイプミスに気づけないので ID にしておく。
     //   名前は EnemyGrunt.controller の Parameters と完全に一致していること。
     private static readonly int AttackTriggerId = Animator.StringToHash("Attack");
@@ -69,7 +83,42 @@ public sealed class EnemyView : MonoBehaviour
     /// <summary>状態が変わったときに呼ばれる。</summary>
     public void SetState(EnemyBrain.EnemyState state)
     {
-        Apply(ColorFor(state));
+        _state = state;
+
+        // 被弾フラッシュ中は上書きしない。消えるときに状態の色へ戻る。
+        if (_hitLeft <= 0f)
+        {
+            Apply(ColorFor(state));
+        }
+    }
+
+    /// <summary>
+    /// 被弾した瞬間に一瞬赤く光る（#38 #39 の当たった手応え）。
+    ///
+    /// ★実機では「撃てているのか」がまったく分からない。銃には発砲音も銃口の光も弾道も無く、
+    ///   Debug.DrawRay は Scene ビュー専用で表示されない。
+    ///   当たった側が光るだけで「命中した」が伝わるので、最も安い手応えとしてここに置く。
+    /// </summary>
+    public void PlayHit()
+    {
+        _hitLeft = _hitSeconds;
+        Apply(_hitColor);
+    }
+
+    private void Update()
+    {
+        // ★光っている間だけ動く。出ていないときは1行目で抜ける。
+        if (_hitLeft <= 0f)
+        {
+            return;
+        }
+
+        _hitLeft -= Time.deltaTime;
+
+        if (_hitLeft <= 0f)
+        {
+            Apply(ColorFor(_state)); // 元の状態の色へ戻す
+        }
     }
 
     /// <summary>

@@ -102,10 +102,9 @@ public sealed class DockPanel : MonoBehaviour
     [ContextMenu("テスト：閉じる")]
     public void Close()
     {
-        if (!_isOpen)
-        {
-            return;
-        }
+        // ★_isOpen による早期 return を置かない。
+        //   起動時は _isOpen が false なので、そこで抜けると Prefab に保存された表示状態が
+        //   そのまま残る（Title なのにパネルが出たままになる）。閉じる指示は常に実行する。
 
         ResetHighlights();
 

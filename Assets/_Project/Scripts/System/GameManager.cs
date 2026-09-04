@@ -224,6 +224,18 @@ public sealed class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 船が経路の終端に着いて止まった（#40 → #47）。
+    /// 休息区間を終える条件のひとつ。進むかどうかを決めるのは PhaseManager。
+    /// </summary>
+    public void ReportShipStopped()
+    {
+        if (_phaseManager != null)
+        {
+            _phaseManager.ReportShipStopped();
+        }
+    }
+
     public void RequestReturnToTitle()
     {
         if (_phaseManager == null)

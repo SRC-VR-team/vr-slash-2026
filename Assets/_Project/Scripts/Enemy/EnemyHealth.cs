@@ -21,6 +21,10 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     [SerializeField]
     private EnemyBrain _brain;
 
+    [Header("被弾フラッシュ用。未設定なら子から探す")]
+    [SerializeField]
+    private EnemyView _view;
+
     private EnemySpawner _spawner;
 
     private float _hp;
@@ -35,6 +39,11 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     {
         _spawnedAt = Time.time;
         ThreatRegistry.Register(this);
+
+        if (_view == null)
+        {
+            _view = GetComponentInChildren<EnemyView>(true);
+        }
 
         if (_data == null)
         {
@@ -63,6 +72,13 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
         }
 
         _hp -= info.Amount;
+
+        // ★当たった手応え。実機では発砲音も弾道も無いので、
+        //   撃てているかを伝えているのは今のところこれだけ（#38 #39）。
+        if (_view != null)
+        {
+            _view.PlayHit();
+        }
 
         if (_hp <= 0f)
         {
