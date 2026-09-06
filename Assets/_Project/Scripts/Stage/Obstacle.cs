@@ -115,6 +115,9 @@ public sealed class Obstacle : MonoBehaviour, IDamageable, IThreat
     {
         _hp = 0f;
 
+        // 壊れた場所に波紋（#57）。障害物は水面上に立っているので大きめに。
+        WaterRipples.Instance?.AddRipple(transform.position, 3f);
+
         SetColliders(false);
         SetModels(false);
 

@@ -25,6 +25,31 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     [SerializeField]
     private EnemyView _view;
 
+    [Header("死亡時の切断（#57）")]
+    [SerializeField]
+    private bool _cutOnDeath = true;
+
+    [Tooltip("切る対象。MeshFilter を持つ子（Model）を指す。未設定なら子から探す")]
+    [SerializeField]
+    private Transform _cutTarget;
+
+    [Tooltip("断面のマテリアル。null なら元のサブメッシュ 0 に含める")]
+    [SerializeField]
+    private Material _capMaterial;
+
+    [Tooltip("破片を突き放す力")]
+    [SerializeField]
+    private float _separationImpulse = 2f;
+
+    [Tooltip("破片が消えるまでの秒数。★付けないと Quest で increasing に重くなる")]
+    [SerializeField]
+    private float _pieceLifetime = 3f;
+
+    /// <summary>最後に受けたダメージ。切断平面をここから作る。</summary>
+    private DamageInfo _lastHit;
+
+    private bool _hasLastHit;
+
     private EnemySpawner _spawner;
 
     private float _hp;
@@ -43,6 +68,16 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
         if (_view == null)
         {
             _view = GetComponentInChildren<EnemyView>(true);
+        }
+
+        // 切る対象は MeshFilter を持つ子（Model）。★ルートを指してはいけない。
+        if (_cutTarget == null)
+        {
+            MeshFilter filter = GetComponentInChildren<MeshFilter>(true);
+            if (filter != null)
+            {
+                _cutTarget = filter.transform;
+            }
         }
 
         if (_data == null)
@@ -73,6 +108,10 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
 
         _hp -= info.Amount;
 
+        // 切断平面の材料。★Die() の時点では info が手元に無いので、ここで覚えておく。
+        _lastHit = info;
+        _hasLastHit = true;
+
         // ★当たった手応え。実機では発砲音も弾道も無いので、
         //   撃てているかを伝えているのは今のところこれだけ（#38 #39）。
         if (_view != null)
@@ -80,9 +119,12 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
             _view.PlayHit();
         }
 
+        // 着弾点に波紋（#57）。★水面が無いシーンでは Instance が null なので何も起きない。
+        WaterRipples.Instance?.AddRipple(info.Point);
+
         if (_hp <= 0f)
         {
-            Die();
+            Die(info);
         }
     }
 
@@ -95,7 +137,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     public bool IsTelegraphing => _brain != null && _brain.State == EnemyBrain.EnemyState.Attack;
 
     /// <summary>プレイヤーが倒した。AliveSeconds は難易度調整の指標になる（#64）。</summary>
-    private void Die()
+    private void Die(in DamageInfo info)
     {
         _isAlive = false;
 
@@ -107,7 +149,65 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
             new EnemyDefeatedInfo(score, exp, transform.position, _waveId, aliveSeconds)
         );
         _spawner?.NotifyDead(this, _waveId);
+
+        // 撃破は被弾より大きく波立てる（#57）。
+        WaterRipples.Instance?.AddRipple(transform.position, 2.5f);
+        if (info.Type == DamageType.Sword)
+        {
+            CutIntoPieces();
+        }
+
         Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// 死亡時に本体を切断して破片にする（#57）。
+    ///
+    /// 平面は最後に受けたダメージの Point と Normal から作る。
+    /// ★DamageInfo.Normal は「この一撃で割れる面の法線」という規約なので、
+    ///   ここは<b>武器の種類を知らないまま</b>、渡された面で切るだけでよい。
+    ///   剣なら刃が薙いだ面（SwordWeapon.CutPlane）、銃なら着弾面が入ってくる。
+    /// </summary>
+    private void CutIntoPieces()
+    {
+        if (!_cutOnDeath || !_hasLastHit)
+        {
+            return;
+        }
+
+        Transform target = _cutTarget;
+        if (target == null)
+        {
+            return;
+        }
+
+        Plane plane = new Plane(_lastHit.Normal, _lastHit.Point);
+
+        GameObject[] pieces = MeshCut.Cut(target.gameObject, plane, _capMaterial);
+        if (pieces == null)
+        {
+            return; // 平面がメッシュを横切っていない。切らずに普通に消える
+        }
+
+        foreach (GameObject piece in pieces)
+        {
+            // ★親から外す。MeshCut は元オブジェクトの親（＝この敵のルート）に破片を作るので、
+            //   このあとの Destroy(gameObject) で破片ごと消えてしまう。
+            piece.transform.SetParent(null, true);
+
+            MeshCollider col = piece.AddComponent<MeshCollider>();
+            col.convex = true; // Rigidbody を付けるなら convex が必須
+
+            Rigidbody rb = piece.AddComponent<Rigidbody>();
+
+            // 断面のどちら側にあるかで突き放す向きを決める（破片が何個でも成り立つ）。
+            Vector3 center = piece.GetComponent<MeshRenderer>().bounds.center;
+            Vector3 dir = plane.GetDistanceToPoint(center) >= 0f ? plane.normal : -plane.normal;
+            rb.AddForce(dir * _separationImpulse, ForceMode.Impulse);
+
+            // ★寿命を必ず付ける。付けないと破片が積み上がって実機が重くなる。
+            Destroy(piece, _pieceLifetime);
+        }
     }
 
     /// <summary>
