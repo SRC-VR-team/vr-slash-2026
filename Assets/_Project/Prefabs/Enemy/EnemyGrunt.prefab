@@ -205,6 +205,7 @@ GameObject:
   - component: {fileID: 1861831010600374132}
   - component: {fileID: 7220748408052919026}
   - component: {fileID: 3461774797746359209}
+  - component: {fileID: 5984013963648865280}
   m_Layer: 6
   m_Name: EnemyGrunt
   m_TagString: Untagged
@@ -222,7 +223,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1747360457688675054}
@@ -259,6 +260,11 @@ MonoBehaviour:
   _data: {fileID: 11400000, guid: 088a02d061cac0e48adc32dd59bf9c4d, type: 2}
   _brain: {fileID: 7735441630409326064}
   _view: {fileID: 3461774797746359209}
+  _cutOnDeath: 1
+  _cutTarget: {fileID: 0}
+  _capMaterial: {fileID: 0}
+  _separationImpulse: 2
+  _pieceLifetime: 3
 --- !u!114 &4320500558793415945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -335,3 +341,23 @@ MonoBehaviour:
   _deadColor: {r: 0.28, g: 0.28, b: 0.3, a: 1}
   _hitColor: {r: 1, g: 0.15, b: 0.1, a: 1}
   _hitSeconds: 0.08
+--- !u!114 &5984013963648865280
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9203073380763288149}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d2f7badbcdf164448d721961a92dace, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterRippleEmitter
+  _waterlineY: 0
+  _surfaceTolerance: 0.35
+  _emitOnCross: 1
+  _crossStrength: 1.5
+  _emitWhileMoving: 1
+  _moveStrength: 0.5
+  _moveDistance: 0.6
+  _minInterval: 0.15
