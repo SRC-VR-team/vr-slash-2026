@@ -13,7 +13,6 @@ using UnityEngine;
 ///   - 実行時に API（OVRCameraRig.rightHandAnchor）で取得すれば、シーンの参照設定なしで確実に動く。
 ///
 /// セットアップ:
-///   - 剣に SwordCutter（切断）が付いていること。
 ///   - シーンに OVRCameraRig が 1 つ存在すること（頭部トラッキングと同じリグ）。
 ///   - handAnchor を手動指定したい場合のみインスペクターで設定（未指定なら自動取得）。
 /// </summary>
