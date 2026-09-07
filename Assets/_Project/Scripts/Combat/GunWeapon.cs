@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// 銃の射撃判定。入力(#37)を読み、発射レートに従って撃つ。
@@ -37,6 +38,22 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private Color _beamHitColor = new Color(1f, 0.3f, 0.2f, 0.9f);
 
+    [Tooltip("連続押し込みをした時にオーバーヒートまでの時間")]
+    [SerializeField]
+    private float _timeToOverHeat = 8f;
+
+    [Tooltip("オーバーヒートから回復するまでの時間")]
+    [SerializeField]
+    private float _timeToRecoverOverHeat = 5f;
+
+    [Tooltip("テスト用に丸いUIでも作ってみたらいかがなのでしょうかオホホホホ")]
+    [SerializeField]
+    private Image _roundImage;
+
+    private float _percentageOfOverHeat = 1;
+
+    private bool _isOverHeat = false;
+
     // 発射レート制限に使う。次に撃てる時刻。
     private float _nextFireTime;
 
@@ -60,6 +77,8 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
         // 購読は「これから起きる変化」しか受け取れないので、今の状態をここで1回同期する。
         _isActive = GameManager.Instance == null || GameManager.Instance.Phase == GamePhase.InStage;
+
+        //overheatRegistryに過熱率を適用
     }
 
     private void OnDisable()
@@ -84,11 +103,35 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        if ((_input.FirePressed || _input.FireHeld) && Time.time >= _nextFireTime)
+        if (_input.FireHeld && !_isOverHeat)
+        {
+            _percentageOfOverHeat += Time.deltaTime / _timeToOverHeat;
+            Debug.Log($"加熱率{_percentageOfOverHeat}");
+        }
+        else
+        {
+            _percentageOfOverHeat -= Time.deltaTime / _timeToRecoverOverHeat;
+        }
+
+        if ((_input.FirePressed || _input.FireHeld) && Time.time >= _nextFireTime && !_isOverHeat)
         {
             _nextFireTime = Time.time + 1f / _stats.FireRate;
             Fire();
         }
+
+        if (_percentageOfOverHeat < 0)
+        {
+            _percentageOfOverHeat = 0;
+            _isOverHeat = false;
+        }
+
+        if (_percentageOfOverHeat > 1.0f)
+        {
+            _isOverHeat = true;
+        }
+
+        //ここで過熱率をUIからも読めるようにRegistryに登録
+        GunOverheatRegistry.Register(_percentageOfOverHeat, _isOverHeat);
     }
 
     /// <summary>
@@ -97,7 +140,6 @@ public sealed class GunWeapon : MonoBehaviour
     /// </summary>
     private void Fire()
     {
-        Debug.Log("銃を撃ちます");
         // ① 常時補正を全モジュールに通して基礎ダメージを決める（HP低下時攻撃アップ等）
         float baseDamage = _stats.Damage;
         foreach (IWeaponModule m in Modules)
