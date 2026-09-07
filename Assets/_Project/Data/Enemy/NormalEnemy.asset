@@ -15,7 +15,7 @@ MonoBehaviour:
   Hp: 30
   Speed: 5
   Score: 30
-  Exp: 10
+  Exp: 20
   KeepDistance: 2
   AttackPoint: 4
   Range: 4
