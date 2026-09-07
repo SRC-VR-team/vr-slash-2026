@@ -278,7 +278,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NewMonoBehaviourScript
   _data: {fileID: 11400000, guid: 088a02d061cac0e48adc32dd59bf9c4d, type: 2}
-  _bobAmplitude: 0.3
+  _bobAmplitude: 0.1
   _bobSpeed: 1.2
   _turnSpeed: 360
   _arriveDistance: 0.05
