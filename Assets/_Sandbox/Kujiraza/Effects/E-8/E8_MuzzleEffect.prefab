@@ -48,9 +48,9 @@ MonoBehaviour:
   effectShader: {fileID: 4800000, guid: c7e6ae15936f4b5ab68f49144956affd, type: 3}
   duration: 0.12
   size: 0.32
-  glowColor: {r: 1, g: 0.16, b: 0.01, a: 0.38}
+  glowColor: {r: 1, g: 0.16, b: 0.01, a: 0.3}
   flameColor: {r: 1, g: 0.48, b: 0.03, a: 0.88}
-  coreColor: {r: 3.2, g: 2.4, b: 1.2, a: 1}
+  coreColor: {r: 2.3, g: 1.7, b: 0.82, a: 0.88}
 --- !u!114 &11500001
 MonoBehaviour:
   m_ObjectHideFlags: 0

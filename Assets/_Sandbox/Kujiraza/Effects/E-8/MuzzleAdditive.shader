@@ -96,17 +96,19 @@ Shader "Kujiraza/MuzzleAdditive"
                 if (_Layer < 0.5)
                 {
                     float r = length(input.uv * 2 - 1);
-                    mask = pow(saturate(1 - r), 2.5) * input.detail.x * input.detail.x;
+                    mask = pow(saturate(1 - r), 3.2) * input.detail.x * input.detail.x;
+                    mask *= 0.68;
                 }
                 else if (_Layer < 1.5)
                 {
                     float2 p = input.uv * 2 - 1;
                     float angle = atan2(p.y, p.x);
-                    float rays = pow(saturate(0.5 + 0.5 * cos(angle * 5 + _Seed * 6)), 7);
-                    float radius = 0.28 + rays * 0.58;
+                    float rays = pow(saturate(0.5 + 0.5 * cos(angle * 7 + _Seed * 6)), 9);
+                    float radius = 0.18 + rays * 0.38;
                     float r = length(p);
-                    mask = (1 - smoothstep(radius * 0.4, radius, r)) * input.detail.x * input.detail.x;
-                    color *= lerp(half3(1, 0.52, 0.12), half3(1, 1, 1), 1 - smoothstep(0.04, 0.3, r));
+                    mask = (1 - smoothstep(radius * 0.38, radius, r)) * input.detail.x * input.detail.x;
+                    mask *= 0.78;
+                    color *= lerp(half3(1, 0.52, 0.12), half3(1, 1, 1), 1 - smoothstep(0.025, 0.18, r));
                 }
                 else if (_Layer < 2.5)
                 {
@@ -115,22 +117,25 @@ Shader "Kujiraza/MuzzleAdditive"
                     float radial = abs(v * 2 - 1 + bend);
                     float grain = Noise(float2(u * 5 - _Progress * 3, v * 6 + phase));
                     float breakup = Noise(float2(u * 11 - _Progress * 5, v * 13 + phase));
-                    float width = (0.28 + sin(u * PI) * 0.6) * (1 - u);
-                    float field = width - radial - (grain - 0.35) * 0.42 - breakup * u * 0.1;
+                    float width = (0.2 + sin(u * PI) * 0.46) * (1 - u);
+                    float field = width - radial - (grain - 0.35) * 0.58 - breakup * u * 0.2;
                     field -= max(0, _Progress - 0.18) * (0.45 + grain * 0.5);
                     float aa = max(fwidth(field), 0.012);
                     mask = smoothstep(-aa, aa * 2, field);
                     mask *= (1 - smoothstep(0.72, 1, u)) * smoothstep(0, 0.07, u);
                     float filaments = Noise(float2(u * 3 - _Progress * 3, v * 14 + phase));
                     mask *= lerp(1, smoothstep(0.34, 0.52, filaments), smoothstep(0.1, 0.3, u));
+                    float split = 0.5 + 0.5 * cos(v * PI * 10 + _Seed * 2.1 + u * 3.1);
+                    mask *= lerp(1, smoothstep(0.1, 0.56, split), smoothstep(0.12, 0.8, u));
                     mask *= lerp(0.6, 1, breakup) * (0.12 + 0.58 * input.detail.x * input.detail.x);
                     float hot = saturate((1 - u * 1.3) * (1 - radial * 1.4));
-                    color = lerp(_BaseColor.rgb * half3(1, 0.5, 0.2), half3(3.5, 2.7, 1.25), pow(hot, 1.5));
+                    color = lerp(_BaseColor.rgb * half3(1, 0.5, 0.2), half3(2.7, 1.9, 0.75), pow(hot, 1.7));
                 }
                 else
                 {
                     mask = pow(saturate(sin(u * PI)), 0.6) * pow(across, 1.5);
                     mask *= 1 - smoothstep(0.35 + input.detail.y * 0.2, 0.7 + input.detail.y * 0.25, _Progress);
+                    mask *= 1.15;
                     color = lerp(half3(1.5, 0.65, 0.08), half3(2.4, 1.9, 0.8), saturate(1 - _Progress * 1.5));
                 }
                 return half4(color, _BaseColor.a * mask);

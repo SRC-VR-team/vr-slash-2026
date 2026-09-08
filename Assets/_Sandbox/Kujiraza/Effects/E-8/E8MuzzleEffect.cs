@@ -9,9 +9,9 @@ public sealed class E8MuzzleEffect : MonoBehaviour
     [SerializeField] Shader effectShader;
     [SerializeField, Min(0.01f)] float duration = 0.12f;
     [SerializeField, Min(0.01f)] float size = 0.32f;
-    [SerializeField] Color glowColor = new Color(1f, 0.16f, 0.01f, 0.38f);
+    [SerializeField] Color glowColor = new Color(1f, 0.16f, 0.01f, 0.3f);
     [SerializeField] Color flameColor = new Color(1f, 0.48f, 0.03f, 0.88f);
-    [SerializeField] Color coreColor = new Color(3.2f, 2.4f, 1.2f, 1f);
+    [SerializeField] Color coreColor = new Color(2.3f, 1.7f, 0.82f, 0.88f);
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ProgressId = Shader.PropertyToID("_Progress");
@@ -110,10 +110,11 @@ public sealed class E8MuzzleEffect : MonoBehaviour
                 2 => flameColor,
                 _ => coreColor
             };
-            float end = i switch { 0 => 0.65f, 1 => 0.34f, 2 => 0.8f, _ => 1f };
+            float end = i switch { 0 => 0.65f, 1 => 0.3f, 2 => 0.8f, _ => 1f };
             float decay = i == 3 ? 0.3f : 0.06f;
             color.a *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(decay, end, progress));
-            if (i == 0) color.a *= 0.5f;
+            if (i == 0) color.a *= 0.42f;
+            if (i == 1) color.a *= 0.72f;
             propertyBlock.SetColor(BaseColorId, color);
             propertyBlock.SetFloat(ProgressId, progress);
             propertyBlock.SetFloat(SeedId, shotIndex * 0.618034f);
@@ -135,8 +136,8 @@ public sealed class E8MuzzleEffect : MonoBehaviour
 
         ClearGeneratedLayers();
         propertyBlock = new MaterialPropertyBlock();
-        renderers.Add(CreateLayer("WarmGlow", CreateFlashMesh("WarmGlow", 0.85f), 0));
-        renderers.Add(CreateLayer("WhiteFlash", CreateFlashMesh("WhiteFlash", 0.55f), 1));
+        renderers.Add(CreateLayer("WarmGlow", CreateFlashMesh("WarmGlow", 0.72f), 0));
+        renderers.Add(CreateLayer("WhiteFlash", CreateFlashMesh("WhiteFlash", 0.42f), 1));
         renderers.Add(CreateLayer("ForwardFlame", CreateForwardMesh(), 2));
         renderers.Add(CreateLayer("Sparks", CreateSparkMesh(), 3));
     }
@@ -275,7 +276,7 @@ public sealed class E8MuzzleEffect : MonoBehaviour
 
     static Mesh CreateSparkMesh()
     {
-        const int count = 11;
+        const int count = 17;
         var vertices = new Vector3[count * 8];
         var uv = new Vector2[vertices.Length];
         var motion = new List<Vector4>(vertices.Length);
@@ -283,14 +284,14 @@ public sealed class E8MuzzleEffect : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             float seed = i * 2.39996f;
-            float spread = 0.35f + 0.6f * Mathf.Abs(Mathf.Sin(seed * 1.71f));
+            float spread = 0.38f + 0.72f * Mathf.Abs(Mathf.Sin(seed * 1.71f));
             Vector3 direction = new Vector3(Mathf.Cos(seed) * spread, Mathf.Sin(seed) * spread, 0.5f + 0.5f * Mathf.Abs(Mathf.Cos(seed))).normalized;
             Vector3 sideAxis = Vector3.Cross(direction, Vector3.up).normalized;
-            Vector3 center = direction * (0.07f + 0.14f * Mathf.Abs(Mathf.Sin(seed)));
-            float length = 0.06f + 0.2f * Mathf.Pow(Mathf.Abs(Mathf.Cos(seed * 1.7f)), 3f);
+            Vector3 center = direction * (0.09f + 0.18f * Mathf.Abs(Mathf.Sin(seed)));
+            float length = 0.08f + 0.24f * Mathf.Pow(Mathf.Abs(Mathf.Cos(seed * 1.7f)), 3f);
             for (int plane = 0; plane < 2; plane++)
             {
-                Vector3 side = (plane == 0 ? sideAxis : Vector3.Cross(direction, sideAxis)) * (0.006f + 0.007f * Mathf.Abs(Mathf.Sin(seed)));
+                Vector3 side = (plane == 0 ? sideAxis : Vector3.Cross(direction, sideAxis)) * (0.008f + 0.009f * Mathf.Abs(Mathf.Sin(seed)));
                 int vertex = i * 8 + plane * 4;
                 vertices[vertex] = center - side;
                 vertices[vertex + 1] = center + side;
