@@ -45,8 +45,9 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::E4EnemyHitEffect
   hitShader: {fileID: 4800000, guid: f00e999c32f930d49b093a9dffb61e52, type: 3}
-  duration: 0.42
+  duration: 0.65
   radius: 0.65
+  gravityMultiplier: 0.8
   flashColor: {r: 2.1, g: 0.32, b: 0.015, a: 0.52}
   sparkColor: {r: 2.4, g: 0.28, b: 0.01, a: 1}
   emberColor: {r: 1.6, g: 0.12, b: 0.005, a: 0.8}

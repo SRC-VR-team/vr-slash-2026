@@ -4,11 +4,12 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class E4EnemyHitEffect : MonoBehaviour
 {
-    const int LayerCount = 3;
+    const int LayerCount = 4;
 
     [SerializeField] Shader hitShader;
-    [SerializeField, Min(0.01f)] float duration = 0.42f;
+    [SerializeField, Min(0.01f)] float duration = 0.65f;
     [SerializeField, Min(0.01f)] float radius = 0.65f;
+    [SerializeField, Min(0f)] float gravityMultiplier = 0.8f;
     [SerializeField] Color flashColor = new Color(2.1f, 0.32f, 0.015f, 0.52f);
     [SerializeField] Color sparkColor = new Color(2.4f, 0.28f, 0.01f, 1f);
     [SerializeField] Color emberColor = new Color(1.6f, 0.12f, 0.005f, 0.8f);
@@ -16,6 +17,7 @@ public sealed class E4EnemyHitEffect : MonoBehaviour
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ProgressId = Shader.PropertyToID("_Progress");
     static readonly int LayerId = Shader.PropertyToID("_Layer");
+    static readonly int GravityId = Shader.PropertyToID("_GravityOS");
     readonly List<MeshRenderer> renderers = new List<MeshRenderer>();
     MaterialPropertyBlock propertyBlock;
     float elapsed;
@@ -100,9 +102,11 @@ public sealed class E4EnemyHitEffect : MonoBehaviour
         renderers[0].transform.localScale = Vector3.one * radius * 0.5f;
         renderers[1].transform.localScale = Vector3.one * radius;
         renderers[2].transform.localScale = Vector3.one * radius;
+        renderers[3].transform.localScale = Vector3.one * radius;
         SetLayerProperties(renderers[0], flashColor, progress);
         SetLayerProperties(renderers[1], sparkColor, progress);
         SetLayerProperties(renderers[2], emberColor, progress);
+        SetLayerProperties(renderers[3], flashColor, progress);
     }
 
     void EnsureCreated()
@@ -114,6 +118,7 @@ public sealed class E4EnemyHitEffect : MonoBehaviour
         renderers.Add(CreateLayer("ImpactFlash", CreateFlashMesh(), 0));
         renderers.Add(CreateLayer("HotSparks", CreateSparkMesh("HotSparks", 22, false), 1));
         renderers.Add(CreateLayer("Embers", CreateSparkMesh("Embers", 12, true), 2));
+        renderers.Add(CreateLayer("ExplosionBody", CreateExplosionMesh(), 3));
     }
 
     bool HasCreatedLayers()
@@ -149,8 +154,15 @@ public sealed class E4EnemyHitEffect : MonoBehaviour
         propertyBlock ??= new MaterialPropertyBlock();
         propertyBlock.SetColor(BaseColorId, color);
         propertyBlock.SetFloat(ProgressId, progress);
+        // Convert world gravity into each layer's space so rotating a hit never rotates down.
+        Vector3 gravity = target.transform.InverseTransformVector(Physics.gravity * gravityMultiplier * duration * duration);
+        propertyBlock.SetVector(GravityId, gravity);
         target.SetPropertyBlock(propertyBlock);
+        if (target == renderers[1] || target == renderers[2])
+            target.GetComponent<MeshFilter>().sharedMesh.bounds = new Bounds(gravity * 0.25f, Vector3.one * (4f + gravity.magnitude));
     }
+
+    void OnDisable() { isPlaying = false; elapsed = 0f; }
 
     void OnDestroy() => ClearGeneratedLayers();
 
@@ -191,37 +203,53 @@ public sealed class E4EnemyHitEffect : MonoBehaviour
     static Mesh CreateSparkMesh(string meshName, int sparkCount, bool embers)
     {
         var vertices = new List<Vector3>(sparkCount * 8); var uv = new List<Vector2>(sparkCount * 8);
-        var motion = new List<Vector4>(sparkCount * 8); var triangles = new List<int>(sparkCount * 12);
+        var motion = new List<Vector4>(); var shape = new List<Vector4>(); var triangles = new List<int>();
         for (int i = 0; i < sparkCount; i++) {
             float seed = i * 2.3999632f + (embers ? 0.73f : 0f);
             float z = Mathf.Lerp(0.12f, 0.94f, Mathf.Abs(Mathf.Sin(seed * 1.37f)));
             float radial = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
-            Vector3 direction = new Vector3(Mathf.Cos(seed) * radial, Mathf.Sin(seed) * radial, z).normalized;
+            Vector3 direction = new Vector3(Mathf.Cos(seed) * radial, Mathf.Sin(seed) * radial + 0.48f, z).normalized;
             float delay = embers ? Mathf.Lerp(0.08f, 0.24f, Mathf.Abs(Mathf.Sin(seed * 0.81f))) : Mathf.Lerp(0f, 0.09f, Mathf.Abs(Mathf.Cos(seed * 0.67f)));
             float travel = embers ? Mathf.Lerp(0.24f, 0.48f, Mathf.Abs(Mathf.Cos(seed * 1.19f))) : Mathf.Lerp(0.52f, 1.05f, Mathf.Abs(Mathf.Sin(seed * 1.91f)));
-            float start = embers ? 0.025f : 0.04f;
-            float length = embers ? Mathf.Lerp(0.018f, 0.045f, Mathf.Abs(Mathf.Sin(seed * 1.53f))) : Mathf.Lerp(0.11f, 0.25f, Mathf.Abs(Mathf.Cos(seed * 1.11f)));
-            float width = embers ? 0.012f : 0.018f;
-            Vector4 sparkMotion = new Vector4(direction.x * travel, direction.y * travel, direction.z * travel, delay);
-            Vector3 reference = Mathf.Abs(Vector3.Dot(direction, Vector3.up)) > 0.82f ? Vector3.right : Vector3.up;
-            Vector3 sideA = Vector3.Cross(direction, reference).normalized * width;
-            Vector3 sideB = Vector3.Cross(direction, sideA.normalized).normalized * width;
-            AddSparkRibbon(vertices, uv, motion, triangles, direction, sideA, start, length, sparkMotion);
-            AddSparkRibbon(vertices, uv, motion, triangles, direction, sideB, start, length, sparkMotion);
+            Vector3 velocity = direction * travel * (embers ? 2.1f : 2.4f);
+            Vector4 sparkMotion = new Vector4(velocity.x, velocity.y, velocity.z, delay * 0.55f);
+            Vector4 sparkShape = new Vector4(embers ? 0.028f : Mathf.Lerp(0.09f, 0.17f, Mathf.Abs(Mathf.Cos(seed))),
+                embers ? 0.014f : 0.016f, Mathf.Lerp(0.68f, 1f, Mathf.Abs(Mathf.Sin(seed * 1.53f))), seed);
+            const int segments = 6;
+            int first = vertices.Count;
+            for (int j = 0; j <= segments; j++) {
+                for (int side = 0; side < 2; side++) {
+                    vertices.Add(Vector3.zero); uv.Add(new Vector2(j / (float)segments, side));
+                    motion.Add(sparkMotion); shape.Add(sparkShape);
+                }
+                if (j == segments) continue;
+                int k = first + j * 2;
+                triangles.Add(k); triangles.Add(k + 1); triangles.Add(k + 3);
+                triangles.Add(k); triangles.Add(k + 3); triangles.Add(k + 2);
+            }
         }
         var mesh = new Mesh { name = meshName };
-        mesh.SetVertices(vertices); mesh.SetUVs(0, uv); mesh.SetUVs(1, motion); mesh.SetTriangles(triangles, 0);
+        mesh.SetVertices(vertices); mesh.SetUVs(0, uv); mesh.SetUVs(1, motion); mesh.SetUVs(2, shape); mesh.SetTriangles(triangles, 0);
         mesh.bounds = new Bounds(new Vector3(0f, -0.25f, 0.35f), new Vector3(3f, 3f, 3f)); mesh.UploadMeshData(true);
         return mesh;
     }
 
-    static void AddSparkRibbon(List<Vector3> vertices, List<Vector2> uv, List<Vector4> motion, List<int> triangles, Vector3 direction, Vector3 side, float start, float length, Vector4 sparkMotion)
+    static Mesh CreateExplosionMesh()
     {
-        int first = vertices.Count; Vector3 tail = direction * start; Vector3 tip = direction * (start + length);
-        vertices.Add(tail - side); vertices.Add(tail + side); vertices.Add(tip + side * 0.32f); vertices.Add(tip - side * 0.32f);
-        uv.Add(new Vector2(0f, 0f)); uv.Add(new Vector2(0f, 1f)); uv.Add(new Vector2(1f, 1f)); uv.Add(new Vector2(1f, 0f));
-        for (int i = 0; i < 4; i++) motion.Add(sparkMotion);
-        AddQuadTriangles(triangles, first);
+        var vertices = new List<Vector3>(); var uv = new List<Vector2>();
+        var motion = new List<Vector4>(); var shape = new List<Vector4>(); var triangles = new List<int>();
+        for (int i = 0; i < 7; i++) {
+            float angle = i * 2.3999632f;
+            AddFlashQuad(vertices, uv, triangles, Vector3.right, Vector3.up);
+            for (int j = 0; j < 4; j++) {
+                motion.Add(new Vector4(Mathf.Cos(angle) * 0.17f, Mathf.Sin(angle) * 0.15f, Mathf.Sin(angle * 1.7f) * 0.13f, i * 0.009f));
+                shape.Add(new Vector4(0.27f + 0.06f * Mathf.Abs(Mathf.Sin(angle)), 0, 0, i * 1.71f));
+            }
+        }
+        var mesh = new Mesh { name = "ExplosionBody" };
+        mesh.SetVertices(vertices); mesh.SetUVs(0, uv); mesh.SetUVs(1, motion); mesh.SetUVs(2, shape); mesh.SetTriangles(triangles, 0);
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2f); mesh.UploadMeshData(true);
+        return mesh;
     }
 
     static void AddQuadTriangles(List<int> triangles, int first)
