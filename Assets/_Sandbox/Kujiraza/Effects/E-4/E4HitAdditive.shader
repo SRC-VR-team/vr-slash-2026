@@ -64,10 +64,10 @@ Shader "Kujiraza/E4HitAdditive"
                 } else {
                     output.age = max(0, _Progress - input.motion.w);
                     float expand = 1 - exp(-output.age * 17);
-                    float3 center = input.motion.xyz * expand;
-                    center.y += output.age * 0.12;
+                    float3 center = input.motion.xyz * expand * 0.65;
+                    center.y += output.age * 0.04;
                     float scale = length(TransformObjectToWorldDir(float3(1,0,0), false));
-                    float size = input.shape.x * lerp(0.12, 1.6, expand);
+                    float size = input.shape.x * lerp(0.08, 1.04, expand);
                     positionWS = TransformObjectToWorld(center) + (cameraRight * positionOS.x + cameraUp * positionOS.y) * size * scale;
                 }
                 output.positionHCS = TransformWorldToHClip(positionWS); output.uv = input.uv; return output;
@@ -100,11 +100,11 @@ Shader "Kujiraza/E4HitAdditive"
                     float turbulence = Noise(p * 3.2 + float2(input.seed, -input.age * 3));
                     float smallNoise = Noise(p * 8.5 + input.seed + input.age);
                     float density = 1 - length(p) + (turbulence - 0.5) * 0.55 + (smallNoise - 0.5) * 0.16;
-                    float erosion = smoothstep(0.13, 0.57, input.age);
+                    float erosion = smoothstep(0.06, 0.28, input.age);
                     float body = smoothstep(erosion, erosion + 0.23, density);
-                    float life = smoothstep(0, 0.025, input.age) * (1 - smoothstep(0.24, 0.62, input.age));
-                    mask = body * life * 0.66;
-                    float heat = saturate(density - input.age * 2);
+                    float life = smoothstep(0, 0.025, input.age) * (1 - smoothstep(0.08, 0.30, input.age));
+                    mask = body * life * 0.40;
+                    float heat = saturate(density - input.age * 4);
                     color = lerp(half3(1.6, 0.12, 0.005), half3(2.8, 1.25, 0.12), heat);
                 }
                 mask *= 1 - step(1, _Progress);
