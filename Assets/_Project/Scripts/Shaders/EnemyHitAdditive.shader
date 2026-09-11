@@ -1,4 +1,4 @@
-Shader "Kujiraza/E4HitAdditive"
+Shader "Kujiraza/EnemyHitAdditive"
 {
     Properties
     {
