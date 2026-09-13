@@ -1,0 +1,394 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+[DisallowMultipleComponent]
+public sealed class E7LaserEffect : MonoBehaviour
+{
+    const int LayerCount = 4;
+    const float MaximumLength = 20f;
+    const string GeneratedRootName = "E7 Laser Runtime (Generated)";
+
+    [SerializeField] Shader effectShader;
+    [SerializeField, Min(0.01f)] float duration = 0.32f;
+    [SerializeField, Range(0.05f, MaximumLength)] float length = MaximumLength;
+    [SerializeField, Min(0.001f)] float coreRadius = 0.018f;
+    [SerializeField, Min(0.001f)] float glowRadius = 0.075f;
+    [SerializeField, Min(0.001f)] float accentRadius = 0.11f;
+    [SerializeField] bool showMuzzleAccent = true;
+    [SerializeField] bool showEndpointAccent = true;
+    [SerializeField, ColorUsage(true, true)] Color glowColor = new Color(0.18f, 0.85f, 2.8f, 0.34f);
+    [SerializeField, ColorUsage(true, true)] Color coreColor = new Color(2.8f, 3.5f, 4f, 0.96f);
+    [SerializeField, ColorUsage(true, true)] Color accentColor = new Color(1.2f, 2.5f, 4f, 0.72f);
+
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ProgressId = Shader.PropertyToID("_Progress");
+    static readonly int LayerId = Shader.PropertyToID("_Layer");
+    static readonly int SeedId = Shader.PropertyToID("_Seed");
+
+    readonly List<MeshRenderer> renderers = new List<MeshRenderer>(LayerCount);
+    readonly List<Mesh> meshes = new List<Mesh>(2);
+    Transform generatedRoot;
+    Material runtimeMaterial;
+    MaterialPropertyBlock propertyBlock;
+    float elapsed;
+    int playIndex;
+    bool isPlaying;
+
+    public bool IsPlaying => isPlaying;
+
+    void Awake()
+    {
+        EnsureCreated();
+        SetVisible(false);
+    }
+
+    void OnEnable()
+    {
+        EnsureCreated();
+        if (!isPlaying)
+            SetVisible(false);
+    }
+
+    void Update()
+    {
+        if (!isPlaying)
+            return;
+
+        float playDuration = Mathf.Max(0.01f, duration);
+        elapsed = Mathf.Min(elapsed + Mathf.Max(0f, Time.deltaTime), playDuration);
+        ApplyFrame(elapsed / playDuration);
+        if (elapsed < playDuration)
+            return;
+
+        isPlaying = false;
+        elapsed = 0f;
+        SetVisible(false);
+    }
+
+    public void Play()
+    {
+        if (!gameObject.activeSelf)
+            gameObject.SetActive(true);
+        if (!isActiveAndEnabled)
+        {
+            isPlaying = false;
+            return;
+        }
+
+        EnsureCreated();
+        if (renderers.Count != LayerCount)
+        {
+            isPlaying = false;
+            return;
+        }
+
+        elapsed = 0f;
+        playIndex = (playIndex + 1) % 1024;
+        isPlaying = true;
+        SetVisible(true);
+        ApplyFrame(0f);
+    }
+
+    public void Stop()
+    {
+        isPlaying = false;
+        elapsed = 0f;
+        SetVisible(false);
+    }
+
+    internal void ApplyEditorPreview(float progress)
+    {
+        if (Application.isPlaying)
+            return;
+
+        EnsureCreated();
+        isPlaying = false;
+        SetVisible(true);
+        ApplyFrame(Mathf.Clamp01(progress));
+    }
+
+    internal void ClearGeneratedLayers()
+    {
+        isPlaying = false;
+        elapsed = 0f;
+        ClearGeneratedContent();
+    }
+
+    void OnDisable()
+    {
+        isPlaying = false;
+        elapsed = 0f;
+        SetVisible(false);
+    }
+
+    void OnDestroy() => ClearGeneratedContent();
+
+    void OnValidate()
+    {
+        duration = Mathf.Max(0.01f, duration);
+        length = Mathf.Clamp(length, 0.05f, MaximumLength);
+        coreRadius = Mathf.Max(0.001f, coreRadius);
+        glowRadius = Mathf.Max(coreRadius, glowRadius);
+        accentRadius = Mathf.Max(0.001f, accentRadius);
+    }
+
+    void ApplyFrame(float progress)
+    {
+        if (renderers.Count != LayerCount)
+            return;
+
+        progress = Mathf.Clamp01(progress);
+        float onset = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.16f, progress));
+        float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 1f, progress));
+        float pulse = 1f + Mathf.Sin(progress * 31f + playIndex * 1.7f) * 0.035f * decay;
+        float visibleLength = Mathf.Clamp(length, 0.05f, MaximumLength) * onset;
+
+        SetBeamTransform(renderers[0].transform, glowRadius * pulse, visibleLength);
+        SetBeamTransform(renderers[1].transform, coreRadius * pulse, visibleLength);
+
+        float muzzleScale = accentRadius * onset * decay;
+        renderers[2].transform.localPosition = Vector3.zero;
+        renderers[2].transform.localScale = Vector3.one * muzzleScale;
+        renderers[2].enabled = showMuzzleAccent && muzzleScale > 0.0001f;
+
+        float endpointScale = accentRadius * 0.72f * onset * decay;
+        renderers[3].transform.localPosition = Vector3.forward * visibleLength;
+        renderers[3].transform.localScale = Vector3.one * endpointScale;
+        renderers[3].enabled = showEndpointAccent && endpointScale > 0.0001f;
+
+        SetLayerProperties(renderers[0], glowColor, 0, progress, decay);
+        SetLayerProperties(renderers[1], coreColor, 1, progress, decay);
+        SetLayerProperties(renderers[2], accentColor, 2, progress, decay);
+        SetLayerProperties(renderers[3], coreColor, 3, progress, decay);
+    }
+
+    static void SetBeamTransform(Transform target, float radius, float beamLength)
+    {
+        target.localPosition = Vector3.zero;
+        target.localRotation = Quaternion.identity;
+        target.localScale = new Vector3(radius, radius, beamLength);
+    }
+
+    void SetLayerProperties(MeshRenderer target, Color color, int layer, float progress, float opacity)
+    {
+        propertyBlock ??= new MaterialPropertyBlock();
+        color.a *= opacity;
+        propertyBlock.SetColor(BaseColorId, color);
+        propertyBlock.SetFloat(ProgressId, progress);
+        propertyBlock.SetFloat(LayerId, layer);
+        propertyBlock.SetFloat(SeedId, playIndex * 0.618034f);
+        target.SetPropertyBlock(propertyBlock);
+    }
+
+    void EnsureCreated()
+    {
+        if (HasCreatedLayers() || effectShader == null || !gameObject.scene.IsValid())
+            return;
+#if UNITY_EDITOR
+        if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))
+            return;
+#endif
+
+        ClearGeneratedContent();
+        RemoveStaleGeneratedRoot();
+
+        generatedRoot = new GameObject(GeneratedRootName)
+        {
+            hideFlags = HideFlags.HideAndDontSave
+        }.transform;
+        generatedRoot.SetParent(transform, false);
+        generatedRoot.gameObject.layer = gameObject.layer;
+
+        runtimeMaterial = new Material(effectShader)
+        {
+            name = "E7 Laser Material (Runtime)",
+            hideFlags = HideFlags.HideAndDontSave,
+            enableInstancing = true
+        };
+        propertyBlock = new MaterialPropertyBlock();
+
+        Mesh beamMesh = CreateBeamMesh();
+        Mesh accentMesh = CreateAccentMesh();
+        meshes.Add(beamMesh);
+        meshes.Add(accentMesh);
+        renderers.Add(CreateLayer("OuterGlow", beamMesh, 0));
+        renderers.Add(CreateLayer("BrightCore", beamMesh, 1));
+        renderers.Add(CreateLayer("MuzzleAccent", accentMesh, 2));
+        renderers.Add(CreateLayer("EndpointAccent", accentMesh, 3));
+        SetVisible(false);
+    }
+
+    bool HasCreatedLayers()
+    {
+        if (generatedRoot == null || runtimeMaterial == null || renderers.Count != LayerCount)
+            return false;
+
+        for (int i = 0; i < renderers.Count; i++)
+            if (renderers[i] == null)
+                return false;
+        return true;
+    }
+
+    MeshRenderer CreateLayer(string layerName, Mesh mesh, int sortingOrder)
+    {
+        var layer = new GameObject(layerName) { hideFlags = HideFlags.HideAndDontSave };
+        layer.transform.SetParent(generatedRoot, false);
+        layer.layer = gameObject.layer;
+        var filter = layer.AddComponent<MeshFilter>();
+        filter.sharedMesh = mesh;
+        var renderer = layer.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = runtimeMaterial;
+        renderer.sortingOrder = sortingOrder;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        return renderer;
+    }
+
+    void SetVisible(bool visible)
+    {
+        for (int i = 0; i < renderers.Count; i++)
+            if (renderers[i] != null)
+                renderers[i].enabled = visible;
+    }
+
+    void RemoveStaleGeneratedRoot()
+    {
+        Transform staleRoot = transform.Find(GeneratedRootName);
+        if (staleRoot == null || staleRoot.hideFlags != HideFlags.HideAndDontSave)
+            return;
+
+        staleRoot.gameObject.SetActive(false);
+        var staleAssets = new HashSet<Object>();
+        var staleFilters = staleRoot.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < staleFilters.Length; i++)
+            staleAssets.Add(staleFilters[i].sharedMesh);
+        var staleRenderers = staleRoot.GetComponentsInChildren<MeshRenderer>(true);
+        for (int i = 0; i < staleRenderers.Length; i++)
+            staleAssets.Add(staleRenderers[i].sharedMaterial);
+        foreach (Object staleAsset in staleAssets)
+            DestroyObject(staleAsset);
+        DestroyObject(staleRoot.gameObject);
+    }
+
+    void ClearGeneratedContent()
+    {
+        renderers.Clear();
+
+        if (generatedRoot != null)
+        {
+            generatedRoot.gameObject.SetActive(false);
+            generatedRoot.name = GeneratedRootName + " (Destroying)";
+            DestroyObject(generatedRoot.gameObject);
+            generatedRoot = null;
+        }
+
+        for (int i = 0; i < meshes.Count; i++)
+            DestroyObject(meshes[i]);
+        meshes.Clear();
+
+        DestroyObject(runtimeMaterial);
+        runtimeMaterial = null;
+        propertyBlock = null;
+    }
+
+    static void DestroyObject(Object target)
+    {
+        if (target == null)
+            return;
+
+        if (Application.isPlaying)
+            Destroy(target);
+        else
+            DestroyImmediate(target);
+    }
+
+    static Mesh CreateBeamMesh()
+    {
+        const int planeCount = 3;
+        var vertices = new List<Vector3>(planeCount * 4);
+        var uv = new List<Vector2>(planeCount * 4);
+        var triangles = new List<int>(planeCount * 6);
+
+        for (int i = 0; i < planeCount; i++)
+        {
+            float angle = i * Mathf.PI / planeCount;
+            Vector3 side = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+            AddBeamQuad(vertices, uv, triangles, side);
+        }
+
+        var mesh = new Mesh { name = "E7 Laser Beam" };
+        mesh.SetVertices(vertices);
+        mesh.SetUVs(0, uv);
+        mesh.SetTriangles(triangles, 0);
+        mesh.bounds = new Bounds(new Vector3(0f, 0f, 0.5f), new Vector3(2.2f, 2.2f, 1.02f));
+        mesh.UploadMeshData(true);
+        mesh.hideFlags = HideFlags.HideAndDontSave;
+        return mesh;
+    }
+
+    static void AddBeamQuad(List<Vector3> vertices, List<Vector2> uv, List<int> triangles, Vector3 side)
+    {
+        int first = vertices.Count;
+        vertices.Add(-side);
+        vertices.Add(side);
+        vertices.Add(side + Vector3.forward);
+        vertices.Add(-side + Vector3.forward);
+        uv.Add(new Vector2(0f, 0f));
+        uv.Add(new Vector2(0f, 1f));
+        uv.Add(new Vector2(1f, 1f));
+        uv.Add(new Vector2(1f, 0f));
+        triangles.Add(first);
+        triangles.Add(first + 1);
+        triangles.Add(first + 2);
+        triangles.Add(first);
+        triangles.Add(first + 2);
+        triangles.Add(first + 3);
+    }
+
+    static Mesh CreateAccentMesh()
+    {
+        const int planeCount = 3;
+        var vertices = new List<Vector3>(planeCount * 4);
+        var uv = new List<Vector2>(planeCount * 4);
+        var triangles = new List<int>(planeCount * 6);
+
+        AddAccentQuad(vertices, uv, triangles, Vector3.right, Vector3.up);
+        AddAccentQuad(vertices, uv, triangles, Vector3.right, Vector3.forward);
+        AddAccentQuad(vertices, uv, triangles, Vector3.up, Vector3.forward);
+
+        var mesh = new Mesh { name = "E7 Laser Accent" };
+        mesh.SetVertices(vertices);
+        mesh.SetUVs(0, uv);
+        mesh.SetTriangles(triangles, 0);
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2.02f);
+        mesh.UploadMeshData(true);
+        mesh.hideFlags = HideFlags.HideAndDontSave;
+        return mesh;
+    }
+
+    static void AddAccentQuad(
+        List<Vector3> vertices,
+        List<Vector2> uv,
+        List<int> triangles,
+        Vector3 axisA,
+        Vector3 axisB)
+    {
+        int first = vertices.Count;
+        vertices.Add(-axisA - axisB);
+        vertices.Add(-axisA + axisB);
+        vertices.Add(axisA + axisB);
+        vertices.Add(axisA - axisB);
+        uv.Add(new Vector2(0f, 0f));
+        uv.Add(new Vector2(0f, 1f));
+        uv.Add(new Vector2(1f, 1f));
+        uv.Add(new Vector2(1f, 0f));
+        triangles.Add(first);
+        triangles.Add(first + 1);
+        triangles.Add(first + 2);
+        triangles.Add(first);
+        triangles.Add(first + 2);
+        triangles.Add(first + 3);
+    }
+}

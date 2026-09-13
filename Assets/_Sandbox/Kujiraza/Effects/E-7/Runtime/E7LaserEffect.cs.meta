@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: 005fc1db7e6a4fd1ae57169a77566219
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - effectShader: {fileID: 4800000, guid: 25918903d0144a12a92c4d59524e84e9, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData:
+  assetBundleName:
+  assetBundleVariant:
