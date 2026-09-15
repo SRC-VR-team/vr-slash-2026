@@ -133,6 +133,9 @@ public interface IWeaponModule
     /// <summary>装着時に1回だけ呼ばれる。</summary>
     void OnAttach(IWeaponHost host) { }
 
+    /// <summary>同じ強化を再取得したときに呼ばれる。引数は取得後の累積スタック数。</summary>
+    void OnStack(int stackCount) { }
+
     /// <summary>常時の補正（HP低下時攻撃アップ等）。</summary>
     void ModifyDamage(ref float damage) { }
 
