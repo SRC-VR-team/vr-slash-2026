@@ -4,10 +4,16 @@ using UnityEngine;
 public sealed class LaserModule : MonoBehaviour, IWeaponModule
 {
     [SerializeField]
-    private int _pierceCount = 0;
+    [Tooltip("長押し中の1ダメージTickで命中させる対象数")]
+    [Min(1)]
+    private int _pierceCount = 3;
+
+    [SerializeField]
+    private GameObject _effectPrefab;
 
     public void OnFire(in FireContext ctx, List<ShotSpec> shots)
     {
+        // GunWeapon の発射間隔ごとに1回のダメージTickとして扱う。
         shots.Add(
             new ShotSpec
             {
@@ -15,8 +21,9 @@ public sealed class LaserModule : MonoBehaviour, IWeaponModule
                 Origin = ctx.Origin,
                 Direction = ctx.Direction,
                 Damage = ctx.BaseDamage,
-                PierceCount = _pierceCount,
+                PierceCount = Mathf.Max(1, _pierceCount),
                 ReplacesBasic = true,
+                EffectPrefab = _effectPrefab,
             }
         );
     }

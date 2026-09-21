@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public sealed class E7LaserEffect : MonoBehaviour
+public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
 {
     const int LayerCount = 4;
     const float MaximumLength = 20f;
+    const float SustainedProgress = 0.32f;
+    const float StopDuration = 0.12f;
     const string GeneratedRootName = "E7 Laser Runtime (Generated)";
 
     [SerializeField] Shader effectShader;
@@ -31,19 +33,25 @@ public sealed class E7LaserEffect : MonoBehaviour
     Material runtimeMaterial;
     MaterialPropertyBlock propertyBlock;
     float elapsed;
+    float playLength;
     int playIndex;
     bool isPlaying;
+    bool isSustained;
+    bool stopping;
+    float stopElapsed;
 
     public bool IsPlaying => isPlaying;
 
     void Awake()
     {
+        playLength = length;
         EnsureCreated();
         SetVisible(false);
     }
 
     void OnEnable()
     {
+        playLength = length;
         EnsureCreated();
         if (!isPlaying)
             SetVisible(false);
@@ -54,6 +62,31 @@ public sealed class E7LaserEffect : MonoBehaviour
         if (!isPlaying)
             return;
 
+        if (stopping)
+        {
+            float stopDuration = StopDuration;
+            stopElapsed = Mathf.Min(
+                stopElapsed + Mathf.Max(0f, Time.deltaTime),
+                stopDuration
+            );
+            float stopProgress = stopElapsed / stopDuration;
+            float collapse = 1f - Mathf.SmoothStep(0f, 1f, stopProgress);
+            ApplyFrame(SustainedProgress, collapse, collapse, collapse);
+            if (stopElapsed < stopDuration)
+                return;
+
+            isPlaying = false;
+            isSustained = false;
+            stopping = false;
+            stopElapsed = 0f;
+            elapsed = 0f;
+            SetVisible(false);
+            return;
+        }
+
+        if (isSustained)
+            return;
+
         float playDuration = Mathf.Max(0.01f, duration);
         elapsed = Mathf.Min(elapsed + Mathf.Max(0f, Time.deltaTime), playDuration);
         ApplyFrame(elapsed / playDuration);
@@ -61,17 +94,58 @@ public sealed class E7LaserEffect : MonoBehaviour
             return;
 
         isPlaying = false;
+        isSustained = false;
         elapsed = 0f;
         SetVisible(false);
     }
 
     public void Play()
     {
+        PlayInternal(length, false);
+    }
+
+    public void Play(Vector3 origin, Vector3 direction, float beamLength)
+    {
+        if (!gameObject.activeSelf)
+            gameObject.SetActive(true);
+
+        if (direction.sqrMagnitude < 0.0001f)
+            direction = Vector3.forward;
+        direction.Normalize();
+        transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
+        PlayInternal(beamLength, true);
+    }
+
+    public void Refresh(Vector3 origin, Vector3 direction, float beamLength)
+    {
+        if (!isActiveAndEnabled)
+            return;
+
+        transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
+        playLength = Mathf.Clamp(beamLength, 0.05f, MaximumLength);
+
+        stopping = false;
+        stopElapsed = 0f;
+        if (!isSustained)
+        {
+            isSustained = true;
+            isPlaying = true;
+            SetVisible(true);
+        }
+
+        ApplyFrame(SustainedProgress);
+    }
+
+    void PlayInternal(float requestedLength, bool sustained)
+    {
         if (!gameObject.activeSelf)
             gameObject.SetActive(true);
         if (!isActiveAndEnabled)
         {
             isPlaying = false;
+            isSustained = false;
+            stopping = false;
+            stopElapsed = 0f;
             return;
         }
 
@@ -79,19 +153,52 @@ public sealed class E7LaserEffect : MonoBehaviour
         if (renderers.Count != LayerCount)
         {
             isPlaying = false;
+            isSustained = false;
+            stopping = false;
+            stopElapsed = 0f;
             return;
         }
 
+        playLength = Mathf.Clamp(requestedLength, 0.05f, MaximumLength);
         elapsed = 0f;
+        stopElapsed = 0f;
         playIndex = (playIndex + 1) % 1024;
+        stopping = false;
+        isSustained = sustained;
         isPlaying = true;
         SetVisible(true);
-        ApplyFrame(0f);
+        ApplyFrame(sustained ? SustainedProgress : 0f);
     }
 
     public void Stop()
     {
+        if (stopping)
+            return;
+
+        if (!isPlaying || !isSustained)
+        {
+            isPlaying = false;
+            isSustained = false;
+            stopping = false;
+            stopElapsed = 0f;
+            elapsed = 0f;
+            SetVisible(false);
+            return;
+        }
+
+        stopping = true;
+        stopElapsed = 0f;
+        isSustained = false;
+        elapsed = 0f;
+        ApplyFrame(SustainedProgress, 1f, 1f, 1f);
+    }
+
+    void StopImmediately()
+    {
         isPlaying = false;
+        isSustained = false;
+        stopping = false;
+        stopElapsed = 0f;
         elapsed = 0f;
         SetVisible(false);
     }
@@ -103,6 +210,10 @@ public sealed class E7LaserEffect : MonoBehaviour
 
         EnsureCreated();
         isPlaying = false;
+        isSustained = false;
+        stopping = false;
+        stopElapsed = 0f;
+        playLength = Mathf.Clamp(length, 0.05f, MaximumLength);
         SetVisible(true);
         ApplyFrame(Mathf.Clamp01(progress));
     }
@@ -110,15 +221,16 @@ public sealed class E7LaserEffect : MonoBehaviour
     internal void ClearGeneratedLayers()
     {
         isPlaying = false;
+        isSustained = false;
+        stopping = false;
+        stopElapsed = 0f;
         elapsed = 0f;
         ClearGeneratedContent();
     }
 
     void OnDisable()
     {
-        isPlaying = false;
-        elapsed = 0f;
-        SetVisible(false);
+        StopImmediately();
     }
 
     void OnDestroy() => ClearGeneratedContent();
@@ -132,7 +244,11 @@ public sealed class E7LaserEffect : MonoBehaviour
         accentRadius = Mathf.Max(0.001f, accentRadius);
     }
 
-    void ApplyFrame(float progress)
+    void ApplyFrame(
+        float progress,
+        float opacityScale = 1f,
+        float lengthScale = 1f,
+        float radiusScale = 1f)
     {
         if (renderers.Count != LayerCount)
             return;
@@ -141,25 +257,26 @@ public sealed class E7LaserEffect : MonoBehaviour
         float onset = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.16f, progress));
         float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 1f, progress));
         float pulse = 1f + Mathf.Sin(progress * 31f + playIndex * 1.7f) * 0.035f * decay;
-        float visibleLength = Mathf.Clamp(length, 0.05f, MaximumLength) * onset;
+        float visibleLength = Mathf.Clamp(playLength, 0.05f, MaximumLength) * onset * lengthScale;
 
-        SetBeamTransform(renderers[0].transform, glowRadius * pulse, visibleLength);
-        SetBeamTransform(renderers[1].transform, coreRadius * pulse, visibleLength);
+        SetBeamTransform(renderers[0].transform, glowRadius * pulse * radiusScale, visibleLength);
+        SetBeamTransform(renderers[1].transform, coreRadius * pulse * radiusScale, visibleLength);
 
-        float muzzleScale = accentRadius * onset * decay;
+        float muzzleScale = accentRadius * onset * decay * radiusScale;
         renderers[2].transform.localPosition = Vector3.zero;
         renderers[2].transform.localScale = Vector3.one * muzzleScale;
         renderers[2].enabled = showMuzzleAccent && muzzleScale > 0.0001f;
 
-        float endpointScale = accentRadius * 0.72f * onset * decay;
+        float endpointScale = accentRadius * 0.72f * onset * decay * radiusScale;
         renderers[3].transform.localPosition = Vector3.forward * visibleLength;
         renderers[3].transform.localScale = Vector3.one * endpointScale;
         renderers[3].enabled = showEndpointAccent && endpointScale > 0.0001f;
 
-        SetLayerProperties(renderers[0], glowColor, 0, progress, decay);
-        SetLayerProperties(renderers[1], coreColor, 1, progress, decay);
-        SetLayerProperties(renderers[2], accentColor, 2, progress, decay);
-        SetLayerProperties(renderers[3], coreColor, 3, progress, decay);
+        float opacity = decay * opacityScale;
+        SetLayerProperties(renderers[0], glowColor, 0, progress, opacity);
+        SetLayerProperties(renderers[1], coreColor, 1, progress, opacity);
+        SetLayerProperties(renderers[2], accentColor, 2, progress, opacity);
+        SetLayerProperties(renderers[3], coreColor, 3, progress, opacity);
     }
 
     static void SetBeamTransform(Transform target, float radius, float beamLength)

@@ -50,21 +50,30 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private Image _roundImage;
 
-    private float _percentageOfOverHeat = 1;
+    private float _percentageOfOverHeat;
 
     private bool _isOverHeat = false;
 
     // 発射レート制限に使う。次に撃てる時刻。
     private float _nextFireTime;
+    private bool _wasFireHeld;
 
     private bool _isActive;
 
     // 毎フレーム new しないよう使い回す。
     private readonly List<ShotSpec> _shots = new List<ShotSpec>();
-    private readonly RaycastHit[] _hitBuf = new RaycastHit[16];
+    private RaycastHit[] _hitBuf = new RaycastHit[16];
 
     // 貫通中に同じ相手へ二重にダメージを入れないための記録（#39 の剣と同じ考え方）。
     private readonly HashSet<IDamageable> _hitThisShot = new HashSet<IDamageable>();
+
+    private GameObject _shotEffectPrefab;
+    private GameObject _shotEffectObject;
+    private ILaserShotEffect _shotEffect;
+    private bool _shotEffectPlaying;
+    private Vector3 _shotEffectOrigin;
+    private Vector3 _shotEffectDirection;
+    private float _shotEffectLength;
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
@@ -77,6 +86,9 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
         // 購読は「これから起きる変化」しか受け取れないので、今の状態をここで1回同期する。
         _isActive = GameManager.Instance == null || GameManager.Instance.Phase == GamePhase.InStage;
+        _wasFireHeld = false;
+        _nextFireTime = 0f;
+        StopShotEffect();
 
         //overheatRegistryに過熱率を適用
     }
@@ -84,58 +96,126 @@ public sealed class GunWeapon : MonoBehaviour
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        StopShotEffect();
+    }
+
+    private void OnDestroy()
+    {
+        if (_shotEffectObject != null)
+        {
+            Destroy(_shotEffectObject);
+        }
+
+        _shotEffect = null;
+        _shotEffectObject = null;
+        _shotEffectPrefab = null;
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
         _isActive = next == GamePhase.InStage;
+        if (!_isActive)
+        {
+            StopShotEffect();
+        }
     }
 
     private void Update()
     {
         // ★Debug.DrawRay は Scene ビュー専用で、実機・Game ビューには何も出ない。
         //   実機で「撃てているのか」がまったく分からなかったので、LineRenderer で見せる。
+        if (_muzzle == null)
+        {
+            StopShotEffect();
+            return;
+        }
+
         Debug.DrawRay(_muzzle.position, _muzzle.forward * _stats.Range, Color.red);
         DrawAimBeam();
 
         if (!_isActive)
         {
+            StopShotEffect();
             return;
         }
 
-        if (_input.FireHeld && !_isOverHeat)
+        bool fireHeld = _input != null && _input.FireHeld;
+        bool firePressed = _input != null && _input.FirePressed;
+        bool wasOverHeat = _isOverHeat;
+
+        UpdateOverHeat(fireHeld);
+
+        // 過熱したフレームと、過熱から回復したフレームでは射撃しない。
+        // 回復後は次のフレームから、保持中なら通常どおり再開する。
+        if (wasOverHeat || _isOverHeat)
         {
-            _percentageOfOverHeat += Time.deltaTime / _timeToOverHeat;
-            Debug.Log($"加熱率{_percentageOfOverHeat}");
+            StopShotEffect();
+            _nextFireTime = _isOverHeat ? Time.time + GetFireInterval() : Time.time;
+        }
+        else if (fireHeld || firePressed)
+        {
+            FireAtRate(firePressed || (fireHeld && !_wasFireHeld));
+            RefreshShotEffect();
         }
         else
         {
-            _percentageOfOverHeat -= Time.deltaTime / _timeToRecoverOverHeat;
+            StopShotEffect();
         }
 
-        if ((_input.FirePressed || _input.FireHeld) && Time.time >= _nextFireTime && !_isOverHeat)
-        {
-            _nextFireTime = Time.time + 1f / _stats.FireRate;
-            Fire();
-        }
-
-        if (_percentageOfOverHeat < 0)
-        {
-            _percentageOfOverHeat = 0;
-            _isOverHeat = false;
-        }
-
-        if (_percentageOfOverHeat > 1.0f)
-        {
-            _isOverHeat = true;
-        }
+        _wasFireHeld = fireHeld;
 
         //ここで過熱率をUIからも読めるようにRegistryに登録
         GunOverheatRegistry.Register(_percentageOfOverHeat, _isOverHeat);
     }
 
+    private void UpdateOverHeat(bool fireHeld)
+    {
+        if (fireHeld && !_isOverHeat)
+        {
+            _percentageOfOverHeat += Time.deltaTime / Mathf.Max(0.001f, _timeToOverHeat);
+        }
+        else
+        {
+            _percentageOfOverHeat -= Time.deltaTime / Mathf.Max(0.001f, _timeToRecoverOverHeat);
+        }
+
+        if (_percentageOfOverHeat < 0f)
+        {
+            _percentageOfOverHeat = 0f;
+            _isOverHeat = false;
+        }
+
+        if (_percentageOfOverHeat > 1f)
+        {
+            _isOverHeat = true;
+        }
+    }
+
+    private float GetFireInterval()
+    {
+        return 1f / Mathf.Max(0.01f, _stats.FireRate);
+    }
+
+    private void FireAtRate(bool resetSchedule)
+    {
+        float interval = GetFireInterval();
+        if (resetSchedule)
+        {
+            _nextFireTime = Time.time;
+        }
+
+        // 次回時刻を「現在時刻 + 間隔」ではなく予定時刻から進める。
+        // フレームが一度遅れても、長押し中のダメージTickの基準がずれない。
+        while (Time.time >= _nextFireTime)
+        {
+            Fire();
+            _nextFireTime += interval;
+        }
+    }
+
     /// <summary>
-    /// 1回の発射。撃つ弾の中身はモジュールが決め、ここは「集めて実行する」だけ。
+    /// 1回の発射。長押し中はGunWeaponの発射間隔ごとに1ダメージTickとなる。
+    /// 撃つ弾の中身はモジュールが決め、ここは「集めて実行する」だけ。
     /// ★順番に意味がある：FireContext は readonly なので、作る前にダメージを確定させる。
     /// </summary>
     private void Fire()
@@ -218,39 +298,134 @@ public sealed class GunWeapon : MonoBehaviour
         ApplyHit(in hit, s.Damage);
     }
 
-    /// <summary>貫通弾。手前から順に、最大 PierceCount 体までダメージを与える。</summary>
+    /// <summary>貫通弾。1回の射撃またはダメージTickで、手前から最大PierceCount体にダメージを与える。</summary>
     private void ExecutePiercing(in ShotSpec s)
     {
-        Debug.Log("レーザーを打ちます");
+        Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
+            ? s.Direction.normalized
+            : transform.forward;
+        Vector3 endpoint = s.Origin + direction * _stats.Range;
+
         // ★Raycast は最初の1体しか返さないので、当たった全部を取ってから手前順に並べ替える。
-        int count = Physics.RaycastNonAlloc(
-            s.Origin,
-            s.Direction,
-            _hitBuf,
-            _stats.Range,
-            _damageableMask
-        );
-        if (count <= 0)
+        int count;
+        while (true)
+        {
+            count = Physics.RaycastNonAlloc(
+                s.Origin,
+                direction,
+                _hitBuf,
+                _stats.Range,
+                _damageableMask
+            );
+
+            if (count < _hitBuf.Length)
+                break;
+
+            System.Array.Resize(ref _hitBuf, _hitBuf.Length * 2);
+        }
+
+        if (count > 0)
+        {
+            System.Array.Sort(_hitBuf, 0, count, _byDistance);
+
+            _hitThisShot.Clear();
+            int pierced = 0;
+            for (int i = 0; i < count && pierced < s.PierceCount; i++)
+            {
+                // 相手が複数 Collider を持つと同じ敵に何度も入るので、1体1回に潰す。
+                IDamageable target = _hitBuf[i].collider.GetComponentInParent<IDamageable>();
+                if (target == null || !_hitThisShot.Add(target))
+                {
+                    continue;
+                }
+
+                ApplyHit(in _hitBuf[i], s.Damage);
+                endpoint = _hitBuf[i].point;
+                pierced++;
+            }
+        }
+
+        PlayShotEffect(in s, endpoint);
+    }
+
+    private void PlayShotEffect(in ShotSpec s, Vector3 endpoint)
+    {
+        if (s.EffectPrefab == null)
+        {
+            StopShotEffect();
+            return;
+        }
+
+        if (_shotEffectPrefab != s.EffectPrefab)
+        {
+            ReleaseShotEffect();
+            _shotEffectPrefab = s.EffectPrefab;
+            _shotEffectObject = Instantiate(s.EffectPrefab);
+
+            MonoBehaviour[] behaviours = _shotEffectObject.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is ILaserShotEffect effect)
+                {
+                    _shotEffect = effect;
+                    break;
+                }
+            }
+
+            if (_shotEffect == null)
+            {
+                Debug.LogWarning("[GunWeapon] 射撃エフェクトPrefabに ILaserShotEffect がありません。", s.EffectPrefab);
+                ReleaseShotEffect();
+                return;
+            }
+        }
+
+        _shotEffectOrigin = s.Origin;
+        _shotEffectDirection = s.Direction;
+        _shotEffectLength = Vector3.Distance(s.Origin, endpoint);
+
+        if (!_shotEffectPlaying)
+        {
+            _shotEffect.Play(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
+            _shotEffectPlaying = true;
+        }
+        else
+        {
+            _shotEffect.Refresh(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
+        }
+    }
+
+    private void RefreshShotEffect()
+    {
+        if (!_shotEffectPlaying || _shotEffect == null)
         {
             return;
         }
 
-        System.Array.Sort(_hitBuf, 0, count, _byDistance);
+        // ダメージTickとは独立して毎フレーム表示を更新する。
+        _shotEffect.Refresh(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
+    }
 
-        _hitThisShot.Clear();
-        int pierced = 0;
-        for (int i = 0; i < count && pierced < s.PierceCount; i++)
+    private void StopShotEffect()
+    {
+        _shotEffect?.Stop();
+        _shotEffectPlaying = false;
+    }
+
+    private void ReleaseShotEffect()
+    {
+        StopShotEffect();
+        if (_shotEffectObject != null)
         {
-            // 相手が複数 Collider を持つと同じ敵に何度も入るので、1体1回に潰す。
-            IDamageable target = _hitBuf[i].collider.GetComponentInParent<IDamageable>();
-            if (target == null || !_hitThisShot.Add(target))
-            {
-                continue;
-            }
-
-            ApplyHit(in _hitBuf[i], s.Damage);
-            pierced++;
+            Destroy(_shotEffectObject);
         }
+
+        _shotEffect = null;
+        _shotEffectObject = null;
+        _shotEffectPrefab = null;
+        _shotEffectOrigin = Vector3.zero;
+        _shotEffectDirection = Vector3.forward;
+        _shotEffectLength = 0f;
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>
