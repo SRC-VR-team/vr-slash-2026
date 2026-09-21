@@ -48,8 +48,8 @@ public struct ShotSpec
     /// <summary>Homing 用。飛ばす弾の Prefab（アセット参照）。</summary>
     public GameObject ProjectilePrefab;
 
-    /// <summary>射撃時に再生する演出の Prefab（アセット参照）。</summary>
-    public GameObject EffectPrefab;
+    /// <summary>Prefabを使わず、武器側でレーザー演出を生成・再利用する弾か。</summary>
+    public bool UsesLaserEffect;
 
     /// <summary>
     /// この弾が基本射撃の代わりになるか（#49）。
@@ -78,7 +78,7 @@ public struct ShotSpec
             ChainCount = 0,
             ReplacesBasic = false,
             ProjectilePrefab = null,
-            EffectPrefab = null,
+            UsesLaserEffect = false,
         };
     }
 }

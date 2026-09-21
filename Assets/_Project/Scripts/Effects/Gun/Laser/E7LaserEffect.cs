@@ -9,6 +9,7 @@ public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
     const float SustainedProgress = 0.32f;
     const float StopDuration = 0.12f;
     const string GeneratedRootName = "E7 Laser Runtime (Generated)";
+    const string LaserShaderName = "Kujiraza/LaserAdditive";
 
     [SerializeField] Shader effectShader;
     [SerializeField, Min(0.01f)] float duration = 0.32f;
@@ -299,12 +300,17 @@ public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
 
     void EnsureCreated()
     {
-        if (HasCreatedLayers() || effectShader == null || !gameObject.scene.IsValid())
+        if (HasCreatedLayers() || !gameObject.scene.IsValid())
             return;
 #if UNITY_EDITOR
         if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))
             return;
 #endif
+
+        if (effectShader == null)
+            effectShader = Shader.Find(LaserShaderName);
+        if (effectShader == null)
+            return;
 
         ClearGeneratedContent();
         RemoveStaleGeneratedRoot();
@@ -385,8 +391,8 @@ public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
         for (int i = 0; i < staleRenderers.Length; i++)
             staleAssets.Add(staleRenderers[i].sharedMaterial);
         foreach (Object staleAsset in staleAssets)
-            DestroyObject(staleAsset);
-        DestroyObject(staleRoot.gameObject);
+            DestroyRuntimeObject(staleAsset);
+        DestroyRuntimeObject(staleRoot.gameObject);
     }
 
     void ClearGeneratedContent()
@@ -397,20 +403,20 @@ public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
         {
             generatedRoot.gameObject.SetActive(false);
             generatedRoot.name = GeneratedRootName + " (Destroying)";
-            DestroyObject(generatedRoot.gameObject);
+            DestroyRuntimeObject(generatedRoot.gameObject);
             generatedRoot = null;
         }
 
         for (int i = 0; i < meshes.Count; i++)
-            DestroyObject(meshes[i]);
+            DestroyRuntimeObject(meshes[i]);
         meshes.Clear();
 
-        DestroyObject(runtimeMaterial);
+        DestroyRuntimeObject(runtimeMaterial);
         runtimeMaterial = null;
         propertyBlock = null;
     }
 
-    static void DestroyObject(Object target)
+    static void DestroyRuntimeObject(Object target)
     {
         if (target == null)
             return;

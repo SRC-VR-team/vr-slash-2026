@@ -67,7 +67,6 @@ public sealed class GunWeapon : MonoBehaviour
     // 貫通中に同じ相手へ二重にダメージを入れないための記録（#39 の剣と同じ考え方）。
     private readonly HashSet<IDamageable> _hitThisShot = new HashSet<IDamageable>();
 
-    private GameObject _shotEffectPrefab;
     private GameObject _shotEffectObject;
     private ILaserShotEffect _shotEffect;
     private bool _shotEffectPlaying;
@@ -108,7 +107,6 @@ public sealed class GunWeapon : MonoBehaviour
 
         _shotEffect = null;
         _shotEffectObject = null;
-        _shotEffectPrefab = null;
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
@@ -350,34 +348,16 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void PlayShotEffect(in ShotSpec s, Vector3 endpoint)
     {
-        if (s.EffectPrefab == null)
+        if (!s.UsesLaserEffect)
         {
             StopShotEffect();
             return;
         }
 
-        if (_shotEffectPrefab != s.EffectPrefab)
+        if (!EnsureShotEffect())
         {
-            ReleaseShotEffect();
-            _shotEffectPrefab = s.EffectPrefab;
-            _shotEffectObject = Instantiate(s.EffectPrefab);
-
-            MonoBehaviour[] behaviours = _shotEffectObject.GetComponentsInChildren<MonoBehaviour>(true);
-            for (int i = 0; i < behaviours.Length; i++)
-            {
-                if (behaviours[i] is ILaserShotEffect effect)
-                {
-                    _shotEffect = effect;
-                    break;
-                }
-            }
-
-            if (_shotEffect == null)
-            {
-                Debug.LogWarning("[GunWeapon] 射撃エフェクトPrefabに ILaserShotEffect がありません。", s.EffectPrefab);
-                ReleaseShotEffect();
-                return;
-            }
+            StopShotEffect();
+            return;
         }
 
         _shotEffectOrigin = s.Origin;
@@ -395,6 +375,22 @@ public sealed class GunWeapon : MonoBehaviour
         }
     }
 
+    private bool EnsureShotEffect()
+    {
+        if (_shotEffectObject != null && _shotEffect != null)
+            return true;
+
+        if (_shotEffectObject != null)
+            Destroy(_shotEffectObject);
+
+        _shotEffectObject = new GameObject("E7 Laser Effect (Runtime)")
+        {
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        _shotEffect = _shotEffectObject.AddComponent<E7LaserEffect>();
+        return _shotEffect != null;
+    }
+
     private void RefreshShotEffect()
     {
         if (!_shotEffectPlaying || _shotEffect == null)
@@ -410,22 +406,6 @@ public sealed class GunWeapon : MonoBehaviour
     {
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
-    }
-
-    private void ReleaseShotEffect()
-    {
-        StopShotEffect();
-        if (_shotEffectObject != null)
-        {
-            Destroy(_shotEffectObject);
-        }
-
-        _shotEffect = null;
-        _shotEffectObject = null;
-        _shotEffectPrefab = null;
-        _shotEffectOrigin = Vector3.zero;
-        _shotEffectDirection = Vector3.forward;
-        _shotEffectLength = 0f;
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>

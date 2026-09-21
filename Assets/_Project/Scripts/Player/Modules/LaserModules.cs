@@ -8,9 +8,6 @@ public sealed class LaserModule : MonoBehaviour, IWeaponModule
     [Min(1)]
     private int _pierceCount = 3;
 
-    [SerializeField]
-    private GameObject _effectPrefab;
-
     public void OnFire(in FireContext ctx, List<ShotSpec> shots)
     {
         // GunWeapon の発射間隔ごとに1回のダメージTickとして扱う。
@@ -23,7 +20,7 @@ public sealed class LaserModule : MonoBehaviour, IWeaponModule
                 Damage = ctx.BaseDamage,
                 PierceCount = Mathf.Max(1, _pierceCount),
                 ReplacesBasic = true,
-                EffectPrefab = _effectPrefab,
+                UsesLaserEffect = true,
             }
         );
     }

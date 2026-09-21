@@ -126,4 +126,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LaserModules
   _pierceCount: 3
-  _effectPrefab: {fileID: 5734319526968438464, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}

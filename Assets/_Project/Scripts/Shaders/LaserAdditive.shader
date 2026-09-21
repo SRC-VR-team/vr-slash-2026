@@ -1,4 +1,4 @@
-Shader "Kujiraza/E7LaserAdditive"
+Shader "Kujiraza/LaserAdditive"
 {
     Properties
     {
