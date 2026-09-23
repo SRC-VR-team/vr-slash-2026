@@ -300,7 +300,8 @@ public sealed class E7LaserEffect : MonoBehaviour, ILaserShotEffect
 
     void EnsureCreated()
     {
-        if (HasCreatedLayers() || !gameObject.scene.IsValid())
+        bool isTransientRuntimeObject = gameObject.hideFlags == HideFlags.HideAndDontSave;
+        if (HasCreatedLayers() || (!gameObject.scene.IsValid() && !isTransientRuntimeObject))
             return;
 #if UNITY_EDITOR
         if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))

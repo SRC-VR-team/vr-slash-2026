@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEditor;
 #endif
 
-[ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(E7LaserEffect))]
+[ExecuteAlways, DisallowMultipleComponent]
 public sealed class E7LaserEffectPreview : MonoBehaviour
 {
     [SerializeField, Min(0.1f)] float previewDuration = 1.2f;
@@ -16,7 +16,10 @@ public sealed class E7LaserEffectPreview : MonoBehaviour
 
     void OnEnable()
     {
-        effect = GetComponent<E7LaserEffect>();
+        if (Application.isPlaying)
+            Application.runInBackground = true;
+
+        EnsureEffect();
 
 #if UNITY_EDITOR
         if (!Application.isPlaying)
@@ -50,7 +53,9 @@ public sealed class E7LaserEffectPreview : MonoBehaviour
     void ApplyEditorFrame()
     {
         if (effect == null)
-            effect = GetComponent<E7LaserEffect>();
+        {
+            EnsureEffect();
+        }
 
         if (effect == null)
             return;
@@ -61,14 +66,49 @@ public sealed class E7LaserEffectPreview : MonoBehaviour
     }
 #endif
 
+    public void Replay()
+    {
+        EnsureEffect();
+        if (effect == null)
+            return;
+
+        effect.transform.SetPositionAndRotation(transform.position, transform.rotation);
+        effect.Play();
+    }
+
+    void EnsureEffect()
+    {
+        if (effect != null)
+            return;
+
+        var effectObject = new GameObject("E7 Laser Effect (Runtime)")
+        {
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        effectObject.transform.SetPositionAndRotation(transform.position, transform.rotation);
+        effect = effectObject.AddComponent<E7LaserEffect>();
+    }
+
+    void DestroyEffect()
+    {
+        if (effect == null)
+            return;
+
+        GameObject effectObject = effect.gameObject;
+        effect = null;
+        if (Application.isPlaying)
+            Destroy(effectObject);
+        else
+            DestroyImmediate(effectObject);
+    }
+
     void OnDisable()
     {
 #if UNITY_EDITOR
         EditorApplication.update -= EditorTick;
 #endif
 
-        if (!Application.isPlaying)
-            effect?.ClearGeneratedLayers();
+        DestroyEffect();
     }
 
     void OnDestroy()
@@ -77,7 +117,6 @@ public sealed class E7LaserEffectPreview : MonoBehaviour
         EditorApplication.update -= EditorTick;
 #endif
 
-        if (!Application.isPlaying)
-            effect?.ClearGeneratedLayers();
+        DestroyEffect();
     }
 }

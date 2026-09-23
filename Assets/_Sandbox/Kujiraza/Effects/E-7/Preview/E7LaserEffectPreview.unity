@@ -246,24 +246,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
---- !u!1 &1264303571 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5734319526968438464, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-  m_PrefabInstance: {fileID: 7852443160442201497}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1264303574
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1264303571}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e8cb148f726bbe145be30a2327ddd8ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::E7LaserEffectPreview
-  previewDuration: 1.2
 --- !u!1 &1866878973
 GameObject:
   m_ObjectHideFlags: 0
@@ -480,6 +462,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1996072967}
   - component: {fileID: 1996072968}
+  - component: {fileID: 1996072969}
   m_Layer: 0
   m_Name: E7PreviewDriver
   m_TagString: Untagged
@@ -514,66 +497,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 035c1f582b3a3624cbadb6e2bc46154d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::E7LaserEffectReplayButton
---- !u!1001 &7852443160442201497
-PrefabInstance:
+--- !u!114 &1996072969
+MonoBehaviour:
   m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5084532513702375556, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5734319526968438464, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      propertyPath: m_Name
-      value: E7_LaserEffect
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 5734319526968438464, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1264303574}
-  m_SourcePrefab: {fileID: 100100000, guid: ebffdc22b062265479a4af023e83b8ef, type: 3}
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1996072966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8cb148f726bbe145be30a2327ddd8ef, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::E7LaserEffectPreview
+  previewDuration: 1.2
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -581,5 +517,4 @@ SceneRoots:
   - {fileID: 1881763148}
   - {fileID: 526421640}
   - {fileID: 1996072967}
-  - {fileID: 7852443160442201497}
   - {fileID: 1866878977}
