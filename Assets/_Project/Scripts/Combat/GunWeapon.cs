@@ -76,6 +76,14 @@ public sealed class GunWeapon : MonoBehaviour
     private float _shotEffectRange;
     private int _shotEffectPierceCount;
 
+    private Collider[] _explosionOverlap = new Collider[16];
+    private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
+    // 通常レートでは全バーストを完走。極端な連射時は上限を超えず循環再利用する。
+    private const int MaxExplosionEffects = 8;
+    private readonly List<E5ExplosionEffect> _explosionEffects = new List<E5ExplosionEffect>();
+    private GameObject _explosionEffectPrefab;
+    private int _nextExplosionEffect;
+
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
 
@@ -98,10 +106,12 @@ public sealed class GunWeapon : MonoBehaviour
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopShotEffect();
+        StopExplosionEffects();
     }
 
     private void OnDestroy()
     {
+        DestroyExplosionEffects();
         if (_shotEffectObject != null)
         {
             Destroy(_shotEffectObject);
@@ -117,6 +127,7 @@ public sealed class GunWeapon : MonoBehaviour
         if (!_isActive)
         {
             StopShotEffect();
+            StopExplosionEffects();
         }
     }
 
@@ -283,6 +294,10 @@ public sealed class GunWeapon : MonoBehaviour
                 ExecutePiercing(in s);
                 break;
 
+            case ShotKind.Explosive:
+                ExecuteExplosive(in s);
+                break;
+
             default:
                 Debug.LogWarning($"[GunWeapon] ShotKind.{s.Kind} は未実装です。");
                 break;
@@ -343,6 +358,111 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         PlayShotEffect(in s, endpoint);
+    }
+
+    /// <summary>
+    /// Damageableへの着弾だけで爆発。減衰なし、直撃対象も範囲の1件として扱う。
+    /// 爆発独自の直撃ダメージは加算しない（通常弾は別の攻撃として残る）。
+    /// </summary>
+    private void ExecuteExplosive(in ShotSpec s)
+    {
+        if (!Physics.Raycast(s.Origin, s.Direction, out RaycastHit hit, _stats.Range, _damageableMask))
+            return;
+
+        IDamageable directTarget = hit.collider.GetComponentInParent<IDamageable>();
+        if (directTarget == null)
+            return;
+
+        int count;
+        while (true)
+        {
+            count = Physics.OverlapSphereNonAlloc(hit.point, Mathf.Max(0.01f, s.ExplosionRadius),
+                _explosionOverlap, _damageableMask);
+            if (count < _explosionOverlap.Length)
+                break;
+            System.Array.Resize(ref _explosionOverlap, _explosionOverlap.Length * 2);
+        }
+
+        PlayExplosionEffect(s.ExplosionEffectPrefab, hit.point, s.ExplosionRadius);
+        _explosionTargets.Clear();
+        _explosionTargets.Add(directTarget);
+        ApplyHit(directTarget, hit.point, hit.normal, s.Damage);
+        for (int i = 0; i < count; i++)
+        {
+            Collider collider = _explosionOverlap[i];
+            if (collider == null)
+                continue;
+            IDamageable target = collider.GetComponentInParent<IDamageable>();
+            if (target == null || !_explosionTargets.Add(target))
+                continue;
+
+            Vector3 point = collider.ClosestPoint(hit.point);
+            Vector3 normal = (hit.point - point).normalized;
+            ApplyHit(target, point, normal.sqrMagnitude > 0f ? normal : hit.normal, s.Damage);
+        }
+        System.Array.Clear(_explosionOverlap, 0, count);
+        _explosionTargets.Clear();
+    }
+
+    private void PlayExplosionEffect(GameObject prefab, Vector3 point, float explosionRadius)
+    {
+        if (prefab == null)
+            return;
+        if (_explosionEffectPrefab != prefab)
+        {
+            DestroyExplosionEffects();
+            _explosionEffectPrefab = prefab;
+        }
+
+        E5ExplosionEffect effect = null;
+        foreach (E5ExplosionEffect candidate in _explosionEffects)
+        {
+            if (candidate != null && !candidate.IsPlaying)
+            {
+                effect = candidate;
+                break;
+            }
+        }
+        if (effect == null && _explosionEffects.Count < MaxExplosionEffects)
+        {
+            GameObject instance = Instantiate(prefab, point, Quaternion.identity);
+            effect = instance.GetComponent<E5ExplosionEffect>();
+            if (effect == null)
+            {
+                Destroy(instance);
+                return;
+            }
+            _explosionEffects.Add(effect);
+            effect.Play(explosionRadius);
+            if (!instance.activeSelf)
+                instance.SetActive(true);
+            return;
+        }
+        if (effect == null)
+        {
+            effect = _explosionEffects[_nextExplosionEffect];
+            _nextExplosionEffect = (_nextExplosionEffect + 1) % MaxExplosionEffects;
+        }
+        if (effect == null)
+            return;
+
+        effect.transform.SetPositionAndRotation(point, Quaternion.identity);
+        effect.Play(explosionRadius);
+    }
+
+    private void StopExplosionEffects()
+    {
+        foreach (E5ExplosionEffect effect in _explosionEffects)
+            if (effect != null) effect.Stop();
+    }
+
+    private void DestroyExplosionEffects()
+    {
+        foreach (E5ExplosionEffect effect in _explosionEffects)
+            if (effect != null) Destroy(effect.gameObject);
+        _explosionEffects.Clear();
+        _explosionEffectPrefab = null;
+        _nextExplosionEffect = 0;
     }
 
     private void PlayShotEffect(in ShotSpec s, Vector3 endpoint)
@@ -484,7 +604,13 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        target.TakeDamage(new DamageInfo(damage, hit.point, hit.normal, DamageType.Gun));
+        ApplyHit(target, hit.point, hit.normal, damage);
+        SpawnHitEffect(hit);
+    }
+
+    private void ApplyHit(IDamageable target, Vector3 point, Vector3 normal, float damage)
+    {
+        target.TakeDamage(new DamageInfo(damage, point, normal, DamageType.Gun));
 
         // 障害物は数えない（#59）。GameManager が無い Sandbox でも落ちない書き方。
         if (target.BuildsCombo)
@@ -493,13 +619,11 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         // 命中時の追加効果（ドレイン等）。弾の種類に関係なく全モジュールへ配る。
-        var hitCtx = new HitContext(hit.point, hit.normal, target, damage);
+        var hitCtx = new HitContext(point, normal, target, damage);
         foreach (IWeaponModule m in Modules)
         {
             m.OnHit(in hitCtx);
         }
-
-        SpawnHitEffect(hit);
     }
 
     private void SpawnHitEffect(RaycastHit hit)
