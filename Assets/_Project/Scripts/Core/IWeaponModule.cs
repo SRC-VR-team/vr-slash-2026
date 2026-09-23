@@ -30,6 +30,12 @@ public struct ShotSpec
     public Vector3 Direction;
     public float Damage;
 
+    /// <summary>For replacement shots: interval in seconds. Zero uses the weapon fire rate.</summary>
+    public float FireInterval;
+
+    /// <summary>Maximum shot distance in meters. Zero uses the weapon range.</summary>
+    public float Range;
+
     /// <summary>Spread 用。1回の射撃で飛ぶペレット数。</summary>
     public int PelletCount;
 

@@ -188,6 +188,7 @@ public sealed class LaserModuleGameplayTestController : MonoBehaviour
         builder.Append(TargetsActive());
         builder.Append(" gunActive=");
         builder.Append(_gun != null && _gun.gameObject.activeSelf);
+        builder.Append(" laserRangeCases=12m(beyond default),18m(within 20m),22m(outside 20m)");
 
         if (_targets != null)
         {
@@ -286,12 +287,14 @@ public sealed class LaserModuleGameplayTestController : MonoBehaviour
     private void OnGUI()
     {
         EnsureGuiStyles();
-        GUILayout.BeginArea(new Rect(18f, 18f, 440f, 310f), _panelStyle);
-        GUILayout.Label("#160 LASER GAMEPLAY TEST", _titleStyle);
+        GUILayout.BeginArea(new Rect(18f, 18f, 510f, 390f), _panelStyle);
+        GUILayout.Label("LASER GAMEPLAY / 20m RANGE TEST", _titleStyle);
         GUILayout.Label("Left Click: Fire via PlayerInput", _lineStyle);
         GUILayout.Label("U: Apply Laser.asset via RequestUpgrade", _lineStyle);
         GUILayout.Label("R: Reset targets   T: Toggle targets", _lineStyle);
         GUILayout.Label("G: Toggle gun   S: Stop E-7   A: Realign", _lineStyle);
+        GUILayout.Label("Range: Target 2=12m (past default), Target 3=18m (inside), Target 4=22m (outside)", _lineStyle);
+        GUILayout.Label("Toggle other targets off to isolate a range case; Target 1 tests duplicate colliders.", _lineStyle);
         GUILayout.Space(8f);
         GUILayout.Label($"Phase: {(GameManager.Instance != null ? GameManager.Instance.Phase : GamePhase.Title)}", _lineStyle);
         GUILayout.Label($"Modules: {ModuleSummary()}", _lineStyle);

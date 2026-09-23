@@ -73,6 +73,8 @@ public sealed class GunWeapon : MonoBehaviour
     private Vector3 _shotEffectOrigin;
     private Vector3 _shotEffectDirection;
     private float _shotEffectLength;
+    private float _shotEffectRange;
+    private int _shotEffectPierceCount;
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
@@ -196,7 +198,6 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void FireAtRate(bool resetSchedule)
     {
-        float interval = GetFireInterval();
         if (resetSchedule)
         {
             _nextFireTime = Time.time;
@@ -206,18 +207,21 @@ public sealed class GunWeapon : MonoBehaviour
         // フレームが一度遅れても、長押し中のダメージTickの基準がずれない。
         while (Time.time >= _nextFireTime)
         {
-            Fire();
+            float interval = Fire();
             _nextFireTime += interval;
         }
     }
 
     /// <summary>
-    /// 1回の発射。長押し中はGunWeaponの発射間隔ごとに1ダメージTickとなる。
+    /// 1回の発射。長押し中はShotSpecに応じた間隔でダメージTickを実行する。
     /// 撃つ弾の中身はモジュールが決め、ここは「集めて実行する」だけ。
     /// ★順番に意味がある：FireContext は readonly なので、作る前にダメージを確定させる。
     /// </summary>
-    private void Fire()
+    private float Fire()
     {
+        float fireInterval = GetFireInterval();
+        bool hasCustomReplacementInterval = false;
+
         // ① 常時補正を全モジュールに通して基礎ダメージを決める（HP低下時攻撃アップ等）
         float baseDamage = _stats.Damage;
         foreach (IWeaponModule m in Modules)
@@ -242,7 +246,13 @@ public sealed class GunWeapon : MonoBehaviour
             if (s.ReplacesBasic)
             {
                 hasPrimary = true;
-                break;
+                if (s.FireInterval > 0f)
+                {
+                    fireInterval = hasCustomReplacementInterval
+                        ? Mathf.Min(fireInterval, s.FireInterval)
+                        : s.FireInterval;
+                    hasCustomReplacementInterval = true;
+                }
             }
         }
 
@@ -256,6 +266,8 @@ public sealed class GunWeapon : MonoBehaviour
         {
             Execute(in s);
         }
+
+        return fireInterval;
     }
 
     /// <summary>撃ち方ごとの実行。分岐が増えるのは「新しい撃ち方」を足すときだけ（モジュール追加では増えない）。</summary>
@@ -285,7 +297,7 @@ public sealed class GunWeapon : MonoBehaviour
                 s.Origin,
                 s.Direction,
                 out RaycastHit hit,
-                _stats.Range,
+                GetShotRange(in s),
                 _damageableMask
             )
         )
@@ -302,25 +314,12 @@ public sealed class GunWeapon : MonoBehaviour
         Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
             ? s.Direction.normalized
             : transform.forward;
-        Vector3 endpoint = s.Origin + direction * _stats.Range;
+        float range = GetShotRange(in s);
+        // 命中時は最後に貫通した対象の当たり点、対象なしなら射程端を表示終端にする。
+        Vector3 endpoint = s.Origin + direction * range;
 
         // ★Raycast は最初の1体しか返さないので、当たった全部を取ってから手前順に並べ替える。
-        int count;
-        while (true)
-        {
-            count = Physics.RaycastNonAlloc(
-                s.Origin,
-                direction,
-                _hitBuf,
-                _stats.Range,
-                _damageableMask
-            );
-
-            if (count < _hitBuf.Length)
-                break;
-
-            System.Array.Resize(ref _hitBuf, _hitBuf.Length * 2);
-        }
+        int count = CollectPiercingHits(s.Origin, direction, range);
 
         if (count > 0)
         {
@@ -363,6 +362,8 @@ public sealed class GunWeapon : MonoBehaviour
         _shotEffectOrigin = s.Origin;
         _shotEffectDirection = s.Direction;
         _shotEffectLength = Vector3.Distance(s.Origin, endpoint);
+        _shotEffectRange = GetShotRange(in s);
+        _shotEffectPierceCount = Mathf.Max(1, s.PierceCount);
 
         if (!_shotEffectPlaying)
         {
@@ -398,9 +399,75 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        // ダメージTickとは独立して毎フレーム表示を更新する。
+        if (_muzzle != null)
+        {
+            _shotEffectOrigin = _muzzle.position;
+            _shotEffectDirection = _muzzle.forward.sqrMagnitude > 0.000001f
+                ? _muzzle.forward.normalized
+                : transform.forward;
+            Vector3 endpoint = FindPiercingEndpoint(
+                _shotEffectOrigin,
+                _shotEffectDirection,
+                _shotEffectRange,
+                _shotEffectPierceCount
+            );
+            _shotEffectLength = Vector3.Distance(_shotEffectOrigin, endpoint);
+        }
+
         _shotEffect.Refresh(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
     }
+
+    private int CollectPiercingHits(Vector3 origin, Vector3 direction, float range)
+    {
+        int count;
+        while (true)
+        {
+            count = Physics.RaycastNonAlloc(
+                origin,
+                direction,
+                _hitBuf,
+                range,
+                _damageableMask
+            );
+
+            if (count < _hitBuf.Length)
+                break;
+
+            System.Array.Resize(ref _hitBuf, _hitBuf.Length * 2);
+        }
+
+        if (count > 0)
+            System.Array.Sort(_hitBuf, 0, count, _byDistance);
+
+        return count;
+    }
+
+    private Vector3 FindPiercingEndpoint(
+        Vector3 origin,
+        Vector3 direction,
+        float range,
+        int pierceCount
+    )
+    {
+        Vector3 endpoint = origin + direction * range;
+        int count = CollectPiercingHits(origin, direction, range);
+        _hitThisShot.Clear();
+        int pierced = 0;
+        for (int i = 0; i < count && pierced < pierceCount; i++)
+        {
+            IDamageable target = _hitBuf[i].collider.GetComponentInParent<IDamageable>();
+            if (target == null || !_hitThisShot.Add(target))
+                continue;
+
+            endpoint = _hitBuf[i].point;
+            pierced++;
+        }
+
+        _hitThisShot.Clear();
+        return endpoint;
+    }
+
+    private float GetShotRange(in ShotSpec s) => s.Range > 0f ? s.Range : _stats.Range;
 
     private void StopShotEffect()
     {
