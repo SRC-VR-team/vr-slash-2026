@@ -381,7 +381,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5bf3ef50e47a769469115298d786f514, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageStreamer
-  _sequence: {fileID: 11400000, guid: ef247284410ad4e4f9d27d4153a71aad, type: 2}
+  _sequence: {fileID: 11400000, guid: 1d0c88acf01dc6d4db61a7c4ee28c598, type: 2}
   _chunkRoot: {fileID: 6813038981973998499}
   _start: {fileID: 47312569813092780}
 --- !u!1 &6606527370448588435

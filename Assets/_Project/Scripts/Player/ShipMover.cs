@@ -18,6 +18,24 @@ public sealed class ShipMover : MonoBehaviour
     [SerializeField]
     private float _td = 2f;
 
+    // ── 急カーブの減速（VR酔い対策）──
+    // 曲がる区間ほど累積距離を水増しして、同じ時間でも進む距離を減らす＝実質的に減速させる。
+    // ★_duration（走破時間）は変えない。カーブで遅くなった分、直線区間がわずかに速くなって帳尻が合う。
+    [Header("急カーブの減速（VR酔い対策）")]
+    [Tooltip("1度の方向転換につき実効距離を何%増やすか。0にすると従来どおり（重み付けなし）")]
+    [SerializeField]
+    private float _curveSlowdownPerDegree = 0.02f;
+
+    [Tooltip("実効距離の重みの上限。鋭すぎる折れ点で極端に止まらないための安全弁")]
+    [SerializeField]
+    private float _maxCurveWeight = 4f;
+
+    [Tooltip(
+        "重みを均す範囲（前後何点を平均するか）。0だと段差が残る。_sampleSpacingが細かいほど大きめの値が必要"
+    )]
+    [SerializeField]
+    private int _curveSlowdownSmoothRadius = 3;
+
     // ── 経路データ（フェーズ開始時に Registry から受け取る）──
     private Pose[] _points;
     private float _duration;
@@ -177,23 +195,56 @@ public sealed class ShipMover : MonoBehaviour
         return 1f - v * r * r / (2f * td);
     }
 
-    /// <summary>累積距離テーブルを作る。_points 代入直後に1回だけ呼ぶ。</summary>
+    /// <summary>
+    /// 累積距離テーブルを作る。_points 代入直後に1回だけ呼ぶ。
+    ///
+    /// ★曲がる区間は「実効距離」を水増しする（VR酔い対策）。
+    ///   Evaluate() は素の位置補間のまま変えず、この累積値だけを操作することで
+    ///   急カーブ区間に多めの時間配分が割かれる＝実質的にそこだけ遅く進む。
+    ///
+    /// ★重みは1点ずつではなく、前後 _curveSlowdownSmoothRadius 点を平均して使う。
+    ///   1点ごとの生の重みをそのまま使うと、直線→カーブの境目で重みが段差状に変わり、
+    ///   そこだけ急に減速・加速して見える（酔いの原因が別の形で残る）。
+    /// </summary>
     private void BuildCumulative()
     {
         _cumulative = new float[_points.Length];
-        for (int i = 0; i < _points.Length; i++)
+
+        // ① まず各区間（i-1 → i）の生の重みを求める。index 0 は未使用。
+        var rawWeights = new float[_points.Length];
+        for (int i = 1; i < _points.Length; i++)
         {
-            if (i == 0)
-            {
-                _cumulative[i] = 0;
-            }
-            else
-            {
-                _cumulative[i] =
-                    _cumulative[i - 1] + (_points[i].position - _points[i - 1].position).magnitude;
-            }
+            float turnAngleDeg = Quaternion.Angle(_points[i - 1].rotation, _points[i].rotation);
+            rawWeights[i] = Mathf.Min(1f + turnAngleDeg * _curveSlowdownPerDegree, _maxCurveWeight);
         }
+
+        // ② 近傍区間で移動平均を取り、段差を均してから積み上げる。
+        _cumulative[0] = 0;
+        for (int i = 1; i < _points.Length; i++)
+        {
+            float rawDist = (_points[i].position - _points[i - 1].position).magnitude;
+            float weight = SmoothedWeight(rawWeights, i, _curveSlowdownSmoothRadius);
+            _cumulative[i] = _cumulative[i - 1] + rawDist * weight;
+        }
+
         _totalLength = _cumulative[_points.Length - 1];
+    }
+
+    /// <summary>rawWeights[index] を中心に前後 radius 区間の平均を取る。</summary>
+    private static float SmoothedWeight(float[] rawWeights, int index, int radius)
+    {
+        int lo = Mathf.Max(1, index - radius);
+        int hi = Mathf.Min(rawWeights.Length - 1, index + radius);
+
+        float sum = 0f;
+        int count = 0;
+        for (int j = lo; j <= hi; j++)
+        {
+            sum += rawWeights[j];
+            count++;
+        }
+
+        return sum / count;
     }
 
     /// <summary>t(0..1) を「全長 × t だけ進んだ地点」に変換し、その区間で位置と向きを補間して返す。</summary>
