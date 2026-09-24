@@ -30,13 +30,19 @@ public struct ShotSpec
     public Vector3 Direction;
     public float Damage;
 
+    /// <summary>For replacement shots: interval in seconds. Zero uses the weapon fire rate.</summary>
+    public float FireInterval;
+
+    /// <summary>Maximum shot distance in meters. Zero uses the weapon range.</summary>
+    public float Range;
+
     /// <summary>Spread 用。1回の射撃で飛ぶペレット数。</summary>
     public int PelletCount;
 
     /// <summary>Spread 用。拡散角（度）。</summary>
     public float SpreadAngle;
 
-    /// <summary>Piercing 用。貫通する体数。</summary>
+    /// <summary>Piercing 用。1回の射撃またはダメージTickで命中させる対象数。</summary>
     public int PierceCount;
 
     /// <summary>Explosive 用。着弾点を中心に巻き込む半径（m）。</summary>
@@ -47,6 +53,9 @@ public struct ShotSpec
 
     /// <summary>Homing 用。飛ばす弾の Prefab（アセット参照）。</summary>
     public GameObject ProjectilePrefab;
+
+    /// <summary>Prefabを使わず、武器側でレーザー演出を生成・再利用する弾か。</summary>
+    public bool UsesLaserEffect;
 
     /// <summary>
     /// この弾が基本射撃の代わりになるか（#49）。
@@ -75,6 +84,7 @@ public struct ShotSpec
             ChainCount = 0,
             ReplacesBasic = false,
             ProjectilePrefab = null,
+            UsesLaserEffect = false,
         };
     }
 }
@@ -133,6 +143,9 @@ public interface IWeaponModule
     /// <summary>装着時に1回だけ呼ばれる。</summary>
     void OnAttach(IWeaponHost host) { }
 
+    /// <summary>同じ強化を再取得したときに呼ばれる。引数は取得後の累積スタック数。</summary>
+    void OnStack(int stackCount) { }
+
     /// <summary>常時の補正（HP低下時攻撃アップ等）。</summary>
     void ModifyDamage(ref float damage) { }
 
@@ -141,4 +154,16 @@ public interface IWeaponModule
 
     /// <summary>命中時の追加効果（ドレイン等）。爆発・伝播雷撃は弾なのでここではない。</summary>
     void OnHit(in HitContext ctx) { }
+}
+
+/// <summary>射撃結果に合わせて再生するレーザー演出。</summary>
+public interface ILaserShotEffect
+{
+    /// <summary>長押し中の表示を開始する。表示は Stop まで継続する。</summary>
+    void Play(Vector3 origin, Vector3 direction, float length);
+
+    /// <summary>ダメージTickとは独立して、表示の姿勢・長さだけを更新する。</summary>
+    void Refresh(Vector3 origin, Vector3 direction, float length);
+
+    void Stop();
 }

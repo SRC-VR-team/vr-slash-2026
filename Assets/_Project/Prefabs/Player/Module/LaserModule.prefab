@@ -125,4 +125,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dd353c975d334294eafd866127440f6b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LaserModules
-  _maxHit: 3
+  _pierceCount: 3
