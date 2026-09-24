@@ -78,11 +78,31 @@ public sealed class GunWeapon : MonoBehaviour
 
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
+    private struct ExplosionTargetHit
+    {
+        public Vector3 Point;
+        public Vector3 Normal;
+        public float Distance;
+    }
+
+    private readonly Dictionary<IDamageable, ExplosionTargetHit> _explosionTargetHits =
+        new Dictionary<IDamageable, ExplosionTargetHit>();
     // 通常レートでは全バーストを完走。極端な連射時は上限を超えず循環再利用する。
     private const int MaxExplosionEffects = 8;
     private readonly List<E5ExplosionEffect> _explosionEffects = new List<E5ExplosionEffect>();
     private GameObject _explosionEffectPrefab;
     private int _nextExplosionEffect;
+
+    private sealed class ActiveExplosiveProjectile
+    {
+        public GameObject Object;
+        public ShotSpec Spec;
+        public Vector3 Direction;
+        public float Elapsed;
+    }
+
+    private readonly List<ActiveExplosiveProjectile> _explosiveProjectiles =
+        new List<ActiveExplosiveProjectile>();
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
@@ -107,10 +127,12 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopShotEffect();
         StopExplosionEffects();
+        ClearExplosiveProjectiles();
     }
 
     private void OnDestroy()
     {
+        ClearExplosiveProjectiles();
         DestroyExplosionEffects();
         if (_shotEffectObject != null)
         {
@@ -128,11 +150,14 @@ public sealed class GunWeapon : MonoBehaviour
         {
             StopShotEffect();
             StopExplosionEffects();
+            ClearExplosiveProjectiles();
         }
     }
 
     private void Update()
     {
+        UpdateExplosiveProjectiles();
+
         // ★Debug.DrawRay は Scene ビュー専用で、実機・Game ビューには何も出ない。
         //   実機で「撃てているのか」がまったく分からなかったので、LineRenderer で見せる。
         if (_muzzle == null)
@@ -147,6 +172,7 @@ public sealed class GunWeapon : MonoBehaviour
         if (!_isActive)
         {
             StopShotEffect();
+            ClearExplosiveProjectiles();
             return;
         }
 
@@ -360,48 +386,157 @@ public sealed class GunWeapon : MonoBehaviour
         PlayShotEffect(in s, endpoint);
     }
 
-    /// <summary>
-    /// Damageableへの着弾だけで爆発。減衰なし、直撃対象も範囲の1件として扱う。
-    /// 爆発独自の直撃ダメージは加算しない（通常弾は別の攻撃として残る）。
-    /// </summary>
+    /// <summary>爆発弾Prefabを銃口から射出する。衝突と爆発はGunWeaponが管理する。</summary>
     private void ExecuteExplosive(in ShotSpec s)
     {
-        if (!Physics.Raycast(s.Origin, s.Direction, out RaycastHit hit, _stats.Range, _damageableMask))
+        if (s.ProjectilePrefab == null)
+        {
+            Debug.LogWarning("[GunWeapon] Explosive shot has no projectile prefab.", this);
+            return;
+        }
+
+        Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
+            ? s.Direction.normalized
+            : transform.forward;
+        GameObject projectile = Instantiate(s.ProjectilePrefab, s.Origin, Quaternion.LookRotation(direction));
+        if (projectile == null)
             return;
 
-        IDamageable directTarget = hit.collider.GetComponentInParent<IDamageable>();
-        if (directTarget == null)
-            return;
+        projectile.SetActive(true);
+        _explosiveProjectiles.Add(new ActiveExplosiveProjectile
+        {
+            Object = projectile,
+            Spec = s,
+            Direction = direction,
+            Elapsed = 0f,
+        });
+    }
+
+    private void UpdateExplosiveProjectiles()
+    {
+        for (int i = _explosiveProjectiles.Count - 1; i >= 0; i--)
+        {
+            ActiveExplosiveProjectile projectile = _explosiveProjectiles[i];
+            if (projectile.Object == null)
+            {
+                _explosiveProjectiles.RemoveAt(i);
+                continue;
+            }
+
+            float fuseSeconds = Mathf.Max(0.01f, projectile.Spec.ProjectileFuseSeconds);
+            float remaining = Mathf.Max(0f, fuseSeconds - projectile.Elapsed);
+            float stepTime = Mathf.Min(Mathf.Max(0f, Time.deltaTime), remaining);
+            float travelDistance = Mathf.Max(0f, projectile.Spec.ProjectileSpeed) * stepTime;
+            Vector3 position = projectile.Object.transform.position;
+
+            if (travelDistance > 0f && Physics.Raycast(
+                position,
+                projectile.Direction,
+                out RaycastHit hit,
+                travelDistance,
+                _damageableMask))
+            {
+                IDamageable directTarget = hit.collider.GetComponentInParent<IDamageable>();
+                if (directTarget != null)
+                {
+                    projectile.Object.transform.position = hit.point;
+                    Explode(in projectile.Spec, hit.point, hit.normal, directTarget);
+                    Destroy(projectile.Object);
+                    _explosiveProjectiles.RemoveAt(i);
+                    continue;
+                }
+            }
+
+            projectile.Object.transform.position = position + projectile.Direction * travelDistance;
+            projectile.Elapsed += stepTime;
+            if (projectile.Elapsed + 0.0001f < fuseSeconds)
+                continue;
+
+            Explode(in projectile.Spec, projectile.Object.transform.position,
+                -projectile.Direction, null);
+            Destroy(projectile.Object);
+            _explosiveProjectiles.RemoveAt(i);
+        }
+    }
+
+    private void Explode(
+        in ShotSpec spec,
+        Vector3 point,
+        Vector3 normal,
+        IDamageable directTarget)
+    {
+        Vector3 impactNormal = normal.sqrMagnitude > 0.000001f
+            ? normal.normalized
+            : Vector3.up;
+
+        PlayExplosionEffect(spec.ExplosionEffectPrefab, point, spec.ExplosionRadius);
+        _explosionTargets.Clear();
+        _explosionTargetHits.Clear();
+        if (directTarget != null)
+        {
+            _explosionTargets.Add(directTarget);
+            ApplyHit(directTarget, point, impactNormal, spec.DirectDamage);
+        }
 
         int count;
         while (true)
         {
-            count = Physics.OverlapSphereNonAlloc(hit.point, Mathf.Max(0.01f, s.ExplosionRadius),
-                _explosionOverlap, _damageableMask);
+            count = Physics.OverlapSphereNonAlloc(
+                point,
+                Mathf.Max(0.01f, spec.ExplosionRadius),
+                _explosionOverlap,
+                _damageableMask);
             if (count < _explosionOverlap.Length)
                 break;
             System.Array.Resize(ref _explosionOverlap, _explosionOverlap.Length * 2);
         }
 
-        PlayExplosionEffect(s.ExplosionEffectPrefab, hit.point, s.ExplosionRadius);
-        _explosionTargets.Clear();
-        _explosionTargets.Add(directTarget);
-        ApplyHit(directTarget, hit.point, hit.normal, s.Damage);
         for (int i = 0; i < count; i++)
         {
             Collider collider = _explosionOverlap[i];
             if (collider == null)
                 continue;
             IDamageable target = collider.GetComponentInParent<IDamageable>();
-            if (target == null || !_explosionTargets.Add(target))
+            if (target == null || _explosionTargets.Contains(target))
                 continue;
 
-            Vector3 point = collider.ClosestPoint(hit.point);
-            Vector3 normal = (hit.point - point).normalized;
-            ApplyHit(target, point, normal.sqrMagnitude > 0f ? normal : hit.normal, s.Damage);
+            Vector3 hitPoint = collider.ClosestPoint(point);
+            Vector3 hitNormal = hitPoint - point;
+            float distance = hitNormal.magnitude;
+            hitNormal = distance > 0.000001f ? hitNormal / distance : impactNormal;
+            if (_explosionTargetHits.TryGetValue(target, out ExplosionTargetHit existing)
+                && existing.Distance <= distance)
+                continue;
+
+            _explosionTargetHits[target] = new ExplosionTargetHit
+            {
+                Point = hitPoint,
+                Normal = hitNormal,
+                Distance = distance,
+            };
+        }
+
+        foreach (KeyValuePair<IDamageable, ExplosionTargetHit> entry in _explosionTargetHits)
+        {
+            ExplosionTargetHit hit = entry.Value;
+            float damage = hit.Distance <= Mathf.Max(0f, spec.ExplosionFalloffThreshold)
+                ? spec.Damage
+                : spec.Damage * 0.5f;
+            ApplyHit(entry.Key, hit.Point, hit.Normal, damage);
         }
         System.Array.Clear(_explosionOverlap, 0, count);
         _explosionTargets.Clear();
+        _explosionTargetHits.Clear();
+    }
+
+    private void ClearExplosiveProjectiles()
+    {
+        foreach (ActiveExplosiveProjectile projectile in _explosiveProjectiles)
+        {
+            if (projectile.Object != null)
+                Destroy(projectile.Object);
+        }
+        _explosiveProjectiles.Clear();
     }
 
     private void PlayExplosionEffect(GameObject prefab, Vector3 point, float explosionRadius)

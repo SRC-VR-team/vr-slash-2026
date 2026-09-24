@@ -99,12 +99,12 @@ public static class ExplosionModuleVerification
             .Invoke(null, new object[] { new Touch { fingerId = 0, position = new Vector2(800, 400), phase = phase } });
     }
 
-    private static IEnumerator Fire(float hold = 0.05f)
+    private static IEnumerator Fire(float hold = 0.05f, float settle = 0.5f)
     {
         Touch(TouchPhase.Began);
         yield return Wait(hold);
         Touch(TouchPhase.Ended);
-        yield return Wait(0.06f);
+        yield return Wait(settle);
     }
 
     private static void Reset()
@@ -172,13 +172,31 @@ public static class ExplosionModuleVerification
 
         _test.ApplyExplosion();
         var module = _host.Modules.OfType<ExplosionModule>().Single();
+        var moduleSettings = new SerializedObject(module);
+        Require(Mathf.Abs(moduleSettings.FindProperty("_projectileSpeed").floatValue - 30f) < 0.001f,
+            "projectile speed 30m/s");
+        var projectilePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/_Project/Prefabs/Player/Module/ExplosionProjectile.prefab");
+        var projectileMesh = projectilePrefab != null ? projectilePrefab.GetComponent<MeshFilter>() : null;
+        var projectileRenderer = projectilePrefab != null ? projectilePrefab.GetComponent<MeshRenderer>() : null;
+        var projectileMaterial = projectileRenderer != null ? projectileRenderer.sharedMaterial : null;
+        Require(projectilePrefab != null
+            && Vector3.Distance(projectilePrefab.transform.localScale, Vector3.one * 0.02f) < 0.0001f,
+            "projectile cube size 0.02m");
+        Require(projectileMesh != null && projectileMesh.sharedMesh != null
+            && projectileMesh.sharedMesh.name == "Cube", "projectile cube mesh");
+        Require(projectileMaterial != null && projectileMaterial.shader != null
+            && projectileMaterial.shader.name.StartsWith("Universal Render Pipeline/")
+            && projectileMaterial.HasProperty("_BaseColor")
+            && projectileMaterial.GetColor("_BaseColor") == Color.red,
+            "projectile red URP material");
         Require(module.transform.parent == _muzzle && module.transform.localPosition == Vector3.zero
             && module.transform.localRotation == Quaternion.identity, "socket local pose");
         Reset();
         yield return Fire();
-        Check("basic + explosion / parent and multi-collider dedupe", new[]{2,1,1,0,0}, new[]{20f,10,10,0,0}, 4);
+        Check("basic + explosion / parent, dedupe, falloff 30", new[]{2,1,1,1,0}, new[]{110f,60,60,30,0}, 4);
         Require(Effects().Length == 1 && Effects()[0].IsPlaying, "one E5 burst");
-        Require(Mathf.Abs(Effects()[0].PlaybackRadius - 1.5f) < 0.001f, "effect radius follows attack radius");
+        Require(Mathf.Abs(Effects()[0].PlaybackRadius - 2f) < 0.001f, "effect radius follows attack radius");
         Require(Vector3.Distance(Effects()[0].transform.position, _test.Targets[0].LastDamage.Point) < 0.001f, "effect impact position");
         ScreenCapture.CaptureScreenshot(Path.Combine(_outputDirectory, "explosion-gameplay.png"));
         yield return Wait(0.8f);
@@ -188,7 +206,7 @@ public static class ExplosionModuleVerification
         Require(_host.Modules.OfType<ExplosionModule>().Single() == module, "stack reuses module");
         Reset();
         yield return Fire();
-        Check("stack 2", new[]{2,1,1,0,0}, new[]{30f,20,20,0,0}, 4);
+        Check("stack 2 / falloff 40", new[]{2,1,1,1,0}, new[]{110f,80,80,40,0}, 4);
 
         var extraColliders = new GameObject("Overlap buffer growth colliders");
         Temporary.Add(extraColliders);
@@ -198,16 +216,18 @@ public static class ExplosionModuleVerification
         Physics.SyncTransforms();
         Reset();
         yield return Fire();
-        Check("overlap buffer growth dedupe", new[]{2,1,1,0,0}, new[]{30f,20,20,0,0}, 4);
+        Check("overlap buffer growth dedupe / falloff 40", new[]{2,1,1,1,0}, new[]{110f,80,80,40,0}, 4);
         Object.Destroy(extraColliders);
 
         yield return Wait(0.8f);
         var rotation = _muzzle.rotation;
         _muzzle.rotation = Quaternion.LookRotation(Vector3.up);
         Reset();
-        yield return Fire();
+        yield return Fire(0.05f, 1.6f);
         Check("miss", new[]{0,0,0,0,0}, new[]{0f,0,0,0,0}, 0);
-        Require(Effects().All(e => !e.IsPlaying), "miss no effect");
+        Require(Effects().Any(e => e.IsPlaying), "miss fuse effect");
+        yield return Wait(0.8f);
+        Require(Effects().All(e => !e.IsPlaying), "miss fuse effect completed");
         _muzzle.rotation = rotation;
 
         var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -218,15 +238,15 @@ public static class ExplosionModuleVerification
         Physics.SyncTransforms();
         Reset();
         yield return Fire();
-        Check("non-Damageable impact", new[]{0,0,0,0,0}, new[]{0f,0,0,0,0}, 0);
-        Require(Effects().All(e => !e.IsPlaying), "non-Damageable no effect");
+        Check("non-Damageable collider passes through / falloff 40", new[]{1,1,1,1,0}, new[]{100f,80,80,40,0}, 3);
+        Require(Effects().Count(e => e.IsPlaying) == 1, "non-Damageable collider does not suppress explosion");
         Object.Destroy(blocker);
         yield return Wait(0.1f);
 
         _test.ApplyLaser();
         Reset();
         yield return Fire();
-        Check("laser + explosion", new[]{2,1,1,0,1}, new[]{30f,20,20,0,10}, 4);
+        Check("laser + explosion / falloff 40", new[]{2,1,1,1,1}, new[]{110f,80,80,40,10}, 4);
         Require(Resources.FindObjectsOfTypeAll<E7LaserEffect>().Length == 1, "laser effect coexistence");
         _gun.gameObject.SetActive(false);
         Require(Effects().All(e => !e.IsPlaying), "disable stops bursts");
@@ -234,7 +254,7 @@ public static class ExplosionModuleVerification
         _gun.gameObject.SetActive(true);
         Reset();
         yield return Fire();
-        Check("disable / re-enable", new[]{2,1,1,0,1}, new[]{30f,20,20,0,10}, 4);
+        Check("disable / re-enable / falloff 40", new[]{2,1,1,1,1}, new[]{110f,80,80,40,10}, 4);
 
         _test.ReturnToTitle();
         yield return Wait(0.1f);
@@ -256,7 +276,7 @@ public static class ExplosionModuleVerification
             yield return Fire(1.1f);
             int ticks = _test.Targets[1].HitCount;
             Require(ticks >= 4, "continuous fire ticks");
-            Check("continuous repeat " + repeat, new[]{ticks*2,ticks,ticks,0,0}, new[]{ticks*20f,ticks*10f,ticks*10f,0,0}, ticks*4);
+            Check("continuous repeat " + repeat + " / falloff 30", new[]{ticks*2,ticks,ticks,ticks,0}, new[]{ticks*110f,ticks*60f,ticks*60f,ticks*30f,0}, ticks*4);
             yield return Wait(0.8f);
             Require(Effects().All(e => !e.IsPlaying) && Effects().Length <= 4, "bounded reuse at 4 shots/sec");
             Require(Effects().Sum(e => e.GetComponentsInChildren<Renderer>(true).Length) == Effects().Length * 5, "five layers per effect");

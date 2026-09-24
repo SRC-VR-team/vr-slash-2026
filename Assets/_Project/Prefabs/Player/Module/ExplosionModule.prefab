@@ -135,6 +135,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 424873f46bf817d47bc1b2bc4b6e5983, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExplosionModule
-  _explosionRadius: 1.5
-  _damageMultiplier: 1
+  _explosionRadius: 2
+  _explosionDamage: 60
+  _directDamage: 100
+  _falloffThreshold: 1
+  _projectileSpeed: 30
+  _fuseSeconds: 1.5
+  _stackDamageIncrement: 20
+  _stackRadiusIncrement: 0.5
+  _projectilePrefab: {fileID: 100000, guid: 162e7b2c4a5d6e7f8091a2b3c4d5e6f7, type: 3}
   _effectPrefab: {fileID: 100000, guid: e5e50000000000000000000000000013, type: 3}

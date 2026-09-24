@@ -48,6 +48,18 @@ public struct ShotSpec
     /// <summary>Explosive 用。着弾点を中心に巻き込む半径（m）。</summary>
     public float ExplosionRadius;
 
+    /// <summary>Explosive 用。直撃した対象へ与えるダメージ。</summary>
+    public float DirectDamage;
+
+    /// <summary>Explosive 用。範囲ダメージを半減する距離の閾値（m）。</summary>
+    public float ExplosionFalloffThreshold;
+
+    /// <summary>Explosive 用。弾の飛翔速度（m/s）。</summary>
+    public float ProjectileSpeed;
+
+    /// <summary>Explosive 用。何にも当たらない場合に爆発するまでの秒数。</summary>
+    public float ProjectileFuseSeconds;
+
     /// <summary>Explosive 用。GunWeapon が着弾地点で再生・再利用する E-5 Prefab。</summary>
     public GameObject ExplosionEffectPrefab;
 
@@ -84,6 +96,10 @@ public struct ShotSpec
             SpreadAngle = 0f,
             PierceCount = 0,
             ExplosionRadius = 0,
+            DirectDamage = 0,
+            ExplosionFalloffThreshold = 0,
+            ProjectileSpeed = 0,
+            ProjectileFuseSeconds = 0,
             ChainCount = 0,
             ReplacesBasic = false,
             ProjectilePrefab = null,
