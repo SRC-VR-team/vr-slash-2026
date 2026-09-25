@@ -11,31 +11,52 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
 
     const string GeneratedRootName = "E12 Lightning Runtime (Generated)";
     const float FlickerInterval = 0.022f;
+    const float WanderInterval = 0.055f;
     const float PulseWidth = 0.045f;
     const float MaximumRuntimeDuration = 0.18f;
-    const int MaximumPoints = 18;
-    const int SparkCount = 10;
-    const int SparkPointCount = 5;
-    const int PrimarySparkCount = 2;
+    const int MinimumPoints = 12;
+    const int MaximumPoints = 32;
+    const int StrandCount = 2;
+    const int FlashCount = 4;
+    const int SparkCount = 6;
+    const int TargetSparkCount = 4;
+    const int StrandOffset = 0;
+    const int FlashOffset = StrandOffset + StrandCount;
+    const int SparkOffset = FlashOffset + FlashCount;
+    const int ExtraCount = SparkOffset + SparkCount;
+    const int WarmGradientKeyCount = 5;
     const string FallbackShaderName = "Kujiraza/E12LightningAdditive";
+
+    enum LineKind
+    {
+        Bolt,
+        Strand,
+        Flash,
+        Spark
+    }
 
     [SerializeField] Material lineMaterial;
     [SerializeField, Range(1, MaximumSegments)] int maxSegments = MaximumSegments;
     [SerializeField, Min(0.04f)] float duration = 0.18f;
-    [SerializeField, Range(9, MaximumPoints)] int pointCount = 14;
-    [SerializeField, Min(0f)] float jitterRadius = 0.2f;
-    [SerializeField, Min(0f)] float arcRadius = 0.28f;
+    [SerializeField, Range(MinimumPoints, MaximumPoints)] int pointCount = 26;
+    [SerializeField, Min(0f)] float jitterRadius = 0.075f;
+    [SerializeField, Min(0f)] float zigzagRadius = 0.034f;
+    [SerializeField, Min(0f)] float arcRadius = 0.1f;
+    [SerializeField, Min(0f)] float strandSpread = 0.06f;
     [SerializeField, Min(0.01f)] float linkFullWidthLength = 2.8f;
     [SerializeField, Range(0.1f, 1f)] float minWidthScale = 0.78f;
-    [SerializeField, Min(0.001f)] float glowWidth = 0.38f;
-    [SerializeField, Min(0.001f)] float haloWidth = 0.16f;
-    [SerializeField, Min(0.001f)] float coreWidth = 0.048f;
-    [SerializeField, Min(0.001f)] float sparkWidth = 0.024f;
-    [SerializeField, Min(0.01f)] float sparkLength = 0.34f;
-    [SerializeField, Min(0f)] float sparkContactOffset = 0.015f;
-    [SerializeField, ColorUsage(true, true)] Color glowColor = new Color(0.02f, 0.55f, 3.4f, 0.48f);
-    [SerializeField, ColorUsage(true, true)] Color haloColor = new Color(0.08f, 0.9f, 4.2f, 0.58f);
+    [SerializeField, Min(0.001f)] float glowWidth = 0.24f;
+    [SerializeField, Min(0.001f)] float haloWidth = 0.085f;
+    [SerializeField, Min(0.001f)] float coreWidth = 0.022f;
+    [SerializeField, Min(0.001f)] float strandWidth = 0.016f;
+    [SerializeField, Min(0.001f)] float flashSize = 0.2f;
+    [SerializeField, Min(0.001f)] float sparkWidth = 0.011f;
+    [SerializeField, Min(0.01f)] float sparkLength = 0.3f;
+    [SerializeField, Min(0f)] float sparkContactOffset = 0.03f;
+    [SerializeField, ColorUsage(true, true)] Color glowColor = new Color(0.02f, 0.55f, 3.4f, 0.4f);
+    [SerializeField, ColorUsage(true, true)] Color haloColor = new Color(0.08f, 0.62f, 4.2f, 0.7f);
     [SerializeField, ColorUsage(true, true)] Color coreColor = new Color(1.05f, 1.2f, 1.4f, 1f);
+    [SerializeField, ColorUsage(true, true)] Color warmColor = new Color(1f, 0.8f, 0.25f, 0.85f);
     [SerializeField, ColorUsage(true, true)] Color sparkGlowColor = new Color(0.06f, 0.75f, 3.2f, 0.92f);
 
     static readonly Color CoreDisplayColor = new Color(1.1f, 1.35f, 1.6f, 1f);
@@ -49,39 +70,53 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         public int seed;
     }
 
-    struct SparkArc
+    struct SegmentFrame
     {
         public Vector3 direction;
-        public Vector3 bendDirection;
-        public Vector3 twistDirection;
+        public Vector3 side;
+        public Vector3 secondary;
         public float length;
-        public float bendAmount;
-        public float twistAmount;
+        public float lengthScale;
+        public int frame;
+        public int wanderFrame;
     }
 
     readonly SegmentState[] states = new SegmentState[MaximumSegments];
     readonly LineRenderer[] glowLines = new LineRenderer[MaximumSegments];
     readonly LineRenderer[] haloLines = new LineRenderer[MaximumSegments];
     readonly LineRenderer[] coreLines = new LineRenderer[MaximumSegments];
-    readonly LineRenderer[][] sparkLines = new LineRenderer[SparkCount][];
+    readonly LineRenderer[][] extraLines = new LineRenderer[ExtraCount][];
+    readonly Vector3[] basePoints = new Vector3[MaximumPoints];
     readonly Vector3[] scratchPoints = new Vector3[MaximumPoints];
-    readonly Vector3[] scratchSparkPoints = new Vector3[SparkPointCount];
-    readonly SparkArc[] scratchPrimarySparkArcs = new SparkArc[PrimarySparkCount];
+    readonly Vector3[] softPoints = new Vector3[MaximumPoints];
+    readonly Vector3[] scratchFlashPoints = new Vector3[3];
+    readonly GradientColorKey[] warmColorKeys = new GradientColorKey[WarmGradientKeyCount];
+    readonly GradientAlphaKey[] warmAlphaKeys = new GradientAlphaKey[2];
 
     static readonly AnimationCurve BoltWidthCurve = new AnimationCurve(
-        new Keyframe(0f, 0.38f),
-        new Keyframe(0.12f, 0.82f),
+        new Keyframe(0f, 0.55f),
+        new Keyframe(0.08f, 0.9f),
         new Keyframe(0.35f, 1f),
-        new Keyframe(0.68f, 0.9f),
-        new Keyframe(0.9f, 0.62f),
-        new Keyframe(1f, 0.3f)
+        new Keyframe(0.7f, 0.92f),
+        new Keyframe(0.94f, 0.8f),
+        new Keyframe(1f, 0.6f)
     );
-    static readonly AnimationCurve SparkTaperCurve = new AnimationCurve(
-        new Keyframe(0f, 0.42f),
-        new Keyframe(0.14f, 0.82f),
-        new Keyframe(0.48f, 0.44f),
-        new Keyframe(0.82f, 0.2f),
-        new Keyframe(1f, 0.01f)
+    static readonly AnimationCurve StrandWidthCurve = new AnimationCurve(
+        new Keyframe(0f, 0.25f),
+        new Keyframe(0.25f, 1f),
+        new Keyframe(0.7f, 0.85f),
+        new Keyframe(1f, 0.25f)
+    );
+    static readonly AnimationCurve FlashWidthCurve = new AnimationCurve(
+        new Keyframe(0f, 0f, 0f, 0f),
+        new Keyframe(0.36f, 0.22f),
+        new Keyframe(0.5f, 1f, 0f, 0f),
+        new Keyframe(0.64f, 0.22f),
+        new Keyframe(1f, 0f, 0f, 0f)
+    );
+    static readonly AnimationCurve SparkWidthCurve = new AnimationCurve(
+        new Keyframe(0f, 0.15f),
+        new Keyframe(1f, 1f)
     );
     static readonly int IntensityId = Shader.PropertyToID("_Intensity");
     static readonly int EdgeSoftnessId = Shader.PropertyToID("_EdgeSoftness");
@@ -93,6 +128,7 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
     Transform generatedRoot;
     Material runtimeMaterial;
     MaterialPropertyBlock propertyBlock;
+    Gradient warmGradient;
     int nextSlot;
 
     public bool IsPlaying
@@ -118,14 +154,18 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
     void OnValidate()
     {
         duration = Mathf.Max(0.04f, duration);
-        pointCount = Mathf.Clamp(pointCount, 9, MaximumPoints);
+        pointCount = Mathf.Clamp(pointCount, MinimumPoints, MaximumPoints);
         jitterRadius = Mathf.Max(0f, jitterRadius);
+        zigzagRadius = Mathf.Max(0f, zigzagRadius);
         arcRadius = Mathf.Max(0f, arcRadius);
+        strandSpread = Mathf.Max(0f, strandSpread);
         linkFullWidthLength = Mathf.Max(0.01f, linkFullWidthLength);
         minWidthScale = Mathf.Clamp(minWidthScale, 0.1f, 1f);
         glowWidth = Mathf.Max(0.001f, glowWidth);
         haloWidth = Mathf.Max(0.001f, haloWidth);
         coreWidth = Mathf.Max(0.001f, coreWidth);
+        strandWidth = Mathf.Max(0.001f, strandWidth);
+        flashSize = Mathf.Max(0.001f, flashSize);
         sparkWidth = Mathf.Max(0.001f, sparkWidth);
         sparkLength = Mathf.Max(0.01f, sparkLength);
         sparkContactOffset = Mathf.Max(0f, sparkContactOffset);
@@ -279,10 +319,10 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         SetRendererVisible(glowLines[segmentIndex], visible);
         SetRendererVisible(haloLines[segmentIndex], visible);
         SetRendererVisible(coreLines[segmentIndex], visible);
-        for (int i = 0; i < SparkCount; i++)
+        for (int i = 0; i < ExtraCount; i++)
         {
-            if (sparkLines[i] != null)
-                SetRendererVisible(sparkLines[i][segmentIndex], visible);
+            if (extraLines[i] != null)
+                SetRendererVisible(extraLines[i][segmentIndex], visible);
         }
     }
 
@@ -304,316 +344,354 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         if (length < 0.0001f)
             return;
 
-        Vector3 direction = delta / length;
-        Vector3 side = Orthogonal(direction);
-        Vector3 secondary = Vector3.Cross(direction, side).normalized;
-        int count = Mathf.Clamp(pointCount, 9, MaximumPoints);
-        int frame = Mathf.FloorToInt(state.elapsed / FlickerInterval);
-        float brightness = 0.7f + 0.3f * Hash01(state.seed, frame);
+        var frame = new SegmentFrame
+        {
+            direction = delta / length,
+            length = length,
+            lengthScale = Mathf.Clamp(length / 1.1f, 0.65f, 1.35f),
+            frame = Mathf.FloorToInt(state.elapsed / FlickerInterval),
+            wanderFrame = Mathf.FloorToInt(state.elapsed / WanderInterval)
+        };
+        frame.side = Orthogonal(frame.direction);
+        frame.secondary = Vector3.Cross(frame.direction, frame.side).normalized;
+
+        int count = Mathf.Clamp(pointCount, MinimumPoints, MaximumPoints);
+        BuildBasePath(state, frame, count);
+        BuildZigzagPath(state.seed ^ 15485863, frame, count, zigzagRadius, 0f, 0f);
+        for (int i = 0; i < count; i++)
+            softPoints[i] = Vector3.Lerp(basePoints[i], scratchPoints[i], 0.3f);
+
+        float brightness = 0.72f + 0.28f * Hash01(state.seed, frame.frame);
         float envelope = OnsetAndDecay(progress) * brightness;
-        float lengthScale = Mathf.Clamp(length / 1.1f, 0.65f, 1.35f);
         float widthScale = Mathf.Clamp(length / linkFullWidthLength, minWidthScale, 1f);
-        float jitter = jitterRadius * lengthScale;
+        float pulse = 0.9f + 0.18f * brightness;
+        GetPulseState(progress, out float pulseHead, out float pulseStrength);
+
+        Color displayCoreColor = CoreDisplayColor;
+        displayCoreColor.a *= coreColor.a;
+        Color displayHaloColor = ForceElectricCyan(haloColor, 0.55f, 3.8f, 0.6f);
+        Color displayGlowColor = ForceElectricCyan(glowColor, 0.62f, 3.1f, 0.4f);
+
+        WriteLine(
+            coreLines[segmentIndex],
+            scratchPoints,
+            count,
+            Mathf.Min(coreWidth * pulse * widthScale, 0.04f),
+            displayCoreColor,
+            envelope,
+            6f,
+            0.2f,
+            pulseHead,
+            pulseStrength * 0.3f
+        );
+
+        int warmSeed = state.seed ^ (frame.wanderFrame * 7919 + 613);
+        float warmCenter = Mathf.Lerp(0.3f, 0.72f, Hash01(warmSeed, 3));
+        float warmSpan = Mathf.Lerp(0.1f, 0.2f, Hash01(warmSeed, 5));
+        float warmAmount = Hash01(warmSeed, 7) < 0.85f
+            ? Mathf.Lerp(0.7f, 1f, Hash01(warmSeed, 11))
+            : 0f;
+        WriteLine(
+            haloLines[segmentIndex],
+            softPoints,
+            count,
+            Mathf.Min(haloWidth * pulse * widthScale, 0.12f),
+            displayHaloColor,
+            envelope,
+            1.6f,
+            0.55f,
+            pulseHead,
+            pulseStrength * 0.18f
+        );
+        ApplyWarmGradient(
+            haloLines[segmentIndex],
+            displayHaloColor,
+            warmColor,
+            envelope,
+            warmCenter,
+            warmSpan,
+            warmAmount
+        );
+
+        WriteLine(
+            glowLines[segmentIndex],
+            basePoints,
+            count,
+            Mathf.Min(glowWidth * pulse * widthScale, 0.3f),
+            displayGlowColor,
+            envelope * 0.34f,
+            1.1f,
+            0.9f,
+            pulseHead,
+            pulseStrength * 0.1f
+        );
+        ApplyWarmGradient(
+            glowLines[segmentIndex],
+            displayGlowColor,
+            warmColor,
+            envelope * 0.34f,
+            warmCenter,
+            warmSpan * 1.3f,
+            warmAmount * 0.85f
+        );
+
+        LayoutStrands(segmentIndex, progress, state, frame, count, widthScale, displayHaloColor,
+            warmCenter, warmSpan, warmAmount);
+        LayoutFlashes(segmentIndex, progress, state, frame);
+        LayoutSparks(segmentIndex, progress, state, frame);
+    }
+
+    void BuildBasePath(SegmentState state, SegmentFrame frame, int count)
+    {
         float arcAngle = Hash01(state.seed ^ 65537, 97) * Mathf.PI * 2f;
         Vector3 arcDirection =
-            (side * Mathf.Cos(arcAngle) + secondary * Mathf.Sin(arcAngle)).normalized;
-        Vector3 organicDirection = Vector3.Cross(direction, arcDirection).normalized;
-        float arcMagnitude = arcRadius * lengthScale *
-            (0.85f + 0.38f * Hash01(state.seed ^ 15485863, 101));
-        float organicMagnitude = arcMagnitude *
-            (0.18f + 0.18f * Hash01(state.seed ^ 999983, 103));
+            (frame.side * Mathf.Cos(arcAngle) + frame.secondary * Mathf.Sin(arcAngle)).normalized;
+        float arcMagnitude = arcRadius * frame.lengthScale *
+            (0.6f + 0.6f * Hash01(state.seed ^ 15485863, 101));
+        float wander = jitterRadius * frame.lengthScale;
+
         for (int i = 0; i < count; i++)
         {
             float t = i / (float)(count - 1);
             Vector3 point = Vector3.Lerp(state.from, state.to, t);
             if (i == 0 || i == count - 1)
             {
-                scratchPoints[i] = point;
+                basePoints[i] = point;
                 continue;
             }
 
             float bend = Mathf.Sin(t * Mathf.PI);
-            bend *= bend;
-            float arcEnvelope = bend;
-            float organicEnvelope = Mathf.Sin(t * Mathf.PI * 2f) * bend;
-            point += arcDirection * (arcMagnitude * arcEnvelope) +
-                organicDirection * (organicMagnitude * organicEnvelope);
-
-            float sideNoise = SmoothNoise(state.seed ^ 15485863, frame, t * 4.5f);
-            float depthNoise = SmoothNoise(state.seed ^ 32452843, frame, t * 6f);
-            scratchPoints[i] = point +
-                side * (jitter * bend * sideNoise * 0.85f) +
-                secondary * (jitter * bend * depthNoise * 0.3f);
+            float wanderEnvelope = Mathf.Sqrt(bend);
+            float sideNoise = SmoothNoise(state.seed ^ 32452843, frame.wanderFrame, t * 3.4f);
+            float depthNoise = SmoothNoise(state.seed ^ 49979687, frame.wanderFrame, t * 2.6f);
+            basePoints[i] = point +
+                arcDirection * (arcMagnitude * bend * bend) +
+                frame.side * (wander * wanderEnvelope * sideNoise) +
+                frame.secondary * (wander * wanderEnvelope * depthNoise * 0.6f);
         }
 
-        scratchPoints[0] = state.from;
-        scratchPoints[count - 1] = state.to;
-
-        float pulse = 0.9f + 0.18f * brightness;
-        GetPulseState(progress, out float pulseHead, out float pulseStrength);
-        Color displayCoreColor = CoreDisplayColor;
-        displayCoreColor.a *= coreColor.a;
-        Color displayHaloColor = ForceElectricCyan(haloColor, 0.82f, 3.8f, 0.66f);
-        Color displayGlowColor = ForceElectricCyan(glowColor, 0.7f, 3.1f, 0.58f);
-        WriteLine(
-            coreLines[segmentIndex],
-            count,
-            Mathf.Min(coreWidth * pulse * widthScale * 1.15f, 0.056f),
-            displayCoreColor,
-            envelope,
-            7f,
-            0.16f,
-            pulseHead,
-            pulseStrength * 0.3f
-        );
-        WriteLine(
-            haloLines[segmentIndex],
-            count,
-            Mathf.Min(haloWidth * pulse * widthScale * 0.65f, 0.11f),
-            displayHaloColor,
-            envelope,
-            1.35f,
-            0.62f,
-            pulseHead,
-            pulseStrength * 0.18f
-        );
-        WriteLine(
-            glowLines[segmentIndex],
-            count,
-            Mathf.Min(glowWidth * pulse * widthScale * 0.75f, 0.30f),
-            displayGlowColor,
-            envelope * 0.38f,
-            1.1f,
-            0.9f,
-            pulseHead,
-            pulseStrength * 0.1f
-        );
-        LayoutSparks(segmentIndex, progress, state, direction, side, secondary, frame);
+        basePoints[0] = state.from;
+        basePoints[count - 1] = state.to;
     }
 
-    void LayoutSparks(
+    /// <summary>
+    /// Writes basePoints plus a sharp per-point zigzag into scratchPoints. The optional
+    /// offset pulls a strand away from the main bolt while keeping both endpoints welded.
+    /// </summary>
+    void BuildZigzagPath(
+        int seed,
+        SegmentFrame frame,
+        int count,
+        float radius,
+        float spread,
+        float spreadFrequency)
+    {
+        float amplitude = radius * frame.lengthScale;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)(count - 1);
+            if (i == 0 || i == count - 1)
+            {
+                scratchPoints[i] = basePoints[i];
+                continue;
+            }
+
+            float envelope = Mathf.Sqrt(Mathf.Sin(t * Mathf.PI));
+            float sideKick = SharpSigned(Hash01(seed, frame.frame * 131 + i));
+            float depthKick = SharpSigned(Hash01(seed ^ 7368787, frame.frame * 131 + i));
+            Vector3 point = basePoints[i] +
+                frame.side * (amplitude * envelope * sideKick) +
+                frame.secondary * (amplitude * envelope * depthKick * 0.55f);
+
+            if (spread > 0f)
+            {
+                float spreadEnvelope = Mathf.Sin(t * Mathf.PI);
+                float spreadSide = SmoothNoise(seed ^ 86028121, frame.wanderFrame, t * spreadFrequency);
+                float spreadDepth = SmoothNoise(seed ^ 104395301, frame.wanderFrame, t * spreadFrequency);
+                point += frame.side * (spread * spreadEnvelope * spreadSide) +
+                    frame.secondary * (spread * spreadEnvelope * spreadDepth * 0.7f);
+            }
+
+            scratchPoints[i] = point;
+        }
+    }
+
+    void LayoutStrands(
         int segmentIndex,
         float progress,
         SegmentState state,
-        Vector3 direction,
-        Vector3 side,
-        Vector3 secondary,
-        int frame)
+        SegmentFrame frame,
+        int count,
+        float widthScale,
+        Color cyan,
+        float warmCenter,
+        float warmSpan,
+        float warmAmount)
     {
-        float life = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.54f, 0.84f, progress));
-        float strength = life * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.06f, progress));
-        if (strength <= 0.001f)
+        float life = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.1f, progress)) *
+            (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.86f, progress)));
+
+        for (int i = 0; i < StrandCount; i++)
         {
-            for (int i = 0; i < SparkCount; i++)
-                SetRendererVisible(sparkLines[i][segmentIndex], false);
-            return;
-        }
-
-        Vector3 sparkOrigin = state.to;
-        float expansion = Mathf.SmoothStep(
-            0f,
-            1f,
-            Mathf.InverseLerp(0.015f, 0.35f, progress)
-        );
-        int forkCount = 6 + Mathf.FloorToInt(Hash01(state.seed, 89) * 2f);
-        float sparkReach = Mathf.Clamp(sparkLength * 1.7f, 0.36f, 0.62f) *
-            lengthScaleForSparks(state);
-        Color cyanSparkColor = ForceElectricCyan(sparkGlowColor, 0.72f, 3.2f, 0.92f);
-
-        for (int i = 0; i < PrimarySparkCount; i++)
-        {
-            int sparkSeed = state.seed ^ (i * 31337 + 104729);
-            float sideSign = Hash01(sparkSeed, 13) < 0.72f ? 1f : -1f;
-            float lateral = i == 0
-                ? Mathf.Lerp(-0.4f, 0.55f, Hash01(sparkSeed, 17))
-                : sideSign * Mathf.Lerp(0.75f, 1.7f, Hash01(sparkSeed, 17));
-            float depth = Mathf.Lerp(-0.65f, 0.9f, Hash01(sparkSeed, 19));
-            Vector3 sparkDirection = (-direction + side * lateral + secondary * depth).normalized;
-            float bendAngle = Hash01(sparkSeed, 23) * Mathf.PI * 2f;
-            Vector3 bendDirection =
-                (side * Mathf.Cos(bendAngle) + secondary * Mathf.Sin(bendAngle)).normalized;
-            Vector3 twistDirection = Vector3.Cross(sparkDirection, bendDirection).normalized;
-            float lengthVariation = i == 0
-                ? Mathf.Lerp(0.65f, 1.05f, Hash01(sparkSeed, 31))
-                : Mathf.Lerp(1.05f, 1.75f, Hash01(sparkSeed, 31));
-            scratchPrimarySparkArcs[i] = new SparkArc
-            {
-                direction = sparkDirection,
-                bendDirection = bendDirection,
-                twistDirection = twistDirection,
-                length = Mathf.Min(sparkReach * lengthVariation, 0.68f),
-                bendAmount = Mathf.Lerp(0.12f, 0.3f, Hash01(sparkSeed, 37)),
-                twistAmount = Mathf.Lerp(0.02f, 0.08f, Hash01(sparkSeed, 41))
-            };
-        }
-
-        int coreSeed = state.seed ^ 104729;
-        Vector3 coreDirection = (-direction +
-            side * Mathf.Lerp(-0.22f, 0.22f, Hash01(coreSeed, 17)) +
-            secondary * Mathf.Lerp(-0.22f, 0.22f, Hash01(coreSeed, 19))).normalized;
-        Vector3 coreBend = Orthogonal(coreDirection);
-        WriteSpark(
-            sparkLines[0][segmentIndex],
-            sparkOrigin,
-            coreDirection,
-            coreBend,
-            Vector3.Cross(coreDirection, coreBend).normalized,
-            sparkReach * 0.27f * expansion,
-            0.06f,
-            0.02f,
-            Color.Lerp(Color.white, cyanSparkColor, 0.18f),
-            strength,
-            1.6f,
-            11f,
-            0.24f
-        );
-
-        for (int i = 0; i < PrimarySparkCount; i++)
-        {
-            int sparkSeed = state.seed ^ (i * 31337 + 104729);
-            SparkArc arc = scratchPrimarySparkArcs[i];
-            float sparkFlicker = 0.82f + 0.18f * Hash01(sparkSeed, frame + 43);
-            WriteSpark(
-                sparkLines[i + 1][segmentIndex],
-                sparkOrigin,
-                arc.direction,
-                arc.bendDirection,
-                arc.twistDirection,
-                arc.length * expansion,
-                arc.bendAmount,
-                arc.twistAmount,
-                Color.Lerp(cyanSparkColor, Color.white, Mathf.Lerp(0.28f, 0.72f, Hash01(sparkSeed, 47))),
-                strength * sparkFlicker,
-                Mathf.Lerp(0.65f, 1.3f, Hash01(sparkSeed, 53)),
-                Mathf.Lerp(6f, 9f, Hash01(sparkSeed, 59)),
-                Mathf.Lerp(0.3f, 0.5f, Hash01(sparkSeed, 61))
-            );
-        }
-
-        for (int i = 0; i < SparkCount - 1 - PrimarySparkCount; i++)
-        {
-            LineRenderer line = sparkLines[i + PrimarySparkCount + 1][segmentIndex];
-            if (i >= forkCount)
+            LineRenderer line = extraLines[StrandOffset + i][segmentIndex];
+            int strandSeed = state.seed ^ (i * 2654435 + 97531);
+            float flicker = Hash01(strandSeed, frame.frame + 211);
+            float strength = life * (flicker < 0.22f ? 0.12f : Mathf.Lerp(0.55f, 1f, flicker));
+            if (strength <= 0.01f)
             {
                 SetRendererVisible(line, false);
                 continue;
             }
 
-            int forkSeed = state.seed ^ (i * 65537 + 32452843);
-            int parentIndex = Mathf.Min(
-                Mathf.FloorToInt(Hash01(forkSeed, 17) * PrimarySparkCount),
-                PrimarySparkCount - 1
+            BuildZigzagPath(
+                strandSeed,
+                frame,
+                count,
+                zigzagRadius * 1.15f,
+                strandSpread * frame.lengthScale * Mathf.Lerp(0.7f, 1.3f, Hash01(strandSeed, 5)),
+                Mathf.Lerp(2.2f, 4.2f, Hash01(strandSeed, 9))
             );
-            SparkArc parent = scratchPrimarySparkArcs[parentIndex];
-            float attachment = Mathf.Lerp(0.04f, 0.12f, Hash01(forkSeed, 19)) * expansion;
-            Vector3 forkOrigin = EvaluateSparkArc(sparkOrigin, parent, attachment);
-            Vector3 parentTangent = EvaluateSparkArcTangent(parent, attachment);
-            Vector3 forkSide = Orthogonal(parentTangent);
-            Vector3 forkDepth = Vector3.Cross(parentTangent, forkSide).normalized;
-            float angle = (i + Hash01(forkSeed, 13) * 0.55f) * Mathf.PI * 2f / forkCount;
-            Vector3 forkDirection = (
-                -direction * Mathf.Lerp(0.15f, 0.75f, Hash01(forkSeed, 23)) +
-                side * Mathf.Cos(angle) +
-                secondary * Mathf.Sin(angle)
-            ).normalized;
-            Vector3 forkBend = (
-                forkSide * Mathf.Lerp(-1f, 1f, Hash01(forkSeed, 31)) +
-                forkDepth * Mathf.Lerp(-1f, 1f, Hash01(forkSeed, 37))
-            ).normalized;
-            if (forkBend.sqrMagnitude < 0.001f)
-                forkBend = forkSide;
-            Vector3 forkTwist = Vector3.Cross(forkDirection, forkBend).normalized;
-            float forkFlicker = 0.8f + 0.2f * Hash01(forkSeed, frame + 41);
-            WriteSpark(
+
+            Color color = Color.Lerp(cyan, Color.white, 0.35f);
+            color.a = 1f;
+            WriteLine(
                 line,
-                forkOrigin,
-                forkDirection,
-                forkBend,
-                forkTwist,
-                sparkReach * Mathf.Lerp(0.55f, 1.4f, Hash01(forkSeed, 43)) * expansion,
-                Mathf.Lerp(0.015f, 0.06f, Hash01(forkSeed, 47)),
-                Mathf.Lerp(0.005f, 0.025f, Hash01(forkSeed, 53)),
-                Color.Lerp(cyanSparkColor, Color.white, Mathf.Lerp(0.18f, 0.42f, Hash01(forkSeed, 59))),
-                strength * forkFlicker,
-                Mathf.Lerp(1.2f, 2.4f, Hash01(forkSeed, 61)),
-                Mathf.Lerp(3.2f, 5.2f, Hash01(forkSeed, 67)),
-                0.85f
+                scratchPoints,
+                count,
+                strandWidth * widthScale * Mathf.Lerp(0.75f, 1.2f, Hash01(strandSeed, 13)),
+                color,
+                strength,
+                2.6f,
+                0.38f,
+                -1f,
+                0f
             );
+            float strandWarm = i == 0 ? warmAmount : warmAmount * 0.5f;
+            ApplyWarmGradient(line, color, warmColor, strength, warmCenter, warmSpan * 1.4f, strandWarm);
+            line.enabled = true;
         }
     }
 
-    static Vector3 EvaluateSparkArc(Vector3 origin, SparkArc arc, float progress)
+    /// <summary>
+    /// Four-point contact glint at the struck target: a main cross plus a smaller diagonal cross.
+    /// Only the target side flashes so shared chain nodes read as one star.
+    /// </summary>
+    void LayoutFlashes(int segmentIndex, float progress, SegmentState state, SegmentFrame frame)
     {
-        float t = Mathf.Clamp01(progress);
-        float bend = Mathf.Sin(t * Mathf.PI) * arc.bendAmount;
-        float twist = Mathf.Sin(t * Mathf.PI * 2f) * arc.twistAmount;
-        return origin +
-            arc.direction * (arc.length * t) +
-            arc.bendDirection * (arc.length * bend) +
-            arc.twistDirection * (arc.length * twist);
-    }
+        GetViewAxes(frame, out Vector3 right, out Vector3 up, out Vector3 toViewer);
+        float onset = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.05f, progress));
+        float life = onset * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.14f, 0.62f, progress)));
+        int starSeed = state.seed ^ 1299709;
+        float flicker = 0.75f + 0.25f * Hash01(starSeed, frame.frame + 17);
+        float size = flashSize * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f) *
+            Mathf.Lerp(0.8f, 1.15f, Hash01(starSeed, frame.frame + 29)) *
+            Mathf.Lerp(0.75f, 1f, life);
+        float angle = Mathf.Lerp(-0.3f, 0.3f, Hash01(starSeed, frame.frame + 31));
+        // Lift the glint off the struck surface so the hot center is not swallowed by the target.
+        Vector3 center = state.to + toViewer * Mathf.Min(flashSize * 0.4f, 0.08f);
 
-    static Vector3 EvaluateSparkArcTangent(SparkArc arc, float progress)
-    {
-        float t = Mathf.Clamp01(progress);
-        Vector3 tangent = arc.direction +
-            arc.bendDirection * (arc.bendAmount * Mathf.PI * Mathf.Cos(t * Mathf.PI)) +
-            arc.twistDirection * (arc.twistAmount * Mathf.PI * 2f * Mathf.Cos(t * Mathf.PI * 2f));
-        return tangent.sqrMagnitude > 0.0001f ? tangent.normalized : arc.direction;
-    }
-
-    static float lengthScaleForSparks(SegmentState state)
-    {
-        return Mathf.Clamp((state.to - state.from).magnitude / 1.1f, 0.85f, 1.15f);
-    }
-
-    void WriteSpark(
-        LineRenderer line,
-        Vector3 origin,
-        Vector3 direction,
-        Vector3 bendDirection,
-        Vector3 twistDirection,
-        float length,
-        float bendAmount,
-        float twistAmount,
-        Color color,
-        float strength,
-        float widthScale,
-        float intensity,
-        float edgeSoftness)
-    {
-        if (line == null)
-            return;
-
-        const int count = SparkPointCount;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < FlashCount; i++)
         {
-            float t = i / (float)(count - 1);
-            float arc = Mathf.Sin(t * Mathf.PI) * bendAmount;
-            float twist = Mathf.Sin(t * Mathf.PI * 2f) * twistAmount;
-            scratchSparkPoints[i] = origin +
-                direction * (length * t) +
-                bendDirection * (length * arc) +
-                twistDirection * (length * twist);
+            LineRenderer line = extraLines[FlashOffset + i][segmentIndex];
+            if (life <= 0.01f)
+            {
+                SetRendererVisible(line, false);
+                continue;
+            }
+
+            bool diagonal = i >= 2;
+            float armAngle = angle + (i % 2) * Mathf.PI * 0.5f + (diagonal ? Mathf.PI * 0.25f : 0f);
+            Vector3 axis = right * Mathf.Cos(armAngle) + up * Mathf.Sin(armAngle);
+            float armLength = size * (diagonal ? 0.4f : (i == 0 ? 1f : 0.78f));
+            scratchFlashPoints[0] = center - axis * armLength;
+            scratchFlashPoints[1] = center;
+            scratchFlashPoints[2] = center + axis * armLength;
+            line.positionCount = 3;
+            for (int p = 0; p < 3; p++)
+                line.SetPosition(p, scratchFlashPoints[p]);
+            line.widthMultiplier = Mathf.Min(size * (diagonal ? 0.2f : 0.32f), 0.08f);
+            Color color = diagonal ? new Color(0.1f, 0.55f, 1f, 1f) : new Color(0.2f, 0.72f, 1f, 1f);
+            ApplyLineColor(line, color, life * flicker * (diagonal ? 0.55f : 0.85f));
+            ApplyProperties(line, diagonal ? 1.6f : 2.2f, 0.78f, -1f, 0f, diagonal ? 0.25f : 0.7f);
+            line.enabled = true;
+        }
+    }
+
+    void LayoutSparks(int segmentIndex, float progress, SegmentState state, SegmentFrame frame)
+    {
+        Color cyanSpark = ForceElectricCyan(sparkGlowColor, 0.75f, 3.2f, 1f);
+        float reach = sparkLength * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f);
+
+        for (int i = 0; i < SparkCount; i++)
+        {
+            LineRenderer line = extraLines[SparkOffset + i][segmentIndex];
+            bool atTarget = i < TargetSparkCount;
+            int sparkSeed = state.seed ^ (i * 40503 + 1103515);
+            float start = Mathf.Lerp(0f, 0.16f, Hash01(sparkSeed, 3));
+            float span = Mathf.Lerp(0.4f, 0.7f, Hash01(sparkSeed, 5));
+            float local = (progress - start) / span;
+            if (local <= 0f || local >= 1f)
+            {
+                SetRendererVisible(line, false);
+                continue;
+            }
+
+            Vector3 origin = atTarget ? state.to : state.from;
+            Vector3 bias = atTarget ? frame.direction : -frame.direction;
+            float theta = Hash01(sparkSeed, 7) * Mathf.PI * 2f;
+            float z = Mathf.Lerp(-1f, 1f, Hash01(sparkSeed, 11));
+            float ring = Mathf.Sqrt(1f - z * z);
+            Vector3 random = frame.side * (ring * Mathf.Cos(theta)) +
+                frame.secondary * (ring * Mathf.Sin(theta)) +
+                frame.direction * z;
+            Vector3 direction = (random + bias * 0.45f).normalized;
+
+            float travel = reach * Mathf.Lerp(0.45f, 1.1f, Hash01(sparkSeed, 13)) * (atTarget ? 1f : 0.7f);
+            float eased = 1f - (1f - local) * (1f - local);
+            float headDistance = sparkContactOffset + travel * eased;
+            float streak = Mathf.Lerp(0.035f, 0.08f, Hash01(sparkSeed, 17)) * (1f - 0.5f * local);
+            float tailDistance = Mathf.Max(sparkContactOffset, headDistance - streak);
+
+            line.positionCount = 2;
+            line.SetPosition(0, origin + direction * tailDistance);
+            line.SetPosition(1, origin + direction * headDistance);
+            line.widthMultiplier = sparkWidth * Mathf.Lerp(0.9f, 1.5f, Hash01(sparkSeed, 19));
+
+            float fade = 1f - local * local;
+            float flicker = 0.7f + 0.3f * Hash01(sparkSeed, frame.frame + 23);
+            Color head = Color.Lerp(cyanSpark, Color.white, Mathf.Lerp(0.15f, 0.45f, Hash01(sparkSeed, 29)));
+            if (Hash01(sparkSeed, 31) < 0.25f)
+                head = Color.Lerp(head, warmColor, 0.6f);
+            head.a = Mathf.Clamp01(fade * flicker);
+            Color tail = head;
+            tail.a *= 0.1f;
+            line.startColor = tail;
+            line.endColor = head;
+            ApplyProperties(line, 4.5f, 0.45f, -1f, 0f, 0.5f);
+            line.enabled = true;
+        }
+    }
+
+    void GetViewAxes(SegmentFrame frame, out Vector3 right, out Vector3 up, out Vector3 toViewer)
+    {
+        Camera view = Camera.main;
+        if (view != null)
+        {
+            Transform viewTransform = view.transform;
+            right = viewTransform.right;
+            up = viewTransform.up;
+            toViewer = -viewTransform.forward;
+            return;
         }
 
-        scratchSparkPoints[0] = origin;
-        line.positionCount = count;
-        for (int i = 0; i < count; i++)
-            line.SetPosition(i, scratchSparkPoints[i]);
-        line.widthMultiplier = Mathf.Min(sparkWidth * widthScale * 1.65f, 0.075f);
-        Color startColor = color;
-        startColor.a *= Mathf.Clamp01(strength);
-        Color endColor = color;
-        endColor.a *= Mathf.Clamp01(strength) * 0.06f;
-        line.startColor = startColor;
-        line.endColor = endColor;
-        ApplyProperties(line, intensity, edgeSoftness, -1f, 0f, 1f);
-        line.enabled = strength > 0.001f;
+        right = frame.side;
+        up = frame.secondary;
+        toViewer = -frame.direction;
     }
 
     void WriteLine(
         LineRenderer line,
+        Vector3[] points,
         int count,
         float width,
         Color color,
@@ -630,8 +708,45 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         ApplyLineColor(line, color, envelope);
         line.positionCount = count;
         for (int i = 0; i < count; i++)
-            line.SetPosition(i, scratchPoints[i]);
+            line.SetPosition(i, points[i]);
         ApplyProperties(line, intensity, edgeSoftness, pulseHead, pulseStrength);
+    }
+
+    void ApplyWarmGradient(
+        LineRenderer line,
+        Color baseColor,
+        Color warm,
+        float envelope,
+        float center,
+        float span,
+        float amount)
+    {
+        if (line == null || amount <= 0.001f)
+            return;
+
+        warmGradient ??= new Gradient();
+        Color mixed = Color.Lerp(ClampColor(baseColor), ClampColor(warm), amount);
+        float start = Mathf.Clamp(center - span, 0.02f, 0.96f);
+        float end = Mathf.Clamp(center + span, start + 0.02f, 0.98f);
+        warmColorKeys[0] = new GradientColorKey(ClampColor(baseColor), 0f);
+        warmColorKeys[1] = new GradientColorKey(ClampColor(baseColor), start);
+        warmColorKeys[2] = new GradientColorKey(mixed, (start + end) * 0.5f);
+        warmColorKeys[3] = new GradientColorKey(ClampColor(baseColor), end);
+        warmColorKeys[4] = new GradientColorKey(ClampColor(baseColor), 1f);
+        float alpha = Mathf.Clamp01(baseColor.a * Mathf.Clamp01(envelope));
+        warmAlphaKeys[0] = new GradientAlphaKey(alpha, 0f);
+        warmAlphaKeys[1] = new GradientAlphaKey(alpha, 1f);
+        warmGradient.SetKeys(warmColorKeys, warmAlphaKeys);
+        line.colorGradient = warmGradient;
+    }
+
+    /// <summary>Line vertex colors are LDR; brightness comes from the shader intensity.</summary>
+    static Color ClampColor(Color color)
+    {
+        color.r = Mathf.Clamp01(color.r);
+        color.g = Mathf.Clamp01(color.g);
+        color.b = Mathf.Clamp01(color.b);
+        return color;
     }
 
     void ApplyProperties(
@@ -654,8 +769,8 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
 
     static void ApplyLineColor(LineRenderer line, Color baseColor, float multiplier)
     {
-        Color color = baseColor;
-        color.a *= Mathf.Clamp01(multiplier);
+        Color color = ClampColor(baseColor);
+        color.a = Mathf.Clamp01(baseColor.a * Mathf.Clamp01(multiplier));
         line.startColor = color;
         line.endColor = color;
     }
@@ -671,8 +786,8 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
 
     static float OnsetAndDecay(float progress)
     {
-        float onset = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.08f, progress));
-        float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.48f, 1f, progress));
+        float onset = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.06f, progress));
+        float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 1f, progress));
         return Mathf.Clamp01(onset * decay);
     }
 
@@ -690,6 +805,13 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
     {
         Vector3 up = Mathf.Abs(direction.y) < 0.92f ? Vector3.up : Vector3.right;
         return Vector3.Cross(direction, up).normalized;
+    }
+
+    /// <summary>Maps 0..1 to -1..1 while pushing values away from zero for crisp kinks.</summary>
+    static float SharpSigned(float value01)
+    {
+        float signed = value01 * 2f - 1f;
+        return Mathf.Sign(signed) * (0.3f + 0.7f * Mathf.Abs(signed));
     }
 
     static float Hash01(int a, int b)
@@ -751,43 +873,46 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         generatedRoot.gameObject.layer = gameObject.layer;
         propertyBlock = new MaterialPropertyBlock();
 
-        for (int i = 0; i < SparkCount; i++)
+        for (int i = 0; i < ExtraCount; i++)
         {
-            if (sparkLines[i] == null)
-                sparkLines[i] = new LineRenderer[MaximumSegments];
+            if (extraLines[i] == null)
+                extraLines[i] = new LineRenderer[MaximumSegments];
         }
 
         for (int i = 0; i < MaximumSegments; i++)
         {
-            glowLines[i] = CreateLine(
-                generatedRoot,
-                "Segment " + i.ToString("00") + " Glow",
-                material,
-                0,
-                1
-            );
-            haloLines[i] = CreateLine(
-                generatedRoot,
-                "Segment " + i.ToString("00") + " Halo",
-                material,
-                1,
-                1
-            );
-            coreLines[i] = CreateLine(
-                generatedRoot,
-                "Segment " + i.ToString("00") + " Core",
-                material,
-                2,
-                1
-            );
-            for (int sparkIndex = 0; sparkIndex < SparkCount; sparkIndex++)
+            string prefix = "Segment " + i.ToString("00");
+            glowLines[i] = CreateLine(generatedRoot, prefix + " Glow", material, 0, LineKind.Bolt);
+            haloLines[i] = CreateLine(generatedRoot, prefix + " Halo", material, 1, LineKind.Bolt);
+            for (int strand = 0; strand < StrandCount; strand++)
             {
-                sparkLines[sparkIndex][i] = CreateLine(
+                extraLines[StrandOffset + strand][i] = CreateLine(
                     generatedRoot,
-                    "Segment " + i.ToString("00") + " Spark " + sparkIndex.ToString("00"),
+                    prefix + " Strand " + strand.ToString("00"),
                     material,
-                    3 + sparkIndex,
-                    0
+                    2,
+                    LineKind.Strand
+                );
+            }
+            coreLines[i] = CreateLine(generatedRoot, prefix + " Core", material, 3, LineKind.Bolt);
+            for (int flash = 0; flash < FlashCount; flash++)
+            {
+                extraLines[FlashOffset + flash][i] = CreateLine(
+                    generatedRoot,
+                    prefix + " Flash " + flash.ToString("00"),
+                    material,
+                    4,
+                    LineKind.Flash
+                );
+            }
+            for (int spark = 0; spark < SparkCount; spark++)
+            {
+                extraLines[SparkOffset + spark][i] = CreateLine(
+                    generatedRoot,
+                    prefix + " Spark " + spark.ToString("00"),
+                    material,
+                    5,
+                    LineKind.Spark
                 );
             }
         }
@@ -800,7 +925,7 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         string name,
         Material material,
         int sortingOrder,
-        int capVertices)
+        LineKind kind)
     {
         var child = new GameObject(name)
         {
@@ -814,18 +939,21 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
         line.useWorldSpace = true;
         line.alignment = LineAlignment.View;
         line.textureMode = LineTextureMode.Stretch;
-        line.numCornerVertices = sortingOrder < 3 ? 4 : 0;
-        line.numCapVertices = sortingOrder < 3 ? 2 : capVertices;
+        line.numCornerVertices = kind == LineKind.Bolt ? 2 : kind == LineKind.Strand ? 1 : 0;
+        line.numCapVertices = kind == LineKind.Bolt ? 2 : 0;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
         line.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
         line.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         line.sortingOrder = sortingOrder;
-        if (sortingOrder < 3)
-            line.widthCurve = BoltWidthCurve;
-        else
-            line.widthCurve = SparkTaperCurve;
+        line.widthCurve = kind switch
+        {
+            LineKind.Strand => StrandWidthCurve,
+            LineKind.Flash => FlashWidthCurve,
+            LineKind.Spark => SparkWidthCurve,
+            _ => BoltWidthCurve
+        };
         line.positionCount = 2;
         line.enabled = false;
         return line;
@@ -838,16 +966,8 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
 
         for (int i = 0; i < ActiveSegmentCount; i++)
         {
-            if (glowLines[i] == null || haloLines[i] == null || coreLines[i] == null)
-            {
+            if (!HasSegmentRenderers(i))
                 return false;
-            }
-
-            for (int sparkIndex = 0; sparkIndex < SparkCount; sparkIndex++)
-            {
-                if (sparkLines[sparkIndex] == null || sparkLines[sparkIndex][i] == null)
-                    return false;
-            }
         }
         return true;
     }
@@ -861,9 +981,9 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
             coreLines[segmentIndex] == null)
             return false;
 
-        for (int i = 0; i < SparkCount; i++)
+        for (int i = 0; i < ExtraCount; i++)
         {
-            if (sparkLines[i] == null || sparkLines[i][segmentIndex] == null)
+            if (extraLines[i] == null || extraLines[i][segmentIndex] == null)
                 return false;
         }
 
@@ -901,10 +1021,10 @@ public sealed class E12ChainLightningEffect : MonoBehaviour
             glowLines[i] = null;
             haloLines[i] = null;
             coreLines[i] = null;
-            for (int sparkIndex = 0; sparkIndex < SparkCount; sparkIndex++)
+            for (int extra = 0; extra < ExtraCount; extra++)
             {
-                if (sparkLines[sparkIndex] != null)
-                    sparkLines[sparkIndex][i] = null;
+                if (extraLines[extra] != null)
+                    extraLines[extra][i] = null;
             }
         }
 

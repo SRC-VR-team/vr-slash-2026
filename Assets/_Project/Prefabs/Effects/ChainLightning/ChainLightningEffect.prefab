@@ -47,19 +47,23 @@ MonoBehaviour:
   lineMaterial: {fileID: 2100000, guid: 8a212e720c1cbc34181b14d2c01dadcb, type: 2}
   maxSegments: 7
   duration: 0.28
-  pointCount: 10
-  jitterRadius: 0.12
-  arcRadius: 0.14
+  pointCount: 26
+  jitterRadius: 0.075
+  zigzagRadius: 0.034
+  arcRadius: 0.1
+  strandSpread: 0.06
   linkFullWidthLength: 3
   minWidthScale: 0.7
-  glowWidth: 0.26
-  haloWidth: 0.108
-  coreWidth: 0.031
-  sparkWidth: 0.017
-  sparkLength: 0.205
-  sparkContactOffset: 0.115
-  glowColor: {r: 0.04, g: 0.55, b: 2.8, a: 0.27}
-  haloColor: {r: 0.12, g: 0.9, b: 4, a: 0.36}
-  coreColor: {r: 1, g: 0.88, b: 0.3, a: 1}
-  sparkCoreColor: {r: 1.2, g: 1, b: 0.35, a: 1}
-  sparkGlowColor: {r: 0.05, g: 0.5, b: 2.6, a: 0.84}
+  glowWidth: 0.24
+  haloWidth: 0.085
+  coreWidth: 0.022
+  strandWidth: 0.016
+  flashSize: 0.2
+  sparkWidth: 0.011
+  sparkLength: 0.3
+  sparkContactOffset: 0.03
+  glowColor: {r: 0.02, g: 0.55, b: 3.4, a: 0.4}
+  haloColor: {r: 0.08, g: 0.62, b: 4.2, a: 0.7}
+  coreColor: {r: 1.05, g: 1.2, b: 1.4, a: 1}
+  warmColor: {r: 1, g: 0.8, b: 0.25, a: 0.85}
+  sparkGlowColor: {r: 0.06, g: 0.75, b: 3.2, a: 0.92}

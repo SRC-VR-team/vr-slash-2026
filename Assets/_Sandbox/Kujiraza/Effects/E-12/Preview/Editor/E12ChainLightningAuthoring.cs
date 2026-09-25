@@ -235,22 +235,26 @@ public static class E12ChainLightningAuthoring
     static void ApplyProductionVisualDefaults(SerializedObject serialized)
     {
         SetInt(serialized, "maxSegments", 7);
-        SetFloat(serialized, "duration", 0.18f);
-        SetInt(serialized, "pointCount", 14);
-        SetFloat(serialized, "jitterRadius", 0.2f);
-        SetFloat(serialized, "arcRadius", 0.28f);
-        SetFloat(serialized, "linkFullWidthLength", 2.8f);
-        SetFloat(serialized, "minWidthScale", 0.78f);
-        SetFloat(serialized, "glowWidth", 0.38f);
-        SetFloat(serialized, "haloWidth", 0.16f);
-        SetFloat(serialized, "coreWidth", 0.048f);
-        SetFloat(serialized, "sparkWidth", 0.024f);
-        SetFloat(serialized, "sparkLength", 0.34f);
-        SetFloat(serialized, "sparkContactOffset", 0.015f);
-        SetColor(serialized, "glowColor", new Color(0.02f, 0.55f, 3.4f, 0.48f));
-        SetColor(serialized, "haloColor", new Color(0.08f, 0.9f, 4.2f, 0.58f));
+        SetFloat(serialized, "duration", 0.28f);
+        SetInt(serialized, "pointCount", 26);
+        SetFloat(serialized, "jitterRadius", 0.075f);
+        SetFloat(serialized, "zigzagRadius", 0.034f);
+        SetFloat(serialized, "arcRadius", 0.1f);
+        SetFloat(serialized, "strandSpread", 0.06f);
+        SetFloat(serialized, "linkFullWidthLength", 3f);
+        SetFloat(serialized, "minWidthScale", 0.7f);
+        SetFloat(serialized, "glowWidth", 0.24f);
+        SetFloat(serialized, "haloWidth", 0.085f);
+        SetFloat(serialized, "coreWidth", 0.022f);
+        SetFloat(serialized, "strandWidth", 0.016f);
+        SetFloat(serialized, "flashSize", 0.2f);
+        SetFloat(serialized, "sparkWidth", 0.011f);
+        SetFloat(serialized, "sparkLength", 0.3f);
+        SetFloat(serialized, "sparkContactOffset", 0.03f);
+        SetColor(serialized, "glowColor", new Color(0.02f, 0.55f, 3.4f, 0.4f));
+        SetColor(serialized, "haloColor", new Color(0.08f, 0.62f, 4.2f, 0.7f));
         SetColor(serialized, "coreColor", new Color(1.05f, 1.2f, 1.4f, 1f));
-        SetColor(serialized, "sparkCoreColor", new Color(1.1f, 1.3f, 1.5f, 1f));
+        SetColor(serialized, "warmColor", new Color(1f, 0.8f, 0.25f, 0.85f));
         SetColor(serialized, "sparkGlowColor", new Color(0.06f, 0.75f, 3.2f, 0.92f));
     }
 
