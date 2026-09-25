@@ -14,8 +14,6 @@ public sealed class ExplosionModule : MonoBehaviour, IWeaponModule
     [SerializeField, Min(0f)] private float _stackDamageIncrement = 20f;
     [SerializeField, Min(0f)] private float _stackRadiusIncrement = 0.5f;
     [SerializeField] private GameObject _projectilePrefab;
-    [SerializeField] private GameObject _effectPrefab;
-
     private int _stackCount = 1;
 
     public void OnStack(int stackCount) => _stackCount = Mathf.Max(1, stackCount);
@@ -36,7 +34,6 @@ public sealed class ExplosionModule : MonoBehaviour, IWeaponModule
             ProjectileSpeed = Mathf.Max(0f, _projectileSpeed),
             ProjectileFuseSeconds = Mathf.Max(0.01f, _fuseSeconds),
             ProjectilePrefab = _projectilePrefab,
-            ExplosionEffectPrefab = _effectPrefab,
             ReplacesBasic = false,
         });
     }

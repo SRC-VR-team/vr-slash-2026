@@ -60,9 +60,6 @@ public struct ShotSpec
     /// <summary>Explosive 用。何にも当たらない場合に爆発するまでの秒数。</summary>
     public float ProjectileFuseSeconds;
 
-    /// <summary>Explosive 用。GunWeapon が着弾地点で再生・再利用する E-5 Prefab。</summary>
-    public GameObject ExplosionEffectPrefab;
-
     /// <summary>Lightning 用。最初に当たった相手から何体へ伝播するか。</summary>
     public int ChainCount;
 

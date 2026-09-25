@@ -294,14 +294,14 @@ public static class ExplosionModuleVerification
         gs.ApplyModifiedPropertiesWithoutUndo();
         yield return Wait(0.8f);
         Require(Effects().All(e => !e.IsPlaying) && Effects().Sum(e => e.GetComponentsInChildren<Renderer>(true).Length) == 40, "saturated pool cleanup");
-        Require(Resources.FindObjectsOfTypeAll<Material>().Count(m => m.shader.name == "Kujiraza/E5ExplosionAdditive"
+        Require(Resources.FindObjectsOfTypeAll<Material>().Count(m => m.shader.name == "Kujiraza/ExplosionAdditive"
             && m.hideFlags == HideFlags.HideAndDontSave) == 40, "bounded E5 materials");
         Record("pool cap / completion");
 
         Object.Destroy(_gun.gameObject);
         yield return Wait(0.1f);
         Require(Effects().Length == 0, "weapon destruction releases E5");
-        Require(Resources.FindObjectsOfTypeAll<Material>().All(m => m.shader.name != "Kujiraza/E5ExplosionAdditive"
+        Require(Resources.FindObjectsOfTypeAll<Material>().All(m => m.shader.name != "Kujiraza/ExplosionAdditive"
             || m.hideFlags != HideFlags.HideAndDontSave), "weapon destruction releases E5 materials");
         Require(Resources.FindObjectsOfTypeAll<E7LaserEffect>().Length == 0, "weapon destruction releases E7");
         Record("weapon destruction cleanup");

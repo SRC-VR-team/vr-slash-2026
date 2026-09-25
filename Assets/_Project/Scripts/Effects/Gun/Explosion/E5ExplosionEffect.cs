@@ -5,6 +5,7 @@ using UnityEngine;
 public sealed class E5ExplosionEffect : MonoBehaviour
 {
     const int LayerCount = 5;
+    const string ExplosionShaderName = "Kujiraza/ExplosionAdditive";
 
     [SerializeField] Shader effectShader;
     [SerializeField, Min(0.01f)] float duration = 0.68f;
@@ -137,7 +138,12 @@ public sealed class E5ExplosionEffect : MonoBehaviour
 
     void EnsureCreated()
     {
-        if (HasCreatedLayers() || effectShader == null || !gameObject.scene.IsValid())
+        if (effectShader == null)
+            effectShader = Shader.Find(ExplosionShaderName);
+        if (effectShader == null)
+            return;
+        bool isTransientRuntimeObject = gameObject.hideFlags == HideFlags.HideAndDontSave;
+        if (HasCreatedLayers() || (!gameObject.scene.IsValid() && !isTransientRuntimeObject))
             return;
 #if UNITY_EDITOR
         if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))

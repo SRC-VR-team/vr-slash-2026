@@ -1,4 +1,4 @@
-Shader "Kujiraza/E5ExplosionAdditive"
+Shader "Kujiraza/ExplosionAdditive"
 {
     Properties
     {

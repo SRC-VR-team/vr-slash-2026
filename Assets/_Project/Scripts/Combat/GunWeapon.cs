@@ -90,7 +90,6 @@ public sealed class GunWeapon : MonoBehaviour
     // 通常レートでは全バーストを完走。極端な連射時は上限を超えず循環再利用する。
     private const int MaxExplosionEffects = 8;
     private readonly List<E5ExplosionEffect> _explosionEffects = new List<E5ExplosionEffect>();
-    private GameObject _explosionEffectPrefab;
     private int _nextExplosionEffect;
 
     private sealed class ActiveExplosiveProjectile
@@ -469,7 +468,7 @@ public sealed class GunWeapon : MonoBehaviour
             ? normal.normalized
             : Vector3.up;
 
-        PlayExplosionEffect(spec.ExplosionEffectPrefab, point, spec.ExplosionRadius);
+        PlayExplosionEffect(point, spec.ExplosionRadius);
         _explosionTargets.Clear();
         _explosionTargetHits.Clear();
         if (directTarget != null)
@@ -539,16 +538,8 @@ public sealed class GunWeapon : MonoBehaviour
         _explosiveProjectiles.Clear();
     }
 
-    private void PlayExplosionEffect(GameObject prefab, Vector3 point, float explosionRadius)
+    private void PlayExplosionEffect(Vector3 point, float explosionRadius)
     {
-        if (prefab == null)
-            return;
-        if (_explosionEffectPrefab != prefab)
-        {
-            DestroyExplosionEffects();
-            _explosionEffectPrefab = prefab;
-        }
-
         E5ExplosionEffect effect = null;
         foreach (E5ExplosionEffect candidate in _explosionEffects)
         {
@@ -560,17 +551,14 @@ public sealed class GunWeapon : MonoBehaviour
         }
         if (effect == null && _explosionEffects.Count < MaxExplosionEffects)
         {
-            GameObject instance = Instantiate(prefab, point, Quaternion.identity);
-            effect = instance.GetComponent<E5ExplosionEffect>();
-            if (effect == null)
+            GameObject go = new GameObject($"E5 Explosion Effect ({_explosionEffects.Count})")
             {
-                Destroy(instance);
-                return;
-            }
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            effect = go.AddComponent<E5ExplosionEffect>();
             _explosionEffects.Add(effect);
+            effect.transform.SetPositionAndRotation(point, Quaternion.identity);
             effect.Play(explosionRadius);
-            if (!instance.activeSelf)
-                instance.SetActive(true);
             return;
         }
         if (effect == null)
@@ -596,7 +584,6 @@ public sealed class GunWeapon : MonoBehaviour
         foreach (E5ExplosionEffect effect in _explosionEffects)
             if (effect != null) Destroy(effect.gameObject);
         _explosionEffects.Clear();
-        _explosionEffectPrefab = null;
         _nextExplosionEffect = 0;
     }
 
