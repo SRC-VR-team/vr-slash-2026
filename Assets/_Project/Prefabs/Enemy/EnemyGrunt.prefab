@@ -299,6 +299,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   _view: {fileID: 6832369199457012967}
+  _health: {fileID: 4273069200640479572}
   _centerAttackPoint: {fileID: 1553123306511692803}
   _attackTimeout: 3
 --- !u!95 &7220748408052919026

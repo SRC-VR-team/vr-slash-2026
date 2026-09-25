@@ -51,6 +51,15 @@ public struct ShotSpec
     /// <summary>Lightning 用。最初に当たった相手から何体へ伝播するか。</summary>
     public int ChainCount;
 
+    /// <summary>Lightning 用。伝播の探索半径（m）。</summary>
+    public float ChainRadius;
+
+    /// <summary>Lightning 用。伝播先に付与する Shocked の持続秒数。</summary>
+    public float ShockDuration;
+
+    /// <summary>Lightning 用。伝播雷撃エフェクトの Prefab（アセット参照）。null なら演出なし。</summary>
+    public GameObject EffectPrefab;
+
     /// <summary>Homing 用。飛ばす弾の Prefab（アセット参照）。</summary>
     public GameObject ProjectilePrefab;
 
@@ -82,6 +91,9 @@ public struct ShotSpec
             PierceCount = 0,
             ExplosionRadius = 0,
             ChainCount = 0,
+            ChainRadius = 0,
+            ShockDuration = 0,
+            EffectPrefab = null,
             ReplacesBasic = false,
             ProjectilePrefab = null,
             UsesLaserEffect = false,
