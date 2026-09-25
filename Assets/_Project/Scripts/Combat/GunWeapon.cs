@@ -640,7 +640,9 @@ public sealed class GunWeapon : MonoBehaviour
         _shotEffectPlaying = false;
     }
 
-    /// <summary>Lightning 用エフェクトの1セグメントを再生する。Prefab は1回だけ生成して使い回す。</summary>
+    /// <summary>
+    /// Lightning 用エフェクトの1セグメントを即時再生する。Prefab は1回だけ生成して使い回す。
+    /// </summary>
     private void PlayChainSegment(in ShotSpec s, Vector3 from, Vector3 to)
     {
         if (!EnsureChainLightning(s.EffectPrefab))

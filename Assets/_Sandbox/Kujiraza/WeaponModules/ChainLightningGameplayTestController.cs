@@ -50,9 +50,9 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
             "_percentageOfOverHeat",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
         );
-    private static readonly System.Reflection.FieldInfo SegmentRenderersField =
+    private static readonly System.Reflection.FieldInfo LineRenderersField =
         typeof(ChainLightningEffect).GetField(
-            "segmentRenderers",
+            "coreLines",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
         );
 
@@ -372,25 +372,13 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
         ChainLightningEffect effect
     )
     {
-        if (SegmentRenderersField == null)
+        if (LineRenderersField == null)
         {
             return;
         }
 
-        var renderers = SegmentRenderersField.GetValue(effect) as System.Array;
+        var renderers = LineRenderersField.GetValue(effect) as System.Array;
         if (renderers == null || renderers.Length == 0)
-        {
-            return;
-        }
-
-        System.Type itemType = renderers.GetValue(0).GetType();
-        System.Reflection.FieldInfo outerField = itemType.GetField(
-            "outer",
-            System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public
-                | System.Reflection.BindingFlags.NonPublic
-        );
-        if (outerField == null)
         {
             return;
         }
@@ -402,14 +390,14 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
                 continue;
             }
 
-            var outer = outerField.GetValue(renderers.GetValue(i)) as LineRenderer;
-            if (outer == null || outer.positionCount < 2)
+            var line = renderers.GetValue(i) as LineRenderer;
+            if (line == null || line.positionCount < 2)
             {
                 continue;
             }
 
-            Vector3 from = outer.GetPosition(0);
-            Vector3 to = outer.GetPosition(outer.positionCount - 1);
+            Vector3 from = line.GetPosition(0);
+            Vector3 to = line.GetPosition(line.positionCount - 1);
             builder
                 .Append(" seg").Append(i)
                 .Append(":(").Append(FormatVector(from))
