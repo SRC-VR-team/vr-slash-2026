@@ -35,8 +35,10 @@ public sealed class E12ChainLightningPreviewController : MonoBehaviour
 
         if (Application.isPlaying)
             Replay();
+#if UNITY_EDITOR
         else
             ShowPreview(ShowcaseProgress);
+#endif
     }
 
     void Update()
@@ -79,11 +81,10 @@ public sealed class E12ChainLightningPreviewController : MonoBehaviour
             effect.Stop();
     }
 
+#if UNITY_EDITOR
     /// <summary>Editor-only preview used by the deterministic capture harness.</summary>
     public void ShowPreview(float normalizedTime)
     {
-        if (Application.isPlaying)
-            return;
         if (effect == null)
             effect = GetComponent<E12ChainLightningEffect>();
         if (effect == null)
@@ -102,6 +103,7 @@ public sealed class E12ChainLightningPreviewController : MonoBehaviour
             );
         }
     }
+#endif
 
     float TotalTimelineDuration =>
         (effect != null ? effect.SegmentDuration : 0.18f) +

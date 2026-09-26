@@ -20,11 +20,11 @@ public static class E12ChainLightningAuthoring
     const string PrefabPath = PrefabsPath + "/E12_ChainLightningEffect.prefab";
     const string ScenePath = PreviewPath + "/E12ChainLightningPreview.unity";
     const string ProductionShaderPath =
-        "Assets/_Project/Scripts/Shaders/ChainLightningAdditive.shader";
+        "Assets/_Project/Scripts/Shaders/ChainLightning.shader";
     const string ProductionMaterialPath =
-        "Assets/_Project/Materials/Effects/ChainLightning/ChainLightningGlow.mat";
+        "Assets/_Project/Materials/Effects/Gun/ChainLightningGlow.mat";
     const string ProductionPrefabPath =
-        "Assets/_Project/Prefabs/Effects/ChainLightning/ChainLightningEffect.prefab";
+        "Assets/_Project/Prefabs/Effects/Gun/ChainLightningEffect.prefab";
     const string ProductionScenePath =
         PreviewPath + "/E12ProductionChainLightningPreview.unity";
 
@@ -176,7 +176,7 @@ public static class E12ChainLightningAuthoring
                 return "PRODUCTION_COMPONENT_NOT_FOUND";
 
             var serialized = new SerializedObject(effect);
-            SerializedProperty lineMaterialProperty = serialized.FindProperty("lineMaterial");
+            SerializedProperty lineMaterialProperty = serialized.FindProperty("_material");
             if (lineMaterialProperty == null)
                 return "PRODUCTION_LINE_MATERIAL_PROPERTY_NOT_FOUND";
 
@@ -234,28 +234,28 @@ public static class E12ChainLightningAuthoring
 
     static void ApplyProductionVisualDefaults(SerializedObject serialized)
     {
-        SetInt(serialized, "maxSegments", 7);
-        SetFloat(serialized, "duration", 0.28f);
-        SetInt(serialized, "pointCount", 26);
-        SetFloat(serialized, "jitterRadius", 0.075f);
-        SetFloat(serialized, "zigzagRadius", 0.034f);
-        SetFloat(serialized, "arcRadius", 0.1f);
-        SetFloat(serialized, "strandSpread", 0.06f);
-        SetFloat(serialized, "linkFullWidthLength", 3f);
-        SetFloat(serialized, "minWidthScale", 0.7f);
-        SetFloat(serialized, "glowWidth", 0.24f);
-        SetFloat(serialized, "haloWidth", 0.085f);
-        SetFloat(serialized, "coreWidth", 0.022f);
-        SetFloat(serialized, "strandWidth", 0.016f);
-        SetFloat(serialized, "flashSize", 0.2f);
-        SetFloat(serialized, "sparkWidth", 0.011f);
-        SetFloat(serialized, "sparkLength", 0.3f);
-        SetFloat(serialized, "sparkContactOffset", 0.03f);
-        SetColor(serialized, "glowColor", new Color(0.02f, 0.55f, 3.4f, 0.4f));
-        SetColor(serialized, "haloColor", new Color(0.08f, 0.62f, 4.2f, 0.7f));
-        SetColor(serialized, "coreColor", new Color(1.05f, 1.2f, 1.4f, 1f));
-        SetColor(serialized, "warmColor", new Color(1f, 0.8f, 0.25f, 0.85f));
-        SetColor(serialized, "sparkGlowColor", new Color(0.06f, 0.75f, 3.2f, 0.92f));
+        SetInt(serialized, "_maxSegments", 7);
+        SetFloat(serialized, "_duration", 0.28f);
+        SetInt(serialized, "_pointCount", 26);
+        SetFloat(serialized, "_jitterRadius", 0.075f);
+        SetFloat(serialized, "_zigzagRadius", 0.034f);
+        SetFloat(serialized, "_arcRadius", 0.1f);
+        SetFloat(serialized, "_strandSpread", 0.06f);
+        SetFloat(serialized, "_linkFullWidthLength", 3f);
+        SetFloat(serialized, "_minWidthScale", 0.7f);
+        SetFloat(serialized, "_glowWidth", 0.24f);
+        SetFloat(serialized, "_haloWidth", 0.085f);
+        SetFloat(serialized, "_coreWidth", 0.022f);
+        SetFloat(serialized, "_strandWidth", 0.016f);
+        SetFloat(serialized, "_flashSize", 0.2f);
+        SetFloat(serialized, "_sparkWidth", 0.011f);
+        SetFloat(serialized, "_sparkLength", 0.3f);
+        SetFloat(serialized, "_sparkContactOffset", 0.03f);
+        SetColor(serialized, "_glowColor", new Color(0.02f, 0.55f, 3.4f, 0.4f));
+        SetColor(serialized, "_haloColor", new Color(0.08f, 0.62f, 4.2f, 0.7f));
+        SetColor(serialized, "_coreColor", new Color(1.05f, 1.2f, 1.4f, 1f));
+        SetColor(serialized, "_warmColor", new Color(1f, 0.8f, 0.25f, 0.85f));
+        SetColor(serialized, "_sparkGlowColor", new Color(0.06f, 0.75f, 3.2f, 0.92f));
     }
 
     static void SetInt(SerializedObject serialized, string name, int value)

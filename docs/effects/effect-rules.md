@@ -77,6 +77,7 @@
 
 - E-5：大きさは `Play(float radius)` で渡す。
 - E-7：`ILaserShotEffect` も実装する。長さ・太さは `_length` / `_coreRadius` などの個別の欄を使う。
+  - 既存の表示・挙動を維持するため、持続中の `Stop()` は0.12秒の収束後に非表示にする。
 - E-12：PR #176 でマージ済み。すでにprefabとMaterialを使う作りのため、主な移行内容は次のとおり。
   - `Shader.Find` によるフォールバックを削除する。
   - prefabを `ChainLightningModule` 経由ではなく `GunWeapon` が直接持つ。

@@ -27,10 +27,6 @@ public sealed class ChainLightningModule : MonoBehaviour, IWeaponModule
     [Min(0f)]
     private float _shockDuration = 3f;
 
-    [SerializeField]
-    [Tooltip("伝播雷撃の見た目。ChainLightningEffect を持つ Prefab。未設定なら演出なし")]
-    private GameObject _effectPrefab;
-
     public void OnFire(in FireContext ctx, List<ShotSpec> shots)
     {
         shots.Add(
@@ -43,7 +39,6 @@ public sealed class ChainLightningModule : MonoBehaviour, IWeaponModule
                 ChainCount = Mathf.Max(1, _chainCount),
                 ChainRadius = _chainRadius,
                 ShockDuration = _shockDuration,
-                EffectPrefab = _effectPrefab,
                 ReplacesBasic = false,
             }
         );
