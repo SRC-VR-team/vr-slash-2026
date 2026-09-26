@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Prototypes
   m_EditorClassIdentifier: Assembly-CSharp::StageSequence
   _order:
-  - {fileID: 3939325117046418497, guid: 8b3e20cc9130dee44b930a64319a5234, type: 3}
+  - {fileID: 2533863935653993912, guid: 73b0bc75cd5e2bf46b028a3519f8c29a, type: 3}
   - {fileID: 3939325117046418497, guid: 8b3e20cc9130dee44b930a64319a5234, type: 3}

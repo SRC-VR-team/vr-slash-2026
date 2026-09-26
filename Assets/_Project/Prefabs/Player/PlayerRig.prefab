@@ -1390,6 +1390,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShipMover
   _ta: 2
   _td: 2
+  _curveSlowdownPerDegree: 0.4
+  _maxCurveWeight: 4
 --- !u!114 &649275453433799418
 MonoBehaviour:
   m_ObjectHideFlags: 0
