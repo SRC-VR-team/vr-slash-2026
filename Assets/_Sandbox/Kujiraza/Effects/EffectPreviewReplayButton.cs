@@ -1,22 +1,46 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public sealed class EffectPreviewReplayButton : MonoBehaviour
 {
-    E1NormalSlashEffect slashEffect;
+    readonly List<IPlayableEffect> effects = new List<IPlayableEffect>();
     E8MuzzleEffect muzzleEffect;
 
     void Awake()
     {
-        slashEffect = FindAnyObjectByType<E1NormalSlashEffect>(FindObjectsInactive.Include);
+        RefreshEffects();
         muzzleEffect = FindAnyObjectByType<E8MuzzleEffect>(FindObjectsInactive.Include);
     }
 
     void OnGUI()
     {
-        if (slashEffect != null && GUI.Button(new Rect(24f, 24f, 180f, 52f), "Replay E-1"))
-            slashEffect.Play();
+        RefreshEffects();
+        for (int i = 0; i < effects.Count; i++)
+        {
+            IPlayableEffect effect = effects[i];
+            if (effect != null
+                && GUI.Button(
+                    new Rect(24f, 24f + 64f * i, 180f, 52f),
+                    "Replay " + effect.GetType().Name))
+            {
+                effect.Play();
+            }
+        }
 
-        if (muzzleEffect != null && GUI.Button(new Rect(24f, 88f, 180f, 52f), "Replay E-8"))
+        float muzzleButtonTop = 24f + 64f * effects.Count;
+        if (muzzleEffect != null
+            && GUI.Button(new Rect(24f, muzzleButtonTop, 180f, 52f), "Replay E-8"))
             muzzleEffect.Play();
+    }
+
+    void RefreshEffects()
+    {
+        effects.Clear();
+        foreach (MonoBehaviour component in FindObjectsByType<MonoBehaviour>(
+            FindObjectsInactive.Include))
+        {
+            if (component is IPlayableEffect playableEffect && !effects.Contains(playableEffect))
+                effects.Add(playableEffect);
+        }
     }
 }

@@ -19,6 +19,19 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private WeaponModuleHost _host; // 装着モジュールの持ち主（#51）。無くても基本射撃は動く
 
+    [Header("エフェクト Prefab（_Project の本番アセット）")]
+    [Tooltip("爆発エフェクトの Prefab。未設定なら演出だけスキップし、ダメージはそのまま通す")]
+    [SerializeField]
+    private GunExplosionEffect _explosionEffectPrefab;
+
+    [Tooltip("レーザーエフェクトの Prefab。未設定なら演出だけスキップし、ダメージはそのまま通す")]
+    [SerializeField]
+    private GunLaserEffect _laserEffectPrefab;
+
+    [Tooltip("伝播雷撃エフェクトの Prefab。未設定なら演出だけスキップし、ダメージはそのまま通す")]
+    [SerializeField]
+    private ChainLightningEffect _chainLightningEffectPrefab;
+
     [Header("設定")]
     [SerializeField]
     private WeaponStats _stats; // 攻撃パラメータ（構造体）
@@ -60,6 +73,11 @@ public sealed class GunWeapon : MonoBehaviour
 
     private bool _isActive;
 
+    // 未設定の Prefab を毎フレーム通知し続けないための記録。
+    private bool _reportedMissingExplosionPrefab;
+    private bool _reportedMissingLaserPrefab;
+    private bool _reportedMissingChainLightningPrefab;
+
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
     private const float DefaultShockDuration = 3f;
@@ -98,7 +116,7 @@ public sealed class GunWeapon : MonoBehaviour
         new Dictionary<IDamageable, ExplosionTargetHit>();
     // 通常レートでは全バーストを完走。極端な連射時は上限を超えず循環再利用する。
     private const int MaxExplosionEffects = 8;
-    private readonly List<E5ExplosionEffect> _explosionEffects = new List<E5ExplosionEffect>();
+    private readonly List<GunExplosionEffect> _explosionEffects = new List<GunExplosionEffect>();
     private int _nextExplosionEffect;
 
     private sealed class ActiveExplosiveProjectile
@@ -137,7 +155,9 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopShotEffect();
         StopChainLightning();
-        StopExplosionEffects();
+        DestroyShotEffect();
+        DestroyChainLightning();
+        DestroyExplosionEffects();
         ClearExplosiveProjectiles();
     }
 
@@ -145,21 +165,8 @@ public sealed class GunWeapon : MonoBehaviour
     {
         ClearExplosiveProjectiles();
         DestroyExplosionEffects();
-        if (_shotEffectObject != null)
-        {
-            Destroy(_shotEffectObject);
-        }
-
-        _shotEffect = null;
-        _shotEffectObject = null;
-
-        if (_chainLightningObject != null)
-        {
-            Destroy(_chainLightningObject);
-        }
-
-        _chainLightning = null;
-        _chainLightningObject = null;
+        DestroyShotEffect();
+        DestroyChainLightning();
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
@@ -445,7 +452,7 @@ public sealed class GunWeapon : MonoBehaviour
         ApplyHit(in firstHit, s.Damage);
 
         // 見た目は着弾した弾だけに流す。ミスや実体なし（IDamageable が無い）では何も再生しない。
-        PlayChainSegment(in s, s.Origin, firstHit.point);
+        PlayChainSegment(s.Origin, firstHit.point);
 
         int chainCount = Mathf.Max(0, s.ChainCount);
         if (chainCount == 0)
@@ -481,7 +488,7 @@ public sealed class GunWeapon : MonoBehaviour
 
             if (playedSegments < ChainLightningEffect.MaximumSegments)
             {
-                PlayChainSegment(in s, lastPoint, next.Point);
+                PlayChainSegment(lastPoint, next.Point);
                 playedSegments++;
             }
 
@@ -705,8 +712,20 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void PlayExplosionEffect(Vector3 point, float explosionRadius)
     {
-        E5ExplosionEffect effect = null;
-        foreach (E5ExplosionEffect candidate in _explosionEffects)
+        if (_explosionEffectPrefab == null)
+        {
+            if (!_reportedMissingExplosionPrefab)
+            {
+                _reportedMissingExplosionPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _explosionEffectPrefab が未設定です。爆発演出を再生しません。",
+                    this);
+            }
+            return;
+        }
+
+        GunExplosionEffect effect = null;
+        foreach (GunExplosionEffect candidate in _explosionEffects)
         {
             if (candidate != null && !candidate.IsPlaying)
             {
@@ -716,17 +735,18 @@ public sealed class GunWeapon : MonoBehaviour
         }
         if (effect == null && _explosionEffects.Count < MaxExplosionEffects)
         {
-            GameObject go = new GameObject($"E5 Explosion Effect ({_explosionEffects.Count})")
+            GameObject go = Instantiate(_explosionEffectPrefab).gameObject;
+            go.name = $"E5 Explosion Effect ({_explosionEffects.Count})";
+            go.hideFlags = HideFlags.HideAndDontSave;
+            effect = go.GetComponent<GunExplosionEffect>();
+            if (effect == null)
             {
-                hideFlags = HideFlags.HideAndDontSave
-            };
-            effect = go.AddComponent<E5ExplosionEffect>();
+                Destroy(go);
+                return;
+            }
             _explosionEffects.Add(effect);
-            effect.transform.SetPositionAndRotation(point, Quaternion.identity);
-            effect.Play(explosionRadius);
-            return;
         }
-        if (effect == null)
+        else if (effect == null)
         {
             effect = _explosionEffects[_nextExplosionEffect];
             _nextExplosionEffect = (_nextExplosionEffect + 1) % MaxExplosionEffects;
@@ -740,14 +760,19 @@ public sealed class GunWeapon : MonoBehaviour
 
     private void StopExplosionEffects()
     {
-        foreach (E5ExplosionEffect effect in _explosionEffects)
+        foreach (GunExplosionEffect effect in _explosionEffects)
             if (effect != null) effect.Stop();
     }
 
     private void DestroyExplosionEffects()
     {
-        foreach (E5ExplosionEffect effect in _explosionEffects)
-            if (effect != null) Destroy(effect.gameObject);
+        foreach (GunExplosionEffect effect in _explosionEffects)
+        {
+            if (effect == null)
+                continue;
+            effect.ClearGeneratedLayers();
+            Destroy(effect.gameObject);
+        }
         _explosionEffects.Clear();
         _nextExplosionEffect = 0;
     }
@@ -789,13 +814,35 @@ public sealed class GunWeapon : MonoBehaviour
             return true;
 
         if (_shotEffectObject != null)
-            Destroy(_shotEffectObject);
-
-        _shotEffectObject = new GameObject("E7 Laser Effect (Runtime)")
         {
-            hideFlags = HideFlags.HideAndDontSave
-        };
-        _shotEffect = _shotEffectObject.AddComponent<E7LaserEffect>();
+            Destroy(_shotEffectObject);
+            _shotEffectObject = null;
+            _shotEffect = null;
+        }
+
+        if (_laserEffectPrefab == null)
+        {
+            if (!_reportedMissingLaserPrefab)
+            {
+                _reportedMissingLaserPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _laserEffectPrefab が未設定です。レーザー演出を再生しません。",
+                    this);
+            }
+            return false;
+        }
+
+        _shotEffectObject = Instantiate(_laserEffectPrefab).gameObject;
+        _shotEffectObject.name = "E7 Laser Effect (Runtime)";
+        _shotEffectObject.hideFlags = HideFlags.HideAndDontSave;
+        _shotEffect = _shotEffectObject.GetComponent<GunLaserEffect>();
+        if (_shotEffect == null)
+        {
+            Destroy(_shotEffectObject);
+            _shotEffectObject = null;
+            return false;
+        }
+
         return _shotEffect != null;
     }
 
@@ -882,12 +929,21 @@ public sealed class GunWeapon : MonoBehaviour
         _shotEffectPlaying = false;
     }
 
+    private void DestroyShotEffect()
+    {
+        if (_shotEffectObject != null)
+            Destroy(_shotEffectObject);
+        _shotEffect = null;
+        _shotEffectObject = null;
+        _shotEffectPlaying = false;
+    }
+
     /// <summary>
     /// Lightning 用エフェクトの1セグメントを即時再生する。Prefab は1回だけ生成して使い回す。
     /// </summary>
-    private void PlayChainSegment(in ShotSpec s, Vector3 from, Vector3 to)
+    private void PlayChainSegment(Vector3 from, Vector3 to)
     {
-        if (!EnsureChainLightning(s.EffectPrefab))
+        if (!EnsureChainLightning())
         {
             return;
         }
@@ -899,7 +955,7 @@ public sealed class GunWeapon : MonoBehaviour
     /// Lightning 用エフェクトを初回だけ生成して使い回す。Prefab 未設定なら生成しないので、
     /// 演出なしでもゲームプレイはそのまま動く。
     /// </summary>
-    private bool EnsureChainLightning(GameObject prefab)
+    private bool EnsureChainLightning()
     {
         if (_chainLightningObject != null && _chainLightning != null)
         {
@@ -913,15 +969,22 @@ public sealed class GunWeapon : MonoBehaviour
             _chainLightning = null;
         }
 
-        if (prefab == null)
+        if (_chainLightningEffectPrefab == null)
         {
+            if (!_reportedMissingChainLightningPrefab)
+            {
+                _reportedMissingChainLightningPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _chainLightningEffectPrefab が未設定です。伝播雷撃演出を再生しません。",
+                    this);
+            }
             return false;
         }
 
-        _chainLightningObject = Instantiate(prefab);
+        _chainLightningObject = Instantiate(_chainLightningEffectPrefab).gameObject;
         _chainLightningObject.name = "Chain Lightning Effect (Runtime)";
         _chainLightningObject.hideFlags = HideFlags.HideAndDontSave;
-        _chainLightning = _chainLightningObject.GetComponentInChildren<ChainLightningEffect>();
+        _chainLightning = _chainLightningObject.GetComponent<ChainLightningEffect>();
         if (_chainLightning == null)
         {
             Destroy(_chainLightningObject);
@@ -936,6 +999,14 @@ public sealed class GunWeapon : MonoBehaviour
     private void StopChainLightning()
     {
         _chainLightning?.Stop();
+    }
+
+    private void DestroyChainLightning()
+    {
+        if (_chainLightningObject != null)
+            Destroy(_chainLightningObject);
+        _chainLightning = null;
+        _chainLightningObject = null;
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>

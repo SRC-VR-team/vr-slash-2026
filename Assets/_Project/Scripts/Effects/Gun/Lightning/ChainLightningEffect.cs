@@ -1,11 +1,12 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
-/// Standalone chain-lightning visual. It owns only rendering and does not perform gameplay queries,
+/// E-12 Standalone chain-lightning visual. It owns only rendering and does not perform gameplay queries,
 /// damage, or target selection.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class ChainLightningEffect : MonoBehaviour
+public sealed class ChainLightningEffect : MonoBehaviour, IPlayableEffect
 {
     public const int MaximumSegments = 7;
 
@@ -25,7 +26,6 @@ public sealed class ChainLightningEffect : MonoBehaviour
     const int SparkOffset = FlashOffset + FlashCount;
     const int ExtraCount = SparkOffset + SparkCount;
     const int WarmGradientKeyCount = 5;
-    const string FallbackShaderName = "Kujiraza/ChainLightningAdditive";
 
     enum LineKind
     {
@@ -35,29 +35,29 @@ public sealed class ChainLightningEffect : MonoBehaviour
         Spark
     }
 
-    [SerializeField] Material lineMaterial;
-    [SerializeField, Range(1, MaximumSegments)] int maxSegments = MaximumSegments;
-    [SerializeField, Min(0.04f)] float duration = 0.18f;
-    [SerializeField, Range(MinimumPoints, MaximumPoints)] int pointCount = 26;
-    [SerializeField, Min(0f)] float jitterRadius = 0.075f;
-    [SerializeField, Min(0f)] float zigzagRadius = 0.034f;
-    [SerializeField, Min(0f)] float arcRadius = 0.1f;
-    [SerializeField, Min(0f)] float strandSpread = 0.06f;
-    [SerializeField, Min(0.01f)] float linkFullWidthLength = 2.8f;
-    [SerializeField, Range(0.1f, 1f)] float minWidthScale = 0.78f;
-    [SerializeField, Min(0.001f)] float glowWidth = 0.24f;
-    [SerializeField, Min(0.001f)] float haloWidth = 0.085f;
-    [SerializeField, Min(0.001f)] float coreWidth = 0.022f;
-    [SerializeField, Min(0.001f)] float strandWidth = 0.016f;
-    [SerializeField, Min(0.001f)] float flashSize = 0.2f;
-    [SerializeField, Min(0.001f)] float sparkWidth = 0.011f;
-    [SerializeField, Min(0.01f)] float sparkLength = 0.3f;
-    [SerializeField, Min(0f)] float sparkContactOffset = 0.03f;
-    [SerializeField, ColorUsage(true, true)] Color glowColor = new Color(0.02f, 0.55f, 3.4f, 0.4f);
-    [SerializeField, ColorUsage(true, true)] Color haloColor = new Color(0.08f, 0.62f, 4.2f, 0.7f);
-    [SerializeField, ColorUsage(true, true)] Color coreColor = new Color(1.05f, 1.2f, 1.4f, 1f);
-    [SerializeField, ColorUsage(true, true)] Color warmColor = new Color(1f, 0.8f, 0.25f, 0.85f);
-    [SerializeField, ColorUsage(true, true)] Color sparkGlowColor = new Color(0.06f, 0.75f, 3.2f, 0.92f);
+    [SerializeField, FormerlySerializedAs("lineMaterial")] private Material _material;
+    [SerializeField, Range(1, MaximumSegments), FormerlySerializedAs("maxSegments")] private int _maxSegments = MaximumSegments;
+    [SerializeField, Min(0.04f), FormerlySerializedAs("duration")] private float _duration = 0.18f;
+    [SerializeField, Range(MinimumPoints, MaximumPoints), FormerlySerializedAs("pointCount")] private int _pointCount = 26;
+    [SerializeField, Min(0f), FormerlySerializedAs("jitterRadius")] private float _jitterRadius = 0.075f;
+    [SerializeField, Min(0f), FormerlySerializedAs("zigzagRadius")] private float _zigzagRadius = 0.034f;
+    [SerializeField, Min(0f), FormerlySerializedAs("arcRadius")] private float _arcRadius = 0.1f;
+    [SerializeField, Min(0f), FormerlySerializedAs("strandSpread")] private float _strandSpread = 0.06f;
+    [SerializeField, Min(0.01f), FormerlySerializedAs("linkFullWidthLength")] private float _linkFullWidthLength = 2.8f;
+    [SerializeField, Range(0.1f, 1f), FormerlySerializedAs("minWidthScale")] private float _minWidthScale = 0.78f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("glowWidth")] private float _glowWidth = 0.24f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("haloWidth")] private float _haloWidth = 0.085f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("coreWidth")] private float _coreWidth = 0.022f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("strandWidth")] private float _strandWidth = 0.016f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("flashSize")] private float _flashSize = 0.2f;
+    [SerializeField, Min(0.001f), FormerlySerializedAs("sparkWidth")] private float _sparkWidth = 0.011f;
+    [SerializeField, Min(0.01f), FormerlySerializedAs("sparkLength")] private float _sparkLength = 0.3f;
+    [SerializeField, Min(0f), FormerlySerializedAs("sparkContactOffset")] private float _sparkContactOffset = 0.03f;
+    [SerializeField, ColorUsage(true, true), FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(0.02f, 0.55f, 3.4f, 0.4f);
+    [SerializeField, ColorUsage(true, true), FormerlySerializedAs("haloColor")] private Color _haloColor = new Color(0.08f, 0.62f, 4.2f, 0.7f);
+    [SerializeField, ColorUsage(true, true), FormerlySerializedAs("coreColor")] private Color _coreColor = new Color(1.05f, 1.2f, 1.4f, 1f);
+    [SerializeField, ColorUsage(true, true), FormerlySerializedAs("warmColor")] private Color _warmColor = new Color(1f, 0.8f, 0.25f, 0.85f);
+    [SerializeField, ColorUsage(true, true), FormerlySerializedAs("sparkGlowColor")] private Color _sparkGlowColor = new Color(0.06f, 0.75f, 3.2f, 0.92f);
 
     static readonly Color CoreDisplayColor = new Color(1.1f, 1.35f, 1.6f, 1f);
 
@@ -126,10 +126,10 @@ public sealed class ChainLightningEffect : MonoBehaviour
     static readonly int HotCoreId = Shader.PropertyToID("_HotCore");
 
     Transform generatedRoot;
-    Material runtimeMaterial;
     MaterialPropertyBlock propertyBlock;
     Gradient warmGradient;
     int nextSlot;
+    bool loggedMissingReferenceError;
 
     public bool IsPlaying
     {
@@ -145,30 +145,30 @@ public sealed class ChainLightningEffect : MonoBehaviour
     }
 
     public int ActiveSegmentCount =>
-        Mathf.Clamp(maxSegments, 1, MaximumSegments);
+        Mathf.Clamp(_maxSegments, 1, MaximumSegments);
 
-    float EffectiveDuration => Mathf.Min(MaximumRuntimeDuration, Mathf.Max(0.04f, duration));
+    float EffectiveDuration => Mathf.Min(MaximumRuntimeDuration, Mathf.Max(0.04f, _duration));
 
     public float SegmentDuration => EffectiveDuration;
 
     void OnValidate()
     {
-        duration = Mathf.Max(0.04f, duration);
-        pointCount = Mathf.Clamp(pointCount, MinimumPoints, MaximumPoints);
-        jitterRadius = Mathf.Max(0f, jitterRadius);
-        zigzagRadius = Mathf.Max(0f, zigzagRadius);
-        arcRadius = Mathf.Max(0f, arcRadius);
-        strandSpread = Mathf.Max(0f, strandSpread);
-        linkFullWidthLength = Mathf.Max(0.01f, linkFullWidthLength);
-        minWidthScale = Mathf.Clamp(minWidthScale, 0.1f, 1f);
-        glowWidth = Mathf.Max(0.001f, glowWidth);
-        haloWidth = Mathf.Max(0.001f, haloWidth);
-        coreWidth = Mathf.Max(0.001f, coreWidth);
-        strandWidth = Mathf.Max(0.001f, strandWidth);
-        flashSize = Mathf.Max(0.001f, flashSize);
-        sparkWidth = Mathf.Max(0.001f, sparkWidth);
-        sparkLength = Mathf.Max(0.01f, sparkLength);
-        sparkContactOffset = Mathf.Max(0f, sparkContactOffset);
+        _duration = Mathf.Max(0.04f, _duration);
+        _pointCount = Mathf.Clamp(_pointCount, MinimumPoints, MaximumPoints);
+        _jitterRadius = Mathf.Max(0f, _jitterRadius);
+        _zigzagRadius = Mathf.Max(0f, _zigzagRadius);
+        _arcRadius = Mathf.Max(0f, _arcRadius);
+        _strandSpread = Mathf.Max(0f, _strandSpread);
+        _linkFullWidthLength = Mathf.Max(0.01f, _linkFullWidthLength);
+        _minWidthScale = Mathf.Clamp(_minWidthScale, 0.1f, 1f);
+        _glowWidth = Mathf.Max(0.001f, _glowWidth);
+        _haloWidth = Mathf.Max(0.001f, _haloWidth);
+        _coreWidth = Mathf.Max(0.001f, _coreWidth);
+        _strandWidth = Mathf.Max(0.001f, _strandWidth);
+        _flashSize = Mathf.Max(0.001f, _flashSize);
+        _sparkWidth = Mathf.Max(0.001f, _sparkWidth);
+        _sparkLength = Mathf.Max(0.01f, _sparkLength);
+        _sparkContactOffset = Mathf.Max(0f, _sparkContactOffset);
     }
 
     void OnEnable()
@@ -223,6 +223,8 @@ public sealed class ChainLightningEffect : MonoBehaviour
             LayoutSegment(i, states[i].elapsed / EffectiveDuration);
         }
     }
+
+    public void Play() => Play(transform.position, transform.position + transform.forward);
 
     /// <summary>Plays from to using an available slot, wrapping when all slots are busy.</summary>
     public void Play(Vector3 from, Vector3 to)
@@ -355,28 +357,28 @@ public sealed class ChainLightningEffect : MonoBehaviour
         frame.side = Orthogonal(frame.direction);
         frame.secondary = Vector3.Cross(frame.direction, frame.side).normalized;
 
-        int count = Mathf.Clamp(pointCount, MinimumPoints, MaximumPoints);
+        int count = Mathf.Clamp(_pointCount, MinimumPoints, MaximumPoints);
         BuildBasePath(state, frame, count);
-        BuildZigzagPath(state.seed ^ 15485863, frame, count, zigzagRadius, 0f, 0f);
+        BuildZigzagPath(state.seed ^ 15485863, frame, count, _zigzagRadius, 0f, 0f);
         for (int i = 0; i < count; i++)
             softPoints[i] = Vector3.Lerp(basePoints[i], scratchPoints[i], 0.3f);
 
         float brightness = 0.72f + 0.28f * Hash01(state.seed, frame.frame);
         float envelope = OnsetAndDecay(progress) * brightness;
-        float widthScale = Mathf.Clamp(length / linkFullWidthLength, minWidthScale, 1f);
+        float widthScale = Mathf.Clamp(length / _linkFullWidthLength, _minWidthScale, 1f);
         float pulse = 0.9f + 0.18f * brightness;
         GetPulseState(progress, out float pulseHead, out float pulseStrength);
 
         Color displayCoreColor = CoreDisplayColor;
-        displayCoreColor.a *= coreColor.a;
-        Color displayHaloColor = ForceElectricCyan(haloColor, 0.55f, 3.8f, 0.6f);
-        Color displayGlowColor = ForceElectricCyan(glowColor, 0.62f, 3.1f, 0.4f);
+        displayCoreColor.a *= _coreColor.a;
+        Color displayHaloColor = ForceElectricCyan(_haloColor, 0.55f, 3.8f, 0.6f);
+        Color displayGlowColor = ForceElectricCyan(_glowColor, 0.62f, 3.1f, 0.4f);
 
         WriteLine(
             coreLines[segmentIndex],
             scratchPoints,
             count,
-            Mathf.Min(coreWidth * pulse * widthScale, 0.04f),
+            Mathf.Min(_coreWidth * pulse * widthScale, 0.04f),
             displayCoreColor,
             envelope,
             6f,
@@ -395,7 +397,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
             haloLines[segmentIndex],
             softPoints,
             count,
-            Mathf.Min(haloWidth * pulse * widthScale, 0.12f),
+            Mathf.Min(_haloWidth * pulse * widthScale, 0.12f),
             displayHaloColor,
             envelope,
             1.6f,
@@ -406,7 +408,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
         ApplyWarmGradient(
             haloLines[segmentIndex],
             displayHaloColor,
-            warmColor,
+            _warmColor,
             envelope,
             warmCenter,
             warmSpan,
@@ -417,7 +419,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
             glowLines[segmentIndex],
             basePoints,
             count,
-            Mathf.Min(glowWidth * pulse * widthScale, 0.3f),
+            Mathf.Min(_glowWidth * pulse * widthScale, 0.3f),
             displayGlowColor,
             envelope * 0.34f,
             1.1f,
@@ -428,7 +430,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
         ApplyWarmGradient(
             glowLines[segmentIndex],
             displayGlowColor,
-            warmColor,
+            _warmColor,
             envelope * 0.34f,
             warmCenter,
             warmSpan * 1.3f,
@@ -446,9 +448,9 @@ public sealed class ChainLightningEffect : MonoBehaviour
         float arcAngle = Hash01(state.seed ^ 65537, 97) * Mathf.PI * 2f;
         Vector3 arcDirection =
             (frame.side * Mathf.Cos(arcAngle) + frame.secondary * Mathf.Sin(arcAngle)).normalized;
-        float arcMagnitude = arcRadius * frame.lengthScale *
+        float arcMagnitude = _arcRadius * frame.lengthScale *
             (0.6f + 0.6f * Hash01(state.seed ^ 15485863, 101));
-        float wander = jitterRadius * frame.lengthScale;
+        float wander = _jitterRadius * frame.lengthScale;
 
         for (int i = 0; i < count; i++)
         {
@@ -547,8 +549,8 @@ public sealed class ChainLightningEffect : MonoBehaviour
                 strandSeed,
                 frame,
                 count,
-                zigzagRadius * 1.15f,
-                strandSpread * frame.lengthScale * Mathf.Lerp(0.7f, 1.3f, Hash01(strandSeed, 5)),
+                _zigzagRadius * 1.15f,
+                _strandSpread * frame.lengthScale * Mathf.Lerp(0.7f, 1.3f, Hash01(strandSeed, 5)),
                 Mathf.Lerp(2.2f, 4.2f, Hash01(strandSeed, 9))
             );
 
@@ -558,7 +560,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
                 line,
                 scratchPoints,
                 count,
-                strandWidth * widthScale * Mathf.Lerp(0.75f, 1.2f, Hash01(strandSeed, 13)),
+                _strandWidth * widthScale * Mathf.Lerp(0.75f, 1.2f, Hash01(strandSeed, 13)),
                 color,
                 strength,
                 2.6f,
@@ -567,7 +569,7 @@ public sealed class ChainLightningEffect : MonoBehaviour
                 0f
             );
             float strandWarm = i == 0 ? warmAmount : warmAmount * 0.5f;
-            ApplyWarmGradient(line, color, warmColor, strength, warmCenter, warmSpan * 1.4f, strandWarm);
+            ApplyWarmGradient(line, color, _warmColor, strength, warmCenter, warmSpan * 1.4f, strandWarm);
             line.enabled = true;
         }
     }
@@ -583,12 +585,12 @@ public sealed class ChainLightningEffect : MonoBehaviour
         float life = onset * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.14f, 0.62f, progress)));
         int starSeed = state.seed ^ 1299709;
         float flicker = 0.75f + 0.25f * Hash01(starSeed, frame.frame + 17);
-        float size = flashSize * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f) *
+        float size = _flashSize * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f) *
             Mathf.Lerp(0.8f, 1.15f, Hash01(starSeed, frame.frame + 29)) *
             Mathf.Lerp(0.75f, 1f, life);
         float angle = Mathf.Lerp(-0.3f, 0.3f, Hash01(starSeed, frame.frame + 31));
         // Lift the glint off the struck surface so the hot center is not swallowed by the target.
-        Vector3 center = state.to + toViewer * Mathf.Min(flashSize * 0.4f, 0.08f);
+        Vector3 center = state.to + toViewer * Mathf.Min(_flashSize * 0.4f, 0.08f);
 
         for (int i = 0; i < FlashCount; i++)
         {
@@ -619,8 +621,8 @@ public sealed class ChainLightningEffect : MonoBehaviour
 
     void LayoutSparks(int segmentIndex, float progress, SegmentState state, SegmentFrame frame)
     {
-        Color cyanSpark = ForceElectricCyan(sparkGlowColor, 0.75f, 3.2f, 1f);
-        float reach = sparkLength * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f);
+        Color cyanSpark = ForceElectricCyan(_sparkGlowColor, 0.75f, 3.2f, 1f);
+        float reach = _sparkLength * Mathf.Clamp(frame.lengthScale, 0.85f, 1.15f);
 
         for (int i = 0; i < SparkCount; i++)
         {
@@ -648,20 +650,20 @@ public sealed class ChainLightningEffect : MonoBehaviour
 
             float travel = reach * Mathf.Lerp(0.45f, 1.1f, Hash01(sparkSeed, 13)) * (atTarget ? 1f : 0.7f);
             float eased = 1f - (1f - local) * (1f - local);
-            float headDistance = sparkContactOffset + travel * eased;
+            float headDistance = _sparkContactOffset + travel * eased;
             float streak = Mathf.Lerp(0.035f, 0.08f, Hash01(sparkSeed, 17)) * (1f - 0.5f * local);
-            float tailDistance = Mathf.Max(sparkContactOffset, headDistance - streak);
+            float tailDistance = Mathf.Max(_sparkContactOffset, headDistance - streak);
 
             line.positionCount = 2;
             line.SetPosition(0, origin + direction * tailDistance);
             line.SetPosition(1, origin + direction * headDistance);
-            line.widthMultiplier = sparkWidth * Mathf.Lerp(0.9f, 1.5f, Hash01(sparkSeed, 19));
+            line.widthMultiplier = _sparkWidth * Mathf.Lerp(0.9f, 1.5f, Hash01(sparkSeed, 19));
 
             float fade = 1f - local * local;
             float flicker = 0.7f + 0.3f * Hash01(sparkSeed, frame.frame + 23);
             Color head = Color.Lerp(cyanSpark, Color.white, Mathf.Lerp(0.15f, 0.45f, Hash01(sparkSeed, 29)));
             if (Hash01(sparkSeed, 31) < 0.25f)
-                head = Color.Lerp(head, warmColor, 0.6f);
+                head = Color.Lerp(head, _warmColor, 0.6f);
             head.a = Mathf.Clamp01(fade * flicker);
             Color tail = head;
             tail.a *= 0.1f;
@@ -849,20 +851,16 @@ public sealed class ChainLightningEffect : MonoBehaviour
             return;
 #endif
 
-        Material material = lineMaterial;
-        if (material == null)
+        if (_material == null)
         {
-            Shader shader = Shader.Find(FallbackShaderName);
-            if (shader == null)
-                return;
-            runtimeMaterial = new Material(shader)
+            if (!loggedMissingReferenceError)
             {
-                name = "Chain Lightning Runtime Material",
-                hideFlags = HideFlags.HideAndDontSave,
-                enableInstancing = true
-            };
-            material = runtimeMaterial;
+                loggedMissingReferenceError = true;
+                Debug.LogError("[ChainLightningEffect] Material 参照が未設定のため生成しません。", this);
+            }
+            return;
         }
+        Material material = _material;
 
         RemoveStaleGeneratedRoot();
         generatedRoot = new GameObject(GeneratedRootName)
@@ -1028,8 +1026,6 @@ public sealed class ChainLightningEffect : MonoBehaviour
             }
         }
 
-        DestroyRuntimeObject(runtimeMaterial);
-        runtimeMaterial = null;
         propertyBlock = null;
     }
 
@@ -1046,6 +1042,11 @@ public sealed class ChainLightningEffect : MonoBehaviour
 
 #if UNITY_EDITOR
     /// <summary>Editor-only static preview. Runtime playback remains authoritative in Play Mode.</summary>
+    internal void ApplyEditorPreview(float progress)
+    {
+        ApplyEditorPreview(0, transform.position, transform.position + transform.forward, progress);
+    }
+
     internal void ApplyEditorPreview(int segmentIndex, Vector3 from, Vector3 to, float progress)
     {
         if (Application.isPlaying)

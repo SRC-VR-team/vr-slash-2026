@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5734319526968438464
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5084532513702375556}
+  - component: {fileID: 3780317853379114863}
+  m_Layer: 0
+  m_Name: GunLaserEffect
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5084532513702375556
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5734319526968438464}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3780317853379114863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5734319526968438464}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 005fc1db7e6a4fd1ae57169a77566219, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GunLaserEffect
+  _shader: {fileID: 4800000, guid: 25918903d0144a12a92c4d59524e84e9, type: 3}
+  _duration: 0.32
+  _length: 20
+  _coreRadius: 0.018
+  _glowRadius: 0.075
+  _accentRadius: 0.11
+  _showMuzzleAccent: 1
+  _showEndpointAccent: 1
+  _glowColor: {r: 0.18, g: 0.85, b: 2.8, a: 0.34}
+  _coreColor: {r: 2.8, g: 3.5, b: 4, a: 0.96}
+  _accentColor: {r: 1.2, g: 2.5, b: 4, a: 0.72}

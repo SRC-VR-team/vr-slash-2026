@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &357041603009144808
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 56765759415003449}
+  - component: {fileID: 7691734777190344862}
+  m_Layer: 0
+  m_Name: ChainLightningEffect
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &56765759415003449
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 357041603009144808}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7691734777190344862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 357041603009144808}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0801d05c5744cc84762c1a94f00a0e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChainLightningEffect
+  _material: {fileID: 2100000, guid: 8a212e720c1cbc34181b14d2c01dadcb, type: 2}
+  _maxSegments: 7
+  _duration: 0.28
+  _pointCount: 26
+  _jitterRadius: 0.075
+  _zigzagRadius: 0.034
+  _arcRadius: 0.1
+  _strandSpread: 0.06
+  _linkFullWidthLength: 3
+  _minWidthScale: 0.7
+  _glowWidth: 0.24
+  _haloWidth: 0.085
+  _coreWidth: 0.022
+  _strandWidth: 0.016
+  _flashSize: 0.2
+  _sparkWidth: 0.011
+  _sparkLength: 0.3
+  _sparkContactOffset: 0.03
+  _glowColor: {r: 0.02, g: 0.55, b: 3.4, a: 0.4}
+  _haloColor: {r: 0.08, g: 0.62, b: 4.2, a: 0.7}
+  _coreColor: {r: 1.05, g: 1.2, b: 1.4, a: 1}
+  _warmColor: {r: 1, g: 0.8, b: 0.25, a: 0.85}
+  _sparkGlowColor: {r: 0.06, g: 0.75, b: 3.2, a: 0.92}

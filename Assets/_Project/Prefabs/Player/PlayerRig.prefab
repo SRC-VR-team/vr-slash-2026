@@ -2194,6 +2194,9 @@ MonoBehaviour:
   _muzzle: {fileID: 2340974255466742274}
   _input: {fileID: 8296494257466059997}
   _host: {fileID: 3100205630973601263}
+  _explosionEffectPrefab: {fileID: 3780317853379114863, guid: e5e50000000000000000000000000013, type: 3}
+  _laserEffectPrefab: {fileID: 3780317853379114863, guid: cd02c50ab9e14b7c9711dea897086152, type: 3}
+  _chainLightningEffectPrefab: {fileID: 7691734777190344862, guid: 74ad51bee2058834c8bdd9cbef425f07, type: 3}
   _stats:
     Damage: 10
     FireRate: 4

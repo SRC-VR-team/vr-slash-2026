@@ -119,7 +119,15 @@ public static class ExplosionModuleVerification
         if (!condition) throw new InvalidOperationException(label + " | " + _test.Snapshot());
     }
 
-    private static E5ExplosionEffect[] Effects() => Object.FindObjectsByType<E5ExplosionEffect>(FindObjectsInactive.Include);
+    private static GunExplosionEffect[] Effects() => Resources.FindObjectsOfTypeAll<GunExplosionEffect>()
+        .Where(effect => effect != null
+            && effect.gameObject.hideFlags == HideFlags.HideAndDontSave)
+        .ToArray();
+
+    private static GunLaserEffect[] LaserEffects() => Resources.FindObjectsOfTypeAll<GunLaserEffect>()
+        .Where(effect => effect != null
+            && effect.gameObject.hideFlags == HideFlags.HideAndDontSave)
+        .ToArray();
 
     private static void Check(string label, int[] counts, float[] damages, int combo)
     {
@@ -246,15 +254,15 @@ public static class ExplosionModuleVerification
         _test.ApplyLaser();
         Reset();
         yield return Fire();
-        Check("laser + explosion / falloff 40", new[]{2,1,1,1,1}, new[]{110f,80,80,40,10}, 4);
-        Require(Resources.FindObjectsOfTypeAll<E7LaserEffect>().Length == 1, "laser effect coexistence");
+        Check("laser + explosion / falloff 40", new[]{2,1,1,1,1}, new[]{130f,80,80,40,30}, 4);
+        Require(LaserEffects().Length == 1, "laser effect coexistence");
         _gun.gameObject.SetActive(false);
         Require(Effects().All(e => !e.IsPlaying), "disable stops bursts");
         yield return Wait(0.1f);
         _gun.gameObject.SetActive(true);
         Reset();
         yield return Fire();
-        Check("disable / re-enable / falloff 40", new[]{2,1,1,1,1}, new[]{110f,80,80,40,10}, 4);
+        Check("disable / re-enable / falloff 40", new[]{2,1,1,1,1}, new[]{130f,80,80,40,30}, 4);
 
         _test.ReturnToTitle();
         yield return Wait(0.1f);
@@ -294,16 +302,16 @@ public static class ExplosionModuleVerification
         gs.ApplyModifiedPropertiesWithoutUndo();
         yield return Wait(0.8f);
         Require(Effects().All(e => !e.IsPlaying) && Effects().Sum(e => e.GetComponentsInChildren<Renderer>(true).Length) == 40, "saturated pool cleanup");
-        Require(Resources.FindObjectsOfTypeAll<Material>().Count(m => m.shader.name == "Kujiraza/ExplosionAdditive"
+        Require(Resources.FindObjectsOfTypeAll<Material>().Count(m => m.shader.name == "VR2026/Effects/GunExplosion"
             && m.hideFlags == HideFlags.HideAndDontSave) == 40, "bounded E5 materials");
         Record("pool cap / completion");
 
         Object.Destroy(_gun.gameObject);
         yield return Wait(0.1f);
         Require(Effects().Length == 0, "weapon destruction releases E5");
-        Require(Resources.FindObjectsOfTypeAll<Material>().All(m => m.shader.name != "Kujiraza/ExplosionAdditive"
+        Require(Resources.FindObjectsOfTypeAll<Material>().All(m => m.shader.name != "VR2026/Effects/GunExplosion"
             || m.hideFlags != HideFlags.HideAndDontSave), "weapon destruction releases E5 materials");
-        Require(Resources.FindObjectsOfTypeAll<E7LaserEffect>().Length == 0, "weapon destruction releases E7");
+        Require(LaserEffects().Length == 0, "weapon destruction releases E7");
         Record("weapon destruction cleanup");
     }
 }
