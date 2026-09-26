@@ -31,6 +31,8 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
     private int _initialSceneObjectCount;
     private int _chainApplyCount;
     private int _otherApplyCount;
+    private readonly Dictionary<int, Vector3> _densePositions = new Dictionary<int, Vector3>();
+    private TargetLayout _layout = TargetLayout.Dense;
 
     private GUIStyle _titleStyle;
     private GUIStyle _lineStyle;
@@ -56,7 +58,59 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
         );
 
+    /// <summary>
+    /// 配置レイアウト。Dense は既存の密集配置（6体上限）、Sparse は半径2mの内外と連鎖の途切れ、
+    /// Isolated は伝播候補ゼロの確認に使う。位置は Target の Index（1〜8）で引く。
+    /// </summary>
+    private enum TargetLayout
+    {
+        Dense,
+        Sparse,
+        Isolated,
+    }
+
+    // 初撃用は常に射線上。マズル(0,1.2,0)から +Z の射線がこの位置の的へ当たる。
+    private static readonly Vector3 OnRayPosition = new Vector3(0f, 1.2f, 2.5f);
+
+    // 初撃点は (0,1.2,2.3)。T2 は1.8mで届き、T3 は T2 の着弾点から2.1mで届かない。
+    // T4 は初撃点から2.5m離れており、T2 の着弾点からだけ1.8mで届く。
+    private static Vector3 SparsePosition(int index)
+    {
+        switch (index)
+        {
+            case 1:
+                return OnRayPosition;
+            case 2:
+                return new Vector3(2f, 1.2f, 2.5f);
+            case 3:
+                return new Vector3(2f, 1.2f, 4.6f);
+            case 4:
+                return new Vector3(2f, 3.2f, 2.5f);
+            default:
+                return ParkedPosition(index);
+        }
+    }
+
+    // 伝播候補にならない遠隔位置。配置切り替えで使わない的をここへ退避する。
+    private static Vector3 ParkedPosition(int index) => new Vector3(index * 2f, -50f, 0f);
+
     public IReadOnlyList<ChainLightningGameplayTarget> Targets => _targets;
+
+    private void Awake()
+    {
+        if (_targets == null)
+        {
+            return;
+        }
+
+        foreach (ChainLightningGameplayTarget target in _targets)
+        {
+            if (target != null)
+            {
+                _densePositions[target.Index] = target.transform.position;
+            }
+        }
+    }
 
     private IEnumerator Start()
     {
@@ -87,6 +141,7 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.R)) ResetTargets();
         if (Input.GetKeyDown(KeyCode.T)) SetTargetsActive(!AnyTargetActive());
         if (Input.GetKeyDown(KeyCode.G)) SetGunActive(_gun == null || !_gun.gameObject.activeSelf);
+        if (Input.GetKeyDown(KeyCode.L)) CycleLayout();
         if (Input.GetKeyDown(KeyCode.P)) ToggleTitleAndStage();
         if (Input.GetKeyDown(KeyCode.F9)) LogSnapshot("SNAPSHOT");
     }
@@ -456,6 +511,74 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
         LogSnapshot("TARGETS_RESET");
     }
 
+    /// <summary>密集 → 散開 → 単独 の順に切り替える。切り替え時に命中数・HP・Shocked をリセットする。</summary>
+    private void CycleLayout()
+    {
+        switch (_layout)
+        {
+            case TargetLayout.Dense:
+                ApplyLayout(TargetLayout.Sparse);
+                break;
+
+            case TargetLayout.Sparse:
+                ApplyLayout(TargetLayout.Isolated);
+                break;
+
+            default:
+                ApplyLayout(TargetLayout.Dense);
+                break;
+        }
+    }
+
+    /// <summary>レイアウト名（Dense / Sparse / Isolated）で切り替える。eval からの自動検証用。</summary>
+    public string SetLayout(string name)
+    {
+        if (!System.Enum.TryParse(name, true, out TargetLayout layout))
+        {
+            return $"unknown layout: {name}";
+        }
+
+        ApplyLayout(layout);
+        return $"layout={layout}";
+    }
+
+    private void ApplyLayout(TargetLayout layout)
+    {
+        if (_targets != null)
+        {
+            foreach (ChainLightningGameplayTarget target in _targets)
+            {
+                if (target == null)
+                {
+                    continue;
+                }
+
+                target.transform.position = LayoutPosition(layout, target.Index);
+                target.ResetTarget();
+            }
+        }
+
+        _layout = layout;
+        LogSnapshot($"LAYOUT={layout}");
+    }
+
+    private Vector3 LayoutPosition(TargetLayout layout, int index)
+    {
+        switch (layout)
+        {
+            case TargetLayout.Sparse:
+                return SparsePosition(index);
+
+            case TargetLayout.Isolated:
+                return index == 1 ? OnRayPosition : ParkedPosition(index);
+
+            default:
+                return _densePositions.TryGetValue(index, out Vector3 dense)
+                    ? dense
+                    : OnRayPosition;
+        }
+    }
+
     public void SetTargetsActive(bool active)
     {
         if (_targets != null)
@@ -525,6 +648,7 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
         builder.Append(" chainApply=").Append(_chainApplyCount);
         builder.Append(" otherApply=").Append(_otherApplyCount);
         builder.Append(" targetsActive=").Append(AnyTargetActive());
+        builder.Append(" layout=").Append(_layout);
         builder.Append(" sceneObjects=").Append(sceneObjects);
         builder.Append(" runtimeDelta=").Append(sceneObjects - _initialSceneObjectCount);
 
@@ -590,11 +714,13 @@ public sealed class ChainLightningGameplayTestController : MonoBehaviour
         GUILayout.Label("Left Click: Fire via PlayerInput (no direct Fire call)", _lineStyle);
         GUILayout.Label("U: Apply Chain.asset   O: Apply other gun module", _lineStyle);
         GUILayout.Label("R: Reset targets   T: Toggle targets   G: Toggle gun", _lineStyle);
+        GUILayout.Label("L: Layout Dense -> Sparse -> Isolated", _lineStyle);
         GUILayout.Label("P: Phase (Title->Stage / GameOver->Title)   F9: Snapshot log", _lineStyle);
         GUILayout.Label("Layout: primary + 7 candidates within 2m -> 1+6 hit, spare 0.", _lineStyle);
+        GUILayout.Label("Sparse: 1.8m hit / 2.1m miss / 2nd hop only. Isolated: no candidate.", _lineStyle);
         GUILayout.Space(8f);
         GUILayout.Label(
-            $"Phase: {(GameManager.Instance != null ? GameManager.Instance.Phase : GamePhase.Title)}"
+            $"Layout: {_layout}  Phase: {(GameManager.Instance != null ? GameManager.Instance.Phase : GamePhase.Title)}"
                 + $"  Modules: {ModuleSummary()}  Combo: {(GameManager.Instance != null ? GameManager.Instance.Combo : 0)}",
             _lineStyle
         );
