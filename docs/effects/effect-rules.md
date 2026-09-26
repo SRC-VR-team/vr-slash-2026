@@ -77,7 +77,7 @@
 
 - E-5：大きさは `Play(float radius)` で渡す。
 - E-7：`ILaserShotEffect` も実装する。長さ・太さは `_length` / `_coreRadius` などの個別の欄を使う。
-- E-12：PR #176 でマージ見込み。すでにprefabとMaterialを使う作りのため、主な移行内容は次のとおり。
+- E-12：PR #176 でマージ済み。すでにprefabとMaterialを使う作りのため、主な移行内容は次のとおり。
   - `Shader.Find` によるフォールバックを削除する。
   - prefabを `ChainLightningModule` 経由ではなく `GunWeapon` が直接持つ。
   - Materialを `Materials/Effects/Gun/` に、prefabを `Prefabs/Effects/Gun/` に移す。
