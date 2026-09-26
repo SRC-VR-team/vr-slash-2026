@@ -53,7 +53,7 @@
 
 - `_Project` の実行時コードに、プレビュー用コンポーネントや `[ExecuteAlways]` を置かない。
 - エディタ用プレビューは `internal void ApplyEditorPreview(float progress)` に統一する。
-- 再生ボタンは共通の `EffectPreviewReplayButton` にまとめる。
+- 再生ボタンは、`IPlayableEffect` 経由で動く共通の `EffectPreviewReplayButton` にまとめる。エフェクト固有の型は追加しない（マージ時の衝突を避けるため）。
 - ビルド前チェックで、エフェクトのprefab参照とShader・Material参照が空でないことを確認する。
 
 ## 7. 名前を変えるときの注意
