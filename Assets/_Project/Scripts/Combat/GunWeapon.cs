@@ -76,6 +76,9 @@ public sealed class GunWeapon : MonoBehaviour
     private float _shotEffectRange;
     private int _shotEffectPierceCount;
 
+    private GameObject _muzzleEffectObject;
+    private E8MuzzleEffect _muzzleEffect;
+
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
     private struct ExplosionTargetHit
@@ -126,6 +129,7 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopShotEffect();
         StopExplosionEffects();
+        StopMuzzleEffect();
         ClearExplosiveProjectiles();
     }
 
@@ -133,6 +137,8 @@ public sealed class GunWeapon : MonoBehaviour
     {
         ClearExplosiveProjectiles();
         DestroyExplosionEffects();
+        StopMuzzleEffect();
+        DestroyMuzzleEffect();
         if (_shotEffectObject != null)
         {
             Destroy(_shotEffectObject);
@@ -149,6 +155,7 @@ public sealed class GunWeapon : MonoBehaviour
         {
             StopShotEffect();
             StopExplosionEffects();
+            StopMuzzleEffect();
             ClearExplosiveProjectiles();
         }
     }
@@ -255,6 +262,8 @@ public sealed class GunWeapon : MonoBehaviour
     /// </summary>
     private float Fire()
     {
+        PlayMuzzleEffect();
+
         float fireInterval = GetFireInterval();
         bool hasCustomReplacementInterval = false;
 
@@ -715,6 +724,41 @@ public sealed class GunWeapon : MonoBehaviour
     {
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
+    }
+
+    /// <summary>発射のたびに同じ E-8 を再生し直す。前回分は頭からやり直されるので同時に2つ出ない。</summary>
+    private void PlayMuzzleEffect()
+    {
+        if (_muzzleEffectObject == null)
+        {
+            _muzzleEffectObject = new GameObject("E8 Muzzle Effect (Runtime)")
+            {
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            _muzzleEffect = _muzzleEffectObject.AddComponent<E8MuzzleEffect>();
+        }
+
+        _muzzleEffectObject.transform.SetPositionAndRotation(_muzzle.position, _muzzle.rotation);
+        _muzzleEffect.Play();
+    }
+
+    private void StopMuzzleEffect()
+    {
+        if (_muzzleEffect != null)
+        {
+            _muzzleEffect.Stop();
+        }
+    }
+
+    private void DestroyMuzzleEffect()
+    {
+        if (_muzzleEffectObject != null)
+        {
+            Destroy(_muzzleEffectObject);
+        }
+
+        _muzzleEffect = null;
+        _muzzleEffectObject = null;
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>

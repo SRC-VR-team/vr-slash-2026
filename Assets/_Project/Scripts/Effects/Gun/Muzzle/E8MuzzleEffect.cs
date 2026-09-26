@@ -5,10 +5,11 @@ using UnityEngine;
 public sealed class E8MuzzleEffect : MonoBehaviour
 {
     const int LayerCount = 4;
+    const string MuzzleShaderName = "Kujiraza/MuzzleAdditive";
 
     [SerializeField] Shader effectShader;
     [SerializeField, Min(0.01f)] float duration = 0.12f;
-    [SerializeField, Min(0.01f)] float size = 0.32f;
+    [SerializeField, Min(0.01f)] float size = 0.20f;
     [SerializeField] Color glowColor = new Color(1f, 0.16f, 0.01f, 0.3f);
     [SerializeField] Color flameColor = new Color(1f, 0.48f, 0.03f, 0.88f);
     [SerializeField] Color coreColor = new Color(2.3f, 1.7f, 0.82f, 0.88f);
@@ -125,13 +126,18 @@ public sealed class E8MuzzleEffect : MonoBehaviour
     void EnsureCreated()
     {
         // Prefab assets must not acquire transient children during loading or import.
-        if (!gameObject.scene.IsValid())
+        bool isTransientRuntimeObject = gameObject.hideFlags == HideFlags.HideAndDontSave;
+        if (!gameObject.scene.IsValid() && !isTransientRuntimeObject)
             return;
 #if UNITY_EDITOR
         if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))
             return;
 #endif
-        if (HasCreatedLayers() || effectShader == null)
+        if (HasCreatedLayers())
+            return;
+        if (effectShader == null)
+            effectShader = Shader.Find(MuzzleShaderName);
+        if (effectShader == null)
             return;
 
         ClearGeneratedLayers();
