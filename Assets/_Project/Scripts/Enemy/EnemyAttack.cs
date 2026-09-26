@@ -31,6 +31,10 @@ public sealed class EnemyAttack : MonoBehaviour
     [SerializeField]
     private EnemyView _view;
 
+    [Header("敵の状態")]
+    [SerializeField]
+    private EnemyHealth _health;
+
     [Header("判定の中心。未設定ならこの GameObject の位置")]
     [SerializeField]
     private Transform _centerAttackPoint;
@@ -70,6 +74,13 @@ public sealed class EnemyAttack : MonoBehaviour
         get
         {
             if (_isAttacking || _data == null)
+            {
+                return false;
+            }
+
+            // Shocked 中は新しい攻撃を開始できない。 Sandbox などで参照が
+            // 未設定の場合は、EnemyHealth 不在時の挙動を変えない。
+            if (_health != null && _health.IsShocked)
             {
                 return false;
             }

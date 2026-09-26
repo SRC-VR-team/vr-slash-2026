@@ -11,7 +11,7 @@ using UnityEngine;
 ///   Die()              … プレイヤーが倒した。ReportEnemyDefeated を呼ぶ
 ///   DespawnSilently()  … 倒していない敵の掃除（#43 の DespawnAll）。加点しない
 /// </summary>
-public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
+public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusReceiver
 {
     [Header("この敵の数値（HP / スコア / Exp など）")]
     [SerializeField]
@@ -60,6 +60,9 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
     // （貫通弾・複数ペレット）で Die() が二重に走らないよう自分で落とす。
     private bool _isAlive = true;
 
+    // Shocked の終了時刻。再付与時は現在時刻から Duration を作り直す。
+    private float _shockUntil;
+
     private void Awake()
     {
         _spawnedAt = Time.time;
@@ -87,6 +90,17 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
                 this
             );
         }
+    }
+
+    private void OnEnable()
+    {
+        // 無効化・再有効化や再利用時に、前の敵へ付与した状態を引き継がない。
+        _shockUntil = 0f;
+    }
+
+    private void OnDisable()
+    {
+        _shockUntil = 0f;
     }
 
     private void OnDestroy()
@@ -127,6 +141,21 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat
             Die(info);
         }
     }
+
+    public void ApplyStatus(in StatusInfo info)
+    {
+        // DoT (#165) はこの実装では扱わない。
+        if (info.Kind != StatusKind.Shocked)
+        {
+            return;
+        }
+
+        // 再付与は残りを加算せず、現在時刻から Duration を設定し直す。
+        _shockUntil = Time.time + Mathf.Max(0f, info.Duration);
+    }
+
+    /// <summary>Shocked 状態の敵か。</summary>
+    public bool IsShocked => Time.time < _shockUntil;
 
     /// <summary>敵はコンボに数える（障害物 #59 とプレイヤー #41 は false）。</summary>
     public bool BuildsCombo => true;
