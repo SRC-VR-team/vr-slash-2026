@@ -18,6 +18,7 @@ public sealed class E12ProductionChainLightningPreviewController : MonoBehaviour
     const float ShowcaseProgress = 0.28f;
 
     [SerializeField] ChainLightningEffect effect;
+    [SerializeField] ChainLightningEffect effectB;
     [SerializeField] bool loopEnabled;
 
     float nextLoopAt;
@@ -34,7 +35,7 @@ public sealed class E12ProductionChainLightningPreviewController : MonoBehaviour
             effect = GetComponent<ChainLightningEffect>();
 
         if (Application.isPlaying)
-            Replay();
+            ReplayAll();
 #if UNITY_EDITOR
         else
             ShowPreview(ShowcaseProgress);
@@ -47,10 +48,17 @@ public sealed class E12ProductionChainLightningPreviewController : MonoBehaviour
             return;
 
         Keyboard keyboard = Keyboard.current;
+        Mouse mouse = Mouse.current;
         if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
-            Replay();
+            ReplayAll();
+        if (keyboard != null && keyboard.digit1Key.wasPressedThisFrame)
+            ReplayChain(effect, Vector3.zero);
+        if (keyboard != null && keyboard.digit2Key.wasPressedThisFrame)
+            ReplayChain(effectB, SecondInstanceOffset);
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            ReplayAll();
         if (keyboard != null && keyboard.sKey.wasPressedThisFrame)
-            Stop();
+            StopAll();
         if (keyboard != null && keyboard.lKey.wasPressedThisFrame)
         {
             loopEnabled = !loopEnabled;
@@ -58,27 +66,43 @@ public sealed class E12ProductionChainLightningPreviewController : MonoBehaviour
         }
 
         if (loopEnabled && Time.time >= nextLoopAt)
-            Replay();
+            ReplayAll();
     }
 
     public void Replay()
     {
-        if (effect == null)
-            effect = GetComponent<ChainLightningEffect>();
-        if (effect == null)
+        ReplayAll();
+    }
+
+    public void ReplayAll()
+    {
+        ReplayChain(effect, Vector3.zero);
+        ReplayChain(effectB, SecondInstanceOffset);
+        nextLoopAt = Time.time + TotalTimelineDuration;
+    }
+
+    public void ReplayChain(ChainLightningEffect target, Vector3 offset)
+    {
+        if (target == null)
             return;
 
-        effect.Stop();
-        int segmentCount = Mathf.Min(effect.ActiveSegmentCount, ChainPoints.Length - 1);
+        target.Stop();
+        int segmentCount = Mathf.Min(target.ActiveSegmentCount, ChainPoints.Length - 1);
         for (int i = 0; i < segmentCount; i++)
-            effect.PlaySegment(i, ChainPoints[i], ChainPoints[i + 1]);
-        nextLoopAt = Time.time + TotalTimelineDuration;
+            target.PlaySegment(i, ChainPoints[i] + offset, ChainPoints[i + 1] + offset);
     }
 
     public void Stop()
     {
+        StopAll();
+    }
+
+    public void StopAll()
+    {
         if (effect != null)
             effect.Stop();
+        if (effectB != null)
+            effectB.Stop();
     }
 
 #if UNITY_EDITOR
@@ -102,10 +126,33 @@ public sealed class E12ProductionChainLightningPreviewController : MonoBehaviour
                 localProgress
             );
         }
+
+        if (effectB == null)
+            return;
+
+        effectB.ClearEditorPreview();
+        segmentCount = Mathf.Min(effectB.ActiveSegmentCount, ChainPoints.Length - 1);
+        for (int i = 0; i < segmentCount; i++)
+        {
+            effectB.ApplyEditorPreview(
+                i,
+                ChainPoints[i] + SecondInstanceOffset,
+                ChainPoints[i + 1] + SecondInstanceOffset,
+                localProgress
+            );
+        }
     }
 #endif
 
     float TotalTimelineDuration =>
-        (effect != null ? effect.SegmentDuration : 0.18f) +
+        Mathf.Max(
+            effect != null ? effect.SegmentDuration : 0.18f,
+            effectB != null ? effectB.SegmentDuration : 0.18f
+        ) +
         LoopPadding;
+
+    Vector3 SecondInstanceOffset =>
+        effect != null && effectB != null
+            ? effectB.transform.position - effect.transform.position
+            : Vector3.zero;
 }
