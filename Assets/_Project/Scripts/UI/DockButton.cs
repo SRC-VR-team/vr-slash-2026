@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 /// <summary>
@@ -21,42 +22,50 @@ public sealed class DockButton : MonoBehaviour, IPointerTarget
     [SerializeField]
     private DockAction _action = DockAction.StartGame;
 
-    [Header("ハイライトする枠")]
     [SerializeField]
-    private Renderer _frame;
+    private TMP_Text _text;
 
-    [Header("色（通常 / 指されている）")]
+    [Header("テキストの色（通常 / 指されている）")]
     [SerializeField]
     private Color _normalColor = new Color(0.22f, 0.25f, 0.32f);
 
     [SerializeField]
     private Color _highlightColor = new Color(0.4f, 0.85f, 1f);
 
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP
-    private static readonly int ColorId = Shader.PropertyToID("_Color"); // Built-in
+    [Header("カードの表面（厚めの板の前面に重ねて置く）")]
+    [SerializeField]
+    private SpriteRenderer _faceRenderer;
 
-    private MaterialPropertyBlock _block;
+    [Header("表面の絵（通常 / 指されている）")]
+    [SerializeField]
+    private Sprite _faceNormalSprite;
+
+    [SerializeField]
+    private Sprite _faceHighlightSprite;
 
     private void Awake()
     {
-        _block = new MaterialPropertyBlock();
         ApplyColor(_normalColor);
+        ApplyFace(_faceNormalSprite);
     }
 
     public void OnPointerEnter()
     {
         ApplyColor(_highlightColor);
+        ApplyFace(_faceHighlightSprite);
     }
 
     public void OnPointerExit()
     {
         ApplyColor(_normalColor);
+        ApplyFace(_faceNormalSprite);
     }
 
     /// <summary>★パネルを閉じる前に呼ぶ。消えた対象に OnPointerExit は届かない。</summary>
     public void ResetHighlight()
     {
         ApplyColor(_normalColor);
+        ApplyFace(_faceNormalSprite);
     }
 
     [ContextMenu("テスト：このボタンを押す")]
@@ -81,19 +90,21 @@ public sealed class DockButton : MonoBehaviour, IPointerTarget
 
     private void ApplyColor(Color color)
     {
-        if (_frame == null)
+        if (_text == null)
         {
             return;
         }
 
-        if (_block == null)
+        _text.color = color;
+    }
+
+    private void ApplyFace(Sprite sprite)
+    {
+        if (_faceRenderer == null || sprite == null)
         {
-            _block = new MaterialPropertyBlock();
+            return;
         }
 
-        _frame.GetPropertyBlock(_block);
-        _block.SetColor(BaseColorId, color);
-        _block.SetColor(ColorId, color);
-        _frame.SetPropertyBlock(_block);
+        _faceRenderer.sprite = sprite;
     }
 }
