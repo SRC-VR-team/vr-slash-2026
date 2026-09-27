@@ -2198,6 +2198,7 @@ MonoBehaviour:
   _laserEffectPrefab: {fileID: 3780317853379114863, guid: cd02c50ab9e14b7c9711dea897086152, type: 3}
   _chainLightningEffectPrefab: {fileID: 7691734777190344862, guid: 74ad51bee2058834c8bdd9cbef425f07, type: 3}
   _muzzleEffectPrefab: {fileID: 11400000, guid: 756c24b7e2c04be8a3f3448316ce5eed, type: 3}
+  _shotgunMuzzleEffectPrefab: {fileID: 11400000, guid: ac91a358933e482eae5834cbc2a250e4, type: 3}
   _stats:
     Damage: 10
     FireRate: 4

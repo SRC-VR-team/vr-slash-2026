@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>武器モジュールを実際の IDamageable 経路で確認する Sandbox 専用ターゲット。</summary>
 public sealed class WeaponModuleTestTarget : MonoBehaviour, IDamageable
@@ -14,6 +15,7 @@ public sealed class WeaponModuleTestTarget : MonoBehaviour, IDamageable
     private int _hitCount;
     private DamageInfo _lastDamage;
     private bool _hasLastDamage;
+    private readonly List<Vector3> _hitPoints = new List<Vector3>();
 
     public float Hp => _hp;
     public float MaxHp => _maxHp;
@@ -21,6 +23,7 @@ public sealed class WeaponModuleTestTarget : MonoBehaviour, IDamageable
     public DamageInfo LastDamage => _lastDamage;
     public bool HasLastDamage => _hasLastDamage;
     public bool BuildsCombo => _buildsCombo;
+    public IReadOnlyList<Vector3> HitPoints => _hitPoints;
 
     private void Awake()
     {
@@ -37,6 +40,7 @@ public sealed class WeaponModuleTestTarget : MonoBehaviour, IDamageable
         _lastDamage = info;
         _hasLastDamage = true;
         _hitCount++;
+        _hitPoints.Add(info.Point);
         _hp = Mathf.Max(0f, _hp - info.Amount);
         RefreshDisplay();
     }
@@ -47,6 +51,7 @@ public sealed class WeaponModuleTestTarget : MonoBehaviour, IDamageable
         _hitCount = 0;
         _lastDamage = default;
         _hasLastDamage = false;
+        _hitPoints.Clear();
         RefreshDisplay();
     }
 
