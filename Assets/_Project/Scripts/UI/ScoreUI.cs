@@ -8,9 +8,9 @@ using UnityEngine;
 ///
 /// ★このゲームのスコアはコンボ倍率で決まるので、<b>コンボ表示が最も重要</b>。
 ///   プレイヤーが一目で分かる必要があるのは3つ（issue の DoD）。
-///     ・現在のコンボ数
-///     ・閾値までどれくらいか      → ゲージ
-///     ・1.2 倍が発動しているか    → 色
+///     ・現在のコンボ数            → ラベルの数字
+///     ・閾値までどれくらいか      → 枠の絵に焼き込み済み（"/50"等。ゲージは持たない）
+///     ・1.2 倍が発動しているか    → ラベルの色 ＋ 枠の絵を丸ごと差し替え
 ///
 /// ★毎フレーム更新しない。イベントが来たときだけ描く。
 ///   文字列生成も変化時だけ（TextMeshPro.SetText の書式版はアロケートしない）。
@@ -21,24 +21,30 @@ public sealed class ScoreUI : MonoBehaviour
     [SerializeField]
     private TextMeshPro _scoreLabel;
 
-    [Header("経験値")]
+    [Header(
+        "経験値。絵（zawa素材 XP_bar）は変形させず、Kujiraza/UIBarFill シェーダーでクリップする"
+    )]
     [SerializeField]
     private TextMeshPro _levelLabel;
 
     [SerializeField]
-    private Transform _expBarPivot;
+    private SpriteRenderer _expBarRenderer;
 
     [Header("コンボ")]
     [SerializeField]
     private TextMeshPro _comboLabel;
 
+    [Header("コンボの枠。ゲージではなく、通常/ブースト中で絵ごと差し替える（zawa素材）")]
     [SerializeField]
-    private Transform _comboBarPivot;
+    private SpriteRenderer _comboFrameRenderer;
 
     [SerializeField]
-    private Renderer _comboBarRenderer;
+    private Sprite _comboFrameNormalSprite;
 
-    [Header("コンボの色（通常 / 1.2倍 発動中）")]
+    [SerializeField]
+    private Sprite _comboFrameBoostSprite;
+
+    [Header("コンボ数値の色（通常 / 1.2倍 発動中）")]
     [SerializeField]
     private Color _comboNormalColor = new Color(0.75f, 0.85f, 1f);
 
@@ -52,31 +58,16 @@ public sealed class ScoreUI : MonoBehaviour
     [SerializeField]
     private float _brokenSeconds = 1.2f;
 
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP
-    private static readonly int ColorId = Shader.PropertyToID("_Color"); // Built-in
+    private static readonly int FillAmountId = Shader.PropertyToID("_FillAmount");
 
-    private MaterialPropertyBlock _block;
-
-    // ★満タンのときのピボットの X スケール。1 とは限らないので Prefab の値を基準にする（#52 と同じ）。
-    private float _expFullScaleX = 1f;
-    private float _comboFullScaleX = 1f;
+    private MaterialPropertyBlock _expBlock;
 
     /// <summary>コンボ消失の表示が消えるまでの残り秒。0 以下なら演出は出ていない。</summary>
     private float _brokenLeft;
 
     private void Awake()
     {
-        _block = new MaterialPropertyBlock();
-
-        if (_expBarPivot != null)
-        {
-            _expFullScaleX = _expBarPivot.localScale.x;
-        }
-
-        if (_comboBarPivot != null)
-        {
-            _comboFullScaleX = _comboBarPivot.localScale.x;
-        }
+        _expBlock = new MaterialPropertyBlock();
 
         HideComboBroken();
     }
@@ -153,7 +144,7 @@ public sealed class ScoreUI : MonoBehaviour
     {
         if (_scoreLabel != null)
         {
-            _scoreLabel.SetText("{0}", score);
+            _scoreLabel.SetText($" Score : {score}");
         }
     }
 
@@ -176,7 +167,7 @@ public sealed class ScoreUI : MonoBehaviour
             _levelLabel.SetText("Lv {0}", gm.Level);
         }
 
-        SetBar(_expBarPivot, _expFullScaleX, next > 0 ? (float)exp / next : 0f);
+        ApplyExpFill(next > 0 ? (float)exp / next : 0f);
     }
 
     /// <summary>
@@ -225,12 +216,15 @@ public sealed class ScoreUI : MonoBehaviour
             _comboLabel.color = boosted ? _comboBoostColor : _comboNormalColor;
         }
 
-        GameManager gm = GameManager.Instance;
-        int threshold = gm != null ? gm.ComboThreshold : 0;
-
-        // 閾値「超え」で発動するので、ゲージが満タン＝あと1発で発動、という見え方になる。
-        SetBar(_comboBarPivot, _comboFullScaleX, threshold > 0 ? (float)combo / threshold : 0f);
-        ApplyColor(_comboBarRenderer, boosted ? _comboBoostColor : _comboNormalColor);
+        // ★ゲージは持たない。枠の絵ごと通常/ブースト中で差し替える（zawa素材、"/50"等は絵に焼き込み済み）。
+        if (_comboFrameRenderer != null)
+        {
+            Sprite frame = boosted ? _comboFrameBoostSprite : _comboFrameNormalSprite;
+            if (frame != null)
+            {
+                _comboFrameRenderer.sprite = frame;
+            }
+        }
     }
 
     /// <summary>
@@ -262,40 +256,23 @@ public sealed class ScoreUI : MonoBehaviour
     }
 
     /// <summary>
-    /// ゲージの伸縮。子の板は localPosition.x = +0.5 に置いてあるので、
-    /// 親をこの軸で縮めると左端を固定したまま短くなる（#52 と同じ作り）。
+    /// ゲージの伸縮。Transform やサイズには触れず、シェーダーの _FillAmount だけ変える
+    /// （HpBarUI と同じ作り）。
     /// </summary>
-    private void SetBar(Transform pivot, float fullScaleX, float ratio)
+    private void ApplyExpFill(float ratio)
     {
-        if (pivot == null)
+        if (_expBarRenderer == null)
         {
             return;
         }
 
-        Vector3 scale = pivot.localScale;
-        scale.x = fullScaleX * Mathf.Clamp01(ratio);
-        pivot.localScale = scale;
-    }
-
-    /// <summary>
-    /// ★renderer.material を触るとマテリアルが複製されて増える。
-    ///   MaterialPropertyBlock なら複製されない（HpBarUI / EnemyView と同じ理由）。
-    /// </summary>
-    private void ApplyColor(Renderer target, Color color)
-    {
-        if (target == null)
+        if (_expBlock == null)
         {
-            return;
+            _expBlock = new MaterialPropertyBlock();
         }
 
-        if (_block == null)
-        {
-            _block = new MaterialPropertyBlock();
-        }
-
-        target.GetPropertyBlock(_block);
-        _block.SetColor(BaseColorId, color);
-        _block.SetColor(ColorId, color);
-        target.SetPropertyBlock(_block);
+        _expBarRenderer.GetPropertyBlock(_expBlock);
+        _expBlock.SetFloat(FillAmountId, Mathf.Clamp01(ratio));
+        _expBarRenderer.SetPropertyBlock(_expBlock);
     }
 }
