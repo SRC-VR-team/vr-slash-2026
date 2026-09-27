@@ -129,7 +129,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 100000, guid: cb5c8150b3834e40b0bcbed717e236d4, type: 3}
       propertyPath: m_Name
-      value: E8_MuzzleEffect
+      value: GunMuzzlePreview
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: cb5c8150b3834e40b0bcbed717e236d4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -195,7 +195,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 73d05d267ba05b54a929540d5c0a4eac, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::E8MuzzleShotPreviewController
+  m_EditorClassIdentifier: Assembly-CSharp::GunMuzzleShotPreviewController
   fireInterval: 0.25
 --- !u!1 &2042103380
 GameObject:

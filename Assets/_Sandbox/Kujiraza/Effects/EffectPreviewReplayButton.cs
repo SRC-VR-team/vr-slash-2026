@@ -4,12 +4,10 @@ using System.Collections.Generic;
 public sealed class EffectPreviewReplayButton : MonoBehaviour
 {
     readonly List<IPlayableEffect> effects = new List<IPlayableEffect>();
-    E8MuzzleEffect muzzleEffect;
 
     void Awake()
     {
         RefreshEffects();
-        muzzleEffect = FindAnyObjectByType<E8MuzzleEffect>(FindObjectsInactive.Include);
     }
 
     void OnGUI()
@@ -26,11 +24,6 @@ public sealed class EffectPreviewReplayButton : MonoBehaviour
                 effect.Play();
             }
         }
-
-        float muzzleButtonTop = 24f + 64f * effects.Count;
-        if (muzzleEffect != null
-            && GUI.Button(new Rect(24f, muzzleButtonTop, 180f, 52f), "Replay E-8"))
-            muzzleEffect.Play();
     }
 
     void RefreshEffects()

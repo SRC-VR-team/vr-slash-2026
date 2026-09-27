@@ -33,7 +33,7 @@ public sealed class GunMuzzleEffectGameplayTestController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F9))
             Debug.Log("[GunMuzzleEffectGameplayTest] SNAPSHOT " + Snapshot(), this);
 
-        E8MuzzleEffect[] effects = Effects();
+        GunMuzzleEffect[] effects = Effects();
         int playing = effects.Count(effect => effect != null && effect.IsPlaying);
         _peakEffectInstances = Mathf.Max(_peakEffectInstances, effects.Length);
         _peakPlayingEffects = Mathf.Max(_peakPlayingEffects, playing);
@@ -62,7 +62,7 @@ public sealed class GunMuzzleEffectGameplayTestController : MonoBehaviour
 
     public string Snapshot()
     {
-        E8MuzzleEffect[] effects = Effects();
+        GunMuzzleEffect[] effects = Effects();
         int playing = effects.Count(effect => effect != null && effect.IsPlaying);
         string muzzlePosition = _muzzle != null ? _muzzle.position.ToString("F3") : "none";
         return $"gunActive={_gun != null && _gun.gameObject.activeSelf} "
@@ -70,9 +70,9 @@ public sealed class GunMuzzleEffectGameplayTestController : MonoBehaviour
             + $"peak={_peakEffectInstances}/{_peakPlayingEffects}";
     }
 
-    private static E8MuzzleEffect[] Effects()
+    private static GunMuzzleEffect[] Effects()
     {
-        return FindObjectsByType<E8MuzzleEffect>(
+        return FindObjectsByType<GunMuzzleEffect>(
             FindObjectsInactive.Include,
             FindObjectsSortMode.None
         );

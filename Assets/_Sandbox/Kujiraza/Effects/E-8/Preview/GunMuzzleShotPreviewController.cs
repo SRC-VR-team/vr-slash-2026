@@ -2,15 +2,15 @@ using UnityEngine;
 
 // E-8 発射状況の確認用。Play モードで発射を再現し、連射時の打ち切り(重なり防止)を目視確認する。
 [DisallowMultipleComponent]
-public sealed class E8MuzzleShotPreviewController : MonoBehaviour
+public sealed class GunMuzzleShotPreviewController : MonoBehaviour
 {
     [SerializeField, Min(0.05f)] float fireInterval = 0.25f;
 
-    E8MuzzleEffect effect;
+    GunMuzzleEffect effect;
     bool autoFire;
     float nextFireTime;
 
-    void Awake() => effect = GetComponent<E8MuzzleEffect>();
+    void Awake() => effect = GetComponent<GunMuzzleEffect>();
 
     void Update()
     {

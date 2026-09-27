@@ -1,4 +1,4 @@
-Shader "Kujiraza/MuzzleAdditive"
+Shader "VR2026/Effects/GunMuzzle"
 {
     Properties
     {
