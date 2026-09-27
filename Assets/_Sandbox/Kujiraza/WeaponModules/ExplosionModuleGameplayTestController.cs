@@ -79,8 +79,10 @@ public sealed class ExplosionModuleGameplayTestController : MonoBehaviour
         Physics.SyncTransforms();
     }
 
-    private static E5ExplosionEffect[] Effects() => FindObjectsByType<E5ExplosionEffect>(
-        FindObjectsInactive.Include);
+    private static GunExplosionEffect[] Effects() => Resources.FindObjectsOfTypeAll<GunExplosionEffect>()
+        .Where(effect => effect != null
+            && effect.gameObject.hideFlags == HideFlags.HideAndDontSave)
+        .ToArray();
 
     public string Snapshot()
     {
