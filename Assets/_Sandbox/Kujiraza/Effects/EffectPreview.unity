@@ -438,7 +438,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 100000, guid: cb5c8150b3834e40b0bcbed717e236d4, type: 3}
       propertyPath: m_Name
-      value: E8_MuzzleEffect
+      value: GunMuzzlePreview
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: cb5c8150b3834e40b0bcbed717e236d4, type: 3}
       propertyPath: m_LocalPosition.x

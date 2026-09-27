@@ -1,15 +1,15 @@
 using UnityEngine;
 
-[ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(E8MuzzleEffect))]
-public sealed class E8MuzzleEffectPreview : MonoBehaviour
+[ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(GunMuzzleEffect))]
+public sealed class GunMuzzleEffectPreview : MonoBehaviour
 {
-    E8MuzzleEffect effect;
+    GunMuzzleEffect effect;
 
     void OnEnable()
     {
         RefreshEffect();
         if (!Application.isPlaying)
-            effect.ApplyEditorPreview();
+            effect.ApplyEditorPreview(0.2f);
     }
 
     void Update()
@@ -19,7 +19,7 @@ public sealed class E8MuzzleEffectPreview : MonoBehaviour
 
         if (effect == null)
             RefreshEffect();
-        effect.ApplyEditorPreview();
+        effect.ApplyEditorPreview(0.2f);
     }
 
     void OnDisable()
@@ -36,6 +36,6 @@ public sealed class E8MuzzleEffectPreview : MonoBehaviour
 
     void RefreshEffect()
     {
-        effect = GetComponent<E8MuzzleEffect>();
+        effect = GetComponent<GunMuzzleEffect>();
     }
 }

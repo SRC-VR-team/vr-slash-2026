@@ -32,6 +32,10 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private ChainLightningEffect _chainLightningEffectPrefab;
 
+    [Tooltip("銃口の発射エフェクトの Prefab。未設定なら演出だけスキップし、射撃はそのまま通す")]
+    [SerializeField]
+    private GunMuzzleEffect _muzzleEffectPrefab;
+
     [Header("設定")]
     [SerializeField]
     private WeaponStats _stats; // 攻撃パラメータ（構造体）
@@ -77,6 +81,7 @@ public sealed class GunWeapon : MonoBehaviour
     private bool _reportedMissingExplosionPrefab;
     private bool _reportedMissingLaserPrefab;
     private bool _reportedMissingChainLightningPrefab;
+    private bool _reportedMissingMuzzlePrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
@@ -102,6 +107,7 @@ public sealed class GunWeapon : MonoBehaviour
 
     private GameObject _chainLightningObject;
     private ChainLightningEffect _chainLightning;
+    private GunMuzzleEffect _muzzleEffect;
 
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
@@ -146,6 +152,7 @@ public sealed class GunWeapon : MonoBehaviour
         _nextFireTime = 0f;
         StopShotEffect();
         StopChainLightning();
+        StopMuzzleEffect();
 
         //overheatRegistryに過熱率を適用
     }
@@ -155,8 +162,10 @@ public sealed class GunWeapon : MonoBehaviour
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopShotEffect();
         StopChainLightning();
+        StopMuzzleEffect();
         DestroyShotEffect();
         DestroyChainLightning();
+        DestroyMuzzleEffect();
         DestroyExplosionEffects();
         ClearExplosiveProjectiles();
     }
@@ -167,6 +176,7 @@ public sealed class GunWeapon : MonoBehaviour
         DestroyExplosionEffects();
         DestroyShotEffect();
         DestroyChainLightning();
+        DestroyMuzzleEffect();
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
@@ -176,6 +186,7 @@ public sealed class GunWeapon : MonoBehaviour
         {
             StopShotEffect();
             StopChainLightning();
+            StopMuzzleEffect();
             StopExplosionEffects();
             ClearExplosiveProjectiles();
         }
@@ -285,6 +296,8 @@ public sealed class GunWeapon : MonoBehaviour
     /// </summary>
     private float Fire()
     {
+        PlayMuzzleEffect();
+
         float fireInterval = GetFireInterval();
         bool hasCustomReplacementInterval = false;
 
@@ -999,6 +1012,55 @@ public sealed class GunWeapon : MonoBehaviour
     private void StopChainLightning()
     {
         _chainLightning?.Stop();
+    }
+
+    /// <summary>銃口エフェクトを銃口位置で再生する。Prefab は1回だけ生成して使い回す。</summary>
+    private void PlayMuzzleEffect()
+    {
+        if (_muzzleEffectPrefab == null)
+        {
+            if (!_reportedMissingMuzzlePrefab)
+            {
+                _reportedMissingMuzzlePrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _muzzleEffectPrefab が未設定です。発射演出を再生しません。",
+                    this);
+            }
+            return;
+        }
+
+        if (_muzzleEffect == null)
+        {
+            _muzzleEffect = Instantiate(
+                _muzzleEffectPrefab,
+                _muzzle.position,
+                _muzzle.rotation);
+            if (_muzzleEffect == null)
+            {
+                return;
+            }
+
+            _muzzleEffect.gameObject.name = "Gun Muzzle Effect (Runtime)";
+            _muzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+        }
+
+        _muzzleEffect.transform.SetPositionAndRotation(_muzzle.position, _muzzle.rotation);
+        _muzzleEffect.Play();
+    }
+
+    private void StopMuzzleEffect()
+    {
+        _muzzleEffect?.Stop();
+    }
+
+    private void DestroyMuzzleEffect()
+    {
+        if (_muzzleEffect != null)
+        {
+            Destroy(_muzzleEffect.gameObject);
+        }
+
+        _muzzleEffect = null;
     }
 
     private void DestroyChainLightning()

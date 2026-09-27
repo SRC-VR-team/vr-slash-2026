@@ -1,17 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
+/// <summary>E-8 銃の発砲エフェクト。</summary>
 [DisallowMultipleComponent]
-public sealed class E8MuzzleEffect : MonoBehaviour
+public sealed class GunMuzzleEffect : MonoBehaviour, IPlayableEffect
 {
     const int LayerCount = 4;
 
-    [SerializeField] Shader effectShader;
-    [SerializeField, Min(0.01f)] float duration = 0.12f;
-    [SerializeField, Min(0.01f)] float size = 0.32f;
-    [SerializeField] Color glowColor = new Color(1f, 0.16f, 0.01f, 0.3f);
-    [SerializeField] Color flameColor = new Color(1f, 0.48f, 0.03f, 0.88f);
-    [SerializeField] Color coreColor = new Color(2.3f, 1.7f, 0.82f, 0.88f);
+    [SerializeField, FormerlySerializedAs("effectShader")] private Shader _shader;
+    [SerializeField, Min(0.01f), FormerlySerializedAs("duration")] private float _duration = 0.12f;
+    [SerializeField, Min(0.01f), FormerlySerializedAs("size")] private float _size = 0.20f;
+    [SerializeField, FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(1f, 0.16f, 0.01f, 0.3f);
+    [SerializeField, FormerlySerializedAs("flameColor")] private Color _flameColor = new Color(1f, 0.48f, 0.03f, 0.88f);
+    [SerializeField, FormerlySerializedAs("coreColor")] private Color _coreColor = new Color(2.3f, 1.7f, 0.82f, 0.88f);
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ProgressId = Shader.PropertyToID("_Progress");
@@ -22,28 +24,24 @@ public sealed class E8MuzzleEffect : MonoBehaviour
     float elapsed;
     bool isPlaying;
     int shotIndex;
+    bool loggedMissingReferenceError;
 
     public bool IsPlaying => isPlaying;
 
-    void OnDisable() => isPlaying = false;
+    void OnDisable()
+    {
+        isPlaying = false;
+        elapsed = 0f;
+    }
 
     void Awake() => EnsureCreated();
-
-    void OnEnable()
-    {
-        if (!Application.isPlaying)
-            return;
-
-        EnsureCreated();
-        BeginPlayback();
-    }
 
     void Update()
     {
         if (!Application.isPlaying || !isPlaying)
             return;
 
-        float playDuration = Mathf.Max(0.01f, duration);
+        float playDuration = Mathf.Max(0.01f, _duration);
         elapsed = Mathf.Min(elapsed + Time.deltaTime, playDuration);
         ApplyFrame(elapsed / playDuration);
         if (elapsed >= playDuration)
@@ -70,13 +68,13 @@ public sealed class E8MuzzleEffect : MonoBehaviour
             gameObject.SetActive(false);
     }
 
-    internal void ApplyEditorPreview()
+    internal void ApplyEditorPreview(float progress)
     {
         if (Application.isPlaying)
             return;
 
         EnsureCreated();
-        ApplyFrame(0.2f);
+        ApplyFrame(Mathf.Clamp01(progress));
     }
 
     internal void ClearGeneratedLayers()
@@ -101,14 +99,14 @@ public sealed class E8MuzzleEffect : MonoBehaviour
 
         for (int i = 0; i < renderers.Count; i++)
         {
-            renderers[i].transform.localScale = Vector3.one * size;
+            renderers[i].transform.localScale = Vector3.one * _size;
             renderers[i].transform.localRotation = Quaternion.AngleAxis(shotIndex * 137.508f, Vector3.forward);
             Color color = i switch
             {
-                0 => glowColor,
-                1 => coreColor,
-                2 => flameColor,
-                _ => coreColor
+                0 => _glowColor,
+                1 => _coreColor,
+                2 => _flameColor,
+                _ => _coreColor
             };
             float end = i switch { 0 => 0.65f, 1 => 0.3f, 2 => 0.8f, _ => 1f };
             float decay = i == 3 ? 0.3f : 0.06f;
@@ -124,14 +122,25 @@ public sealed class E8MuzzleEffect : MonoBehaviour
 
     void EnsureCreated()
     {
+        if (_shader == null)
+        {
+            if (!loggedMissingReferenceError)
+            {
+                loggedMissingReferenceError = true;
+                Debug.LogError("[GunMuzzleEffect] Shader 参照が未設定のため生成しません。", this);
+            }
+            return;
+        }
+
         // Prefab assets must not acquire transient children during loading or import.
-        if (!gameObject.scene.IsValid())
+        bool isTransientRuntimeObject = gameObject.hideFlags == HideFlags.HideAndDontSave;
+        if (!gameObject.scene.IsValid() && !isTransientRuntimeObject)
             return;
 #if UNITY_EDITOR
         if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this))
             return;
 #endif
-        if (HasCreatedLayers() || effectShader == null)
+        if (HasCreatedLayers())
             return;
 
         ClearGeneratedLayers();
@@ -163,7 +172,7 @@ public sealed class E8MuzzleEffect : MonoBehaviour
         filter.sharedMesh = mesh;
         mesh.hideFlags = HideFlags.HideAndDontSave;
         var renderer = layer.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = new Material(effectShader)
+        renderer.sharedMaterial = new Material(_shader)
         {
             name = $"{layerName} (Runtime)",
             hideFlags = HideFlags.HideAndDontSave
