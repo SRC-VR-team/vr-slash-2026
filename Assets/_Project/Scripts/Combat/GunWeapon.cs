@@ -1117,9 +1117,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         SpawnHitEffect(point, normal);
     }
 
+    /// <summary>有効なInStage中の銃弾命中だけを共通命中処理へ渡す。</summary>
     public void ReportShotHit(in HitContext ctx)
     {
-        if (ctx.Target == null || (ctx.Target is Object unityTarget && unityTarget == null))
+        if (!_isActive || !isActiveAndEnabled)
+            return;
+
+        // この受け口は銃専用。WeaponKind が異なる報告は銃命中として扱わない。
+        if (ctx.Weapon != WeaponKind.Gun)
             return;
 
         ApplyDamageTo(ctx.Target, ctx.Point, ctx.Normal, ctx.DealtDamage, ctx.Shot);

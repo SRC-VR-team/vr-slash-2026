@@ -128,7 +128,7 @@ public readonly struct FireContext
     }
 }
 
-/// <summary>命中1件ぶんの情報。爆発・伝播雷撃・ドレインはこれを見て発動する。</summary>
+/// <summary>命中1件ぶんの情報。武器と（銃の場合は）弾の種類、対象、ダメージを表す。</summary>
 public readonly struct HitContext
 {
     public readonly Vector3 Point;
@@ -139,9 +139,10 @@ public readonly struct HitContext
 
     public readonly float DealtDamage;
 
+    /// <summary>命中を発生させた武器。</summary>
     public readonly WeaponKind Weapon;
 
-    /// <summary>銃の命中では実際に実行された弾種。</summary>
+    /// <summary>銃の命中で実行された弾種。剣の命中では意味を持たない。</summary>
     public readonly ShotKind Shot;
 
     public HitContext(
