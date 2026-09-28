@@ -36,6 +36,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private GunMuzzleEffect _muzzleEffectPrefab;
 
+    [Tooltip("ホーミング弾の軌跡エフェクトの Prefab。未設定なら演出だけスキップし、ホーミング弾はそのまま飛ぶ")]
+    [SerializeField]
+    private HomingLaserEffect _homingLaserEffectPrefab;
+
     [Header("設定")]
     [SerializeField]
     private WeaponStats _stats; // 攻撃パラメータ（構造体）
@@ -83,6 +87,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _reportedMissingChainLightningPrefab;
     private bool _reportedMissingMuzzlePrefab;
     private bool _reportedMissingHomingProjectilePrefab;
+    private bool _reportedMissingHomingLaserPrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
@@ -145,6 +150,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         new HashSet<HomingProjectile>();
     private bool _destroyingHomingProjectiles;
 
+    // 飛行中のホーミング弾1発につき軌跡エフェクトを1つ割り当てる。
+    // 10発/秒 × 飛行時間＋消える時間で足りる数。超えたら演出だけ省く。
+    private const int MaxHomingLaserEffects = 32;
+    private readonly List<HomingLaserEffect> _homingLaserEffects = new List<HomingLaserEffect>();
+    private readonly Dictionary<HomingProjectile, HomingLaserEffect> _homingLaserByProjectile =
+        new Dictionary<HomingProjectile, HomingLaserEffect>();
+
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
     private static readonly ChainDistanceComparer _chainByDistance = new ChainDistanceComparer();
@@ -178,12 +190,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyExplosionEffects();
         ClearExplosiveProjectiles();
         DestroyHomingProjectiles();
+        DestroyHomingLaserEffects();
     }
 
     private void OnDestroy()
     {
         ClearExplosiveProjectiles();
         DestroyHomingProjectiles();
+        DestroyHomingLaserEffects();
         DestroyExplosionEffects();
         DestroyShotEffect();
         DestroyChainLightning();
@@ -201,6 +215,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             StopExplosionEffects();
             ClearExplosiveProjectiles();
             ClearHomingProjectiles();
+            StopHomingLaserEffects();
         }
     }
 
@@ -648,6 +663,78 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         _activeHomingProjectiles.Add(projectile);
         projectile.gameObject.SetActive(true);
+        PlayHomingLaserEffect(projectile);
+    }
+
+    /// <summary>ホーミング弾に軌跡エフェクトを付けて再生する。先端は弾の位置に追従する。</summary>
+    private void PlayHomingLaserEffect(HomingProjectile projectile)
+    {
+        if (_homingLaserEffectPrefab == null)
+        {
+            if (!_reportedMissingHomingLaserPrefab)
+            {
+                _reportedMissingHomingLaserPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _homingLaserEffectPrefab が未設定です。ホーミング軌跡演出を再生しません。",
+                    this);
+            }
+            return;
+        }
+
+        HomingLaserEffect effect = null;
+        foreach (HomingLaserEffect candidate in _homingLaserEffects)
+        {
+            if (candidate != null && !candidate.IsPlaying)
+            {
+                effect = candidate;
+                break;
+            }
+        }
+
+        if (effect == null)
+        {
+            if (_homingLaserEffects.Count >= MaxHomingLaserEffects)
+                return;
+
+            effect = Instantiate(_homingLaserEffectPrefab);
+            if (effect == null)
+                return;
+
+            effect.gameObject.name = $"Homing Laser Effect ({_homingLaserEffects.Count})";
+            effect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            _homingLaserEffects.Add(effect);
+        }
+
+        effect.transform.position = projectile.transform.position;
+        effect.Play(projectile.transform);
+        _homingLaserByProjectile[projectile] = effect;
+    }
+
+    /// <summary>弾が消えるときに軌跡の追従を切り、尾を自然に消させる。</summary>
+    private void ReleaseHomingLaserEffect(HomingProjectile projectile)
+    {
+        if (projectile == null
+            || !_homingLaserByProjectile.TryGetValue(projectile, out HomingLaserEffect effect))
+            return;
+
+        _homingLaserByProjectile.Remove(projectile);
+        if (effect != null)
+            effect.Release();
+    }
+
+    private void StopHomingLaserEffects()
+    {
+        _homingLaserByProjectile.Clear();
+        foreach (HomingLaserEffect effect in _homingLaserEffects)
+            if (effect != null) effect.Stop();
+    }
+
+    private void DestroyHomingLaserEffects()
+    {
+        _homingLaserByProjectile.Clear();
+        foreach (HomingLaserEffect effect in _homingLaserEffects)
+            if (effect != null) Destroy(effect.gameObject);
+        _homingLaserEffects.Clear();
     }
 
     private HomingProjectile RentHomingProjectile(GameObject prefab)
@@ -691,6 +778,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _activeHomingProjectiles.Remove(projectile);
         if (projectile == null)
             return;
+
+        // 弾を非表示にする前に、最後の位置を軌跡の先端として確定させる。
+        ReleaseHomingLaserEffect(projectile);
 
         if (_destroyingHomingProjectiles)
         {
