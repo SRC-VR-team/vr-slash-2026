@@ -82,6 +82,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _reportedMissingLaserPrefab;
     private bool _reportedMissingChainLightningPrefab;
     private bool _reportedMissingMuzzlePrefab;
+    private bool _reportedMissingHomingProjectilePrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
@@ -136,6 +137,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private readonly List<ActiveExplosiveProjectile> _explosiveProjectiles =
         new List<ActiveExplosiveProjectile>();
 
+    private readonly Dictionary<GameObject, List<HomingProjectile>> _homingProjectilePools =
+        new Dictionary<GameObject, List<HomingProjectile>>();
+    private readonly List<HomingProjectile> _activeHomingProjectiles =
+        new List<HomingProjectile>();
+    private bool _destroyingHomingProjectiles;
+
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
     private static readonly ChainDistanceComparer _chainByDistance = new ChainDistanceComparer();
@@ -168,11 +175,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyMuzzleEffect();
         DestroyExplosionEffects();
         ClearExplosiveProjectiles();
+        DestroyHomingProjectiles();
     }
 
     private void OnDestroy()
     {
         ClearExplosiveProjectiles();
+        DestroyHomingProjectiles();
         DestroyExplosionEffects();
         DestroyShotEffect();
         DestroyChainLightning();
@@ -189,6 +198,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             StopMuzzleEffect();
             StopExplosionEffects();
             ClearExplosiveProjectiles();
+            ClearHomingProjectiles();
         }
     }
 
@@ -368,6 +378,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
             case ShotKind.Explosive:
                 ExecuteExplosive(in s);
+                break;
+
+            case ShotKind.Homing:
+                ExecuteHoming(in s);
                 break;
 
             default:
@@ -594,6 +608,125 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             Direction = direction,
             Elapsed = 0f,
         });
+    }
+
+    /// <summary>Homing Projectile Prefab を武器所有プールから射出する。</summary>
+    private void ExecuteHoming(in ShotSpec s)
+    {
+        HomingProjectile prefabProjectile = s.ProjectilePrefab != null
+            ? s.ProjectilePrefab.GetComponent<HomingProjectile>()
+            : null;
+        if (prefabProjectile == null)
+        {
+            if (!_reportedMissingHomingProjectilePrefab)
+            {
+                _reportedMissingHomingProjectilePrefab = true;
+                Debug.LogWarning(
+                    "[GunWeapon] Homing shot requires a ProjectilePrefab with HomingProjectile; shot skipped.",
+                    this);
+            }
+            return;
+        }
+
+        HomingProjectile projectile = RentHomingProjectile(s.ProjectilePrefab);
+        if (projectile == null)
+            return;
+
+        _activeHomingProjectiles.Add(projectile);
+        projectile.Launch(
+            in s,
+            this,
+            _damageableMask,
+            s.ProjectilePrefab,
+            ReturnHomingProjectile);
+        projectile.gameObject.SetActive(true);
+    }
+
+    private HomingProjectile RentHomingProjectile(GameObject prefab)
+    {
+        if (!_homingProjectilePools.TryGetValue(prefab, out List<HomingProjectile> pool))
+        {
+            pool = new List<HomingProjectile>();
+            _homingProjectilePools.Add(prefab, pool);
+        }
+
+        while (pool.Count > 0)
+        {
+            int lastIndex = pool.Count - 1;
+            HomingProjectile projectile = pool[lastIndex];
+            pool.RemoveAt(lastIndex);
+            if (projectile == null)
+                continue;
+
+            projectile.gameObject.SetActive(false);
+            return projectile;
+        }
+
+        GameObject instance = Instantiate(prefab, transform);
+        HomingProjectile created = instance != null
+            ? instance.GetComponent<HomingProjectile>()
+            : null;
+        if (created == null)
+        {
+            if (instance != null)
+                Destroy(instance);
+            return null;
+        }
+
+        instance.SetActive(false);
+        return created;
+    }
+
+    private void ReturnHomingProjectile(HomingProjectile projectile)
+    {
+        _activeHomingProjectiles.Remove(projectile);
+        if (projectile == null)
+            return;
+
+        if (_destroyingHomingProjectiles || projectile.PoolPrefab == null)
+        {
+            Destroy(projectile.gameObject);
+            return;
+        }
+
+        projectile.gameObject.SetActive(false);
+        if (!_homingProjectilePools.TryGetValue(
+                projectile.PoolPrefab,
+                out List<HomingProjectile> pool))
+        {
+            pool = new List<HomingProjectile>();
+            _homingProjectilePools.Add(projectile.PoolPrefab, pool);
+        }
+        pool.Add(projectile);
+    }
+
+    private void ClearHomingProjectiles()
+    {
+        while (_activeHomingProjectiles.Count > 0)
+        {
+            HomingProjectile projectile = _activeHomingProjectiles[0];
+            if (projectile != null)
+                projectile.Cancel();
+            else
+                _activeHomingProjectiles.RemoveAt(0);
+        }
+    }
+
+    private void DestroyHomingProjectiles()
+    {
+        _destroyingHomingProjectiles = true;
+        ClearHomingProjectiles();
+
+        foreach (List<HomingProjectile> pool in _homingProjectilePools.Values)
+        {
+            foreach (HomingProjectile projectile in pool)
+            {
+                if (projectile != null)
+                    Destroy(projectile.gameObject);
+            }
+        }
+        _homingProjectilePools.Clear();
+        _destroyingHomingProjectiles = false;
     }
 
     private void UpdateExplosiveProjectiles()
