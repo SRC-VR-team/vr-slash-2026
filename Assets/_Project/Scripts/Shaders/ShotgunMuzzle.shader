@@ -114,7 +114,9 @@ Shader "VR2026/Effects/ShotgunMuzzle"
                 {
                     float phase = input.detail.y + _Seed * 3;
                     float bend = sin(u * 7 + phase) * u * 0.16;
-                    float radial = abs(v * 2 - 1 + bend);
+                    // 銃口側を絞り、根元から先端へ広がるフレア形状にする。
+                    float throat = lerp(0.28, 1, smoothstep(0, 0.42, u));
+                    float radial = abs(v * 2 - 1 + bend) / throat;
                     float grain = Noise(float2(u * 5 - _Progress * 3, v * 6 + phase));
                     float breakup = Noise(float2(u * 11 - _Progress * 5, v * 13 + phase));
                     float width = (0.2 + sin(u * PI) * 0.46) * (1 - u);
