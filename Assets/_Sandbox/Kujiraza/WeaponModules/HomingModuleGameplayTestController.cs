@@ -33,8 +33,7 @@ public sealed class HomingModuleGameplayTestController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.L)) ApplyLaser();
         if (Input.GetKeyDown(KeyCode.R)) ResetTargets();
         if (Input.GetKeyDown(KeyCode.A)) AlignRange();
-        if (Input.GetKeyDown(KeyCode.G) && _gun != null)
-            _gun.gameObject.SetActive(!_gun.gameObject.activeSelf);
+        if (Input.GetKeyDown(KeyCode.G)) ToggleGunEnabled();
         if (Input.GetKeyDown(KeyCode.P)) TogglePhase();
         if (Input.GetKeyDown(KeyCode.F9)) LogSnapshot("SNAPSHOT");
     }
@@ -68,7 +67,13 @@ public sealed class HomingModuleGameplayTestController : MonoBehaviour
         Physics.SyncTransforms();
     }
 
-    private void TogglePhase()
+    public void ToggleGunEnabled()
+    {
+        if (_gun != null)
+            _gun.gameObject.SetActive(!_gun.gameObject.activeSelf);
+    }
+
+    public void TogglePhase()
     {
         if (GameManager.Instance == null) return;
         if (GameManager.Instance.Phase == GamePhase.Title)
