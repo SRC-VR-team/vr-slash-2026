@@ -139,13 +139,32 @@ public readonly struct HitContext
 
     public readonly float DealtDamage;
 
-    public HitContext(Vector3 point, Vector3 normal, IDamageable target, float dealtDamage)
+    public readonly WeaponKind Weapon;
+
+    /// <summary>銃の命中では実際に実行された弾種。</summary>
+    public readonly ShotKind Shot;
+
+    public HitContext(
+        Vector3 point,
+        Vector3 normal,
+        IDamageable target,
+        float dealtDamage,
+        WeaponKind weapon,
+        ShotKind shot)
     {
         Point = point;
         Normal = normal;
         Target = target;
         DealtDamage = dealtDamage;
+        Weapon = weapon;
+        Shot = shot;
     }
+}
+
+/// <summary>銃の発射体から命中結果を受け取り、共通命中処理へ渡す。</summary>
+public interface IShotHitReceiver
+{
+    void ReportShotHit(in HitContext ctx);
 }
 
 /// <summary>モジュールを装着される武器。モジュールから武器へ問い合わせる口。</summary>

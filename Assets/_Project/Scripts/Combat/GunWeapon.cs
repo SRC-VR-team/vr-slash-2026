@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// 撃つ「弾の内容」は装着モジュール(#51)が ShotSpec としてリストに足し、ここは Kind ごとに実行するだけ。
 /// 相手が敵か障害物かは知らない（タグ分岐しない）。PlayerRig 内に置き、他 Prefab は触らない。
 /// </summary>
-public sealed class GunWeapon : MonoBehaviour
+public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 {
     [Header("参照（同 Prefab 内・ドラッグ）")]
     [SerializeField]
@@ -392,7 +392,7 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        ApplyHit(in hit, s.Damage);
+        ApplyHit(in hit, s.Damage, s.Kind);
     }
 
     /// <summary>貫通弾。1回の射撃またはダメージTickで、手前から最大PierceCount体にダメージを与える。</summary>
@@ -423,7 +423,7 @@ public sealed class GunWeapon : MonoBehaviour
                     continue;
                 }
 
-                ApplyHit(in _hitBuf[i], s.Damage);
+                ApplyHit(in _hitBuf[i], s.Damage, s.Kind);
                 endpoint = _hitBuf[i].point;
                 pierced++;
             }
@@ -462,7 +462,7 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         // 初撃。Shocked は伝播先だけに付けるので、ここでは付けない。
-        ApplyHit(in firstHit, s.Damage);
+        ApplyHit(in firstHit, s.Damage, s.Kind);
 
         // 見た目は着弾した弾だけに流す。ミスや実体なし（IDamageable が無い）では何も再生しない。
         PlayChainSegment(s.Origin, firstHit.point);
@@ -491,7 +491,7 @@ public sealed class GunWeapon : MonoBehaviour
             }
 
             Vector3 normal = (lastPoint - next.Point).normalized;
-            ApplyDamageTo(next.Target, next.Point, normal, s.Damage);
+            ApplyDamageTo(next.Target, next.Point, normal, s.Damage, s.Kind);
 
             // 伝播先だけに Shocked。受け手が未対応（障害物等）なら何もしない。
             if (next.Target is IStatusReceiver receiver)
@@ -659,7 +659,7 @@ public sealed class GunWeapon : MonoBehaviour
         if (directTarget != null)
         {
             _explosionTargets.Add(directTarget);
-            ApplyDamageTo(directTarget, point, impactNormal, spec.DirectDamage);
+            ApplyDamageTo(directTarget, point, impactNormal, spec.DirectDamage, spec.Kind);
         }
 
         int count;
@@ -706,7 +706,7 @@ public sealed class GunWeapon : MonoBehaviour
             float damage = hit.Distance <= Mathf.Max(0f, spec.ExplosionFalloffThreshold)
                 ? spec.Damage
                 : spec.Damage * 0.5f;
-            ApplyDamageTo(entry.Key, hit.Point, hit.Normal, damage);
+            ApplyDamageTo(entry.Key, hit.Point, hit.Normal, damage, spec.Kind);
         }
         System.Array.Clear(_explosionOverlap, 0, count);
         _explosionTargets.Clear();
@@ -1072,7 +1072,7 @@ public sealed class GunWeapon : MonoBehaviour
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>
-    private void ApplyHit(in RaycastHit hit, float damage)
+    private void ApplyHit(in RaycastHit hit, float damage, ShotKind shotKind)
     {
         IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
         if (target == null)
@@ -1080,12 +1080,20 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        ApplyDamageTo(target, hit.point, hit.normal, damage);
+        ApplyDamageTo(target, hit.point, hit.normal, damage, shotKind);
     }
 
     /// <summary>1体への命中を処理する。Raycast と OverlapSphere（伝播雷撃）が共通で使う。</summary>
-    private void ApplyDamageTo(IDamageable target, Vector3 point, Vector3 normal, float damage)
+    private void ApplyDamageTo(
+        IDamageable target,
+        Vector3 point,
+        Vector3 normal,
+        float damage,
+        ShotKind shotKind)
     {
+        if (target == null || (target is Object unityTarget && unityTarget == null))
+            return;
+
         target.TakeDamage(new DamageInfo(damage, point, normal, DamageType.Gun));
 
         // 障害物は数えない（#59）。GameManager が無い Sandbox でも落ちない書き方。
@@ -1095,12 +1103,26 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         // 命中時の追加効果（ドレイン等）。弾の種類に関係なく全モジュールへ配る。
-        var hitCtx = new HitContext(point, normal, target, damage);
+        var hitCtx = new HitContext(
+            point,
+            normal,
+            target,
+            damage,
+            WeaponKind.Gun,
+            shotKind);
         foreach (IWeaponModule m in Modules)
         {
             m.OnHit(in hitCtx);
         }
         SpawnHitEffect(point, normal);
+    }
+
+    public void ReportShotHit(in HitContext ctx)
+    {
+        if (ctx.Target == null || (ctx.Target is Object unityTarget && unityTarget == null))
+            return;
+
+        ApplyDamageTo(ctx.Target, ctx.Point, ctx.Normal, ctx.DealtDamage, ctx.Shot);
     }
 
     private void SpawnHitEffect(Vector3 point, Vector3 normal)
