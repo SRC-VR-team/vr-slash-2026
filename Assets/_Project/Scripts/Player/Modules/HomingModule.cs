@@ -34,7 +34,7 @@ public sealed class HomingModule : MonoBehaviour, IWeaponModule
         _lastFireTime = now;
 
         float rate = Mathf.Max(0.01f, _shotsPerSecond);
-        int shotCount = Mathf.FloorToInt(_shotAccumulator * rate);
+        int shotCount = Mathf.FloorToInt(_shotAccumulator * rate + 1e-4f);
         if (resetPace && shotCount == 0)
             shotCount = 1;
         if (shotCount <= 0)

@@ -141,6 +141,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         new Dictionary<GameObject, List<HomingProjectile>>();
     private readonly List<HomingProjectile> _activeHomingProjectiles =
         new List<HomingProjectile>();
+    private readonly HashSet<HomingProjectile> _allHomingProjectiles =
+        new HashSet<HomingProjectile>();
     private bool _destroyingHomingProjectiles;
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
@@ -632,13 +634,19 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (projectile == null)
             return;
 
-        _activeHomingProjectiles.Add(projectile);
-        projectile.Launch(
+        projectile.transform.SetParent(null, true);
+        if (!projectile.Launch(
             in s,
             this,
             _damageableMask,
             s.ProjectilePrefab,
-            ReturnHomingProjectile);
+            ReturnHomingProjectile))
+        {
+            ReturnHomingProjectile(projectile);
+            return;
+        }
+
+        _activeHomingProjectiles.Add(projectile);
         projectile.gameObject.SetActive(true);
     }
 
@@ -662,7 +670,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return projectile;
         }
 
-        GameObject instance = Instantiate(prefab, transform);
+        GameObject instance = Instantiate(prefab);
         HomingProjectile created = instance != null
             ? instance.GetComponent<HomingProjectile>()
             : null;
@@ -674,6 +682,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         instance.SetActive(false);
+        _allHomingProjectiles.Add(created);
         return created;
     }
 
@@ -683,8 +692,15 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (projectile == null)
             return;
 
-        if (_destroyingHomingProjectiles || projectile.PoolPrefab == null)
+        if (_destroyingHomingProjectiles)
         {
+            Destroy(projectile.gameObject);
+            return;
+        }
+
+        if (projectile.PoolPrefab == null)
+        {
+            _allHomingProjectiles.Remove(projectile);
             Destroy(projectile.gameObject);
             return;
         }
@@ -702,14 +718,17 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void ClearHomingProjectiles()
     {
-        while (_activeHomingProjectiles.Count > 0)
+        var snapshot = new List<HomingProjectile>(_activeHomingProjectiles);
+        foreach (HomingProjectile projectile in snapshot)
         {
-            HomingProjectile projectile = _activeHomingProjectiles[0];
-            if (projectile != null)
-                projectile.Cancel();
-            else
-                _activeHomingProjectiles.RemoveAt(0);
+            if (projectile == null)
+                continue;
+
+            projectile.Cancel();
+            if (_activeHomingProjectiles.Contains(projectile))
+                ReturnHomingProjectile(projectile);
         }
+        _activeHomingProjectiles.Clear();
     }
 
     private void DestroyHomingProjectiles()
@@ -717,15 +736,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _destroyingHomingProjectiles = true;
         ClearHomingProjectiles();
 
-        foreach (List<HomingProjectile> pool in _homingProjectilePools.Values)
+        foreach (HomingProjectile projectile in _allHomingProjectiles)
         {
-            foreach (HomingProjectile projectile in pool)
-            {
-                if (projectile != null)
-                    Destroy(projectile.gameObject);
-            }
+            if (projectile != null)
+                Destroy(projectile.gameObject);
         }
+        _allHomingProjectiles.Clear();
         _homingProjectilePools.Clear();
+        _activeHomingProjectiles.Clear();
         _destroyingHomingProjectiles = false;
     }
 

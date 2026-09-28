@@ -39,6 +39,7 @@ public sealed class HomingProjectile : MonoBehaviour
     private float _distanceTravelled;
     private float _searchTimer;
     private bool _launched;
+    private bool _checkInitialOverlap;
 
     internal GameObject PoolPrefab => _poolPrefab;
 
@@ -46,13 +47,16 @@ public sealed class HomingProjectile : MonoBehaviour
     /// プールから取得した弾を新しい射撃情報で初期化する。
     /// 前回の対象・寿命・移動距離・受け口をすべて破棄してから再利用する。
     /// </summary>
-    public void Launch(
+    public bool Launch(
         in ShotSpec spec,
         IShotHitReceiver receiver,
         LayerMask damageableMask,
         GameObject poolPrefab,
         Action<HomingProjectile> onFinished)
     {
+        if (receiver == null || poolPrefab == null || onFinished == null)
+            return false;
+
         _target = null;
         _targetCollider = null;
         _receiver = receiver;
@@ -63,6 +67,7 @@ public sealed class HomingProjectile : MonoBehaviour
         _elapsed = 0f;
         _distanceTravelled = 0f;
         _searchTimer = 0f;
+        _checkInitialOverlap = true;
         _direction = spec.Direction.sqrMagnitude > 0.000001f
             ? spec.Direction.normalized
             : transform.forward;
@@ -75,6 +80,7 @@ public sealed class HomingProjectile : MonoBehaviour
 
         _launched = true;
         TryAcquireTarget();
+        return true;
     }
 
     /// <summary>武器の無効化・フェーズ終了で飛翔を直ちに止める。</summary>
@@ -92,6 +98,13 @@ public sealed class HomingProjectile : MonoBehaviour
         {
             Finish();
             return;
+        }
+
+        if (_checkInitialOverlap)
+        {
+            _checkInitialOverlap = false;
+            if (TryHandleInitialOverlap())
+                return;
         }
 
         float deltaTime = Time.deltaTime;
@@ -141,23 +154,10 @@ public sealed class HomingProjectile : MonoBehaviour
                 travelDistance,
                 _damageableMask))
         {
-            IDamageable hitTarget = hit.collider.GetComponentInParent<IDamageable>();
             Vector3 normal = hit.normal.sqrMagnitude > 0.000001f
                 ? hit.normal.normalized
                 : -_direction;
-
-            // Damageable レイヤー上の対象に1回だけ報告する。障害物はBuildsCombo=falseのまま銃が処理する。
-            if (IsAliveUnityTarget(hitTarget))
-            {
-                var hitContext = new HitContext(
-                    hit.point,
-                    normal,
-                    hitTarget,
-                    _damage,
-                    WeaponKind.Gun,
-                    ShotKind.Homing);
-                _receiver.ReportShotHit(in hitContext);
-            }
+            ReportHit(hit.collider, hit.point, normal);
 
             transform.position += _direction * hit.distance;
             Finish();
@@ -186,6 +186,71 @@ public sealed class HomingProjectile : MonoBehaviour
             .normalized;
         if (_direction.sqrMagnitude > 0.000001f)
             transform.rotation = Quaternion.LookRotation(_direction, Vector3.up);
+    }
+
+    private bool TryHandleInitialOverlap()
+    {
+        int count;
+        while (true)
+        {
+            count = Physics.OverlapSphereNonAlloc(
+                transform.position,
+                Mathf.Max(0f, _collisionRadius),
+                _overlapBuffer,
+                _damageableMask);
+            if (count < _overlapBuffer.Length)
+                break;
+
+            Array.Resize(ref _overlapBuffer, _overlapBuffer.Length * 2);
+        }
+
+        Collider hitCollider = null;
+        Vector3 hitPoint = transform.position;
+        float nearestDistanceSquared = float.PositiveInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            Collider candidate = _overlapBuffer[i];
+            if (candidate == null || !candidate.enabled || !candidate.gameObject.activeInHierarchy)
+                continue;
+
+            Vector3 point = candidate.ClosestPoint(transform.position);
+            float distanceSquared = (point - transform.position).sqrMagnitude;
+            if (distanceSquared >= nearestDistanceSquared)
+                continue;
+
+            nearestDistanceSquared = distanceSquared;
+            hitCollider = candidate;
+            hitPoint = point;
+        }
+
+        Array.Clear(_overlapBuffer, 0, count);
+        if (hitCollider == null)
+            return false;
+
+        Vector3 normal = transform.position - hitPoint;
+        normal = normal.sqrMagnitude > 0.000001f
+            ? normal.normalized
+            : -_direction;
+        ReportHit(hitCollider, hitPoint, normal);
+        Finish();
+        return true;
+    }
+
+    private void ReportHit(Collider hitCollider, Vector3 point, Vector3 normal)
+    {
+        // Damageableレイヤー上の対象にはBuildsComboの値によらず報告し、コンボ可否は共通処理側に委ねる。
+        IDamageable hitTarget = hitCollider.GetComponentInParent<IDamageable>();
+        if (!IsAliveUnityTarget(hitTarget))
+            return;
+
+        var hitContext = new HitContext(
+            point,
+            normal,
+            hitTarget,
+            _damage,
+            WeaponKind.Gun,
+            ShotKind.Homing);
+        _receiver.ReportShotHit(in hitContext);
     }
 
     private void TryAcquireTarget()
@@ -277,6 +342,7 @@ public sealed class HomingProjectile : MonoBehaviour
         _targetCollider = null;
         _receiver = null;
         _targetCandidates.Clear();
+        _checkInitialOverlap = false;
 
         Action<HomingProjectile> onFinished = _onFinished;
         _onFinished = null;
