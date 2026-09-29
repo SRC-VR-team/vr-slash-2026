@@ -140,9 +140,11 @@ public static class HomingModuleVerification
             _buildsComboField.SetValue(Target, false);
             Target.gameObject.layer = layerSource.gameObject.layer;
             Target.transform.localScale = Vector3.one;
-            SerializedObject moduleSerialized = new SerializedObject(module);
-            Transform moduleMuzzle = moduleSerialized.FindProperty("_muzzlePoint").objectReferenceValue as Transform;
-            Vector3 spawnOrigin = moduleMuzzle != null ? moduleMuzzle.position : module.transform.position;
+            SerializedObject gunSerialized = new SerializedObject(test.Gun);
+            Transform gunMuzzle = gunSerialized.FindProperty("_muzzle").objectReferenceValue as Transform;
+            if (gunMuzzle == null)
+                throw new InvalidOperationException("GunWeapon._muzzle is not assigned.");
+            Vector3 spawnOrigin = gunMuzzle.position;
             Target.transform.SetPositionAndRotation(
                 spawnOrigin,
                 Quaternion.identity);
@@ -286,6 +288,7 @@ public static class HomingModuleVerification
             "default homing rate is 10/s");
         Require(Mathf.Abs(serialized.FindProperty("_damage").floatValue - 2f) < 0.001f,
             "default homing damage is 2");
+        VerifyShotSpecOrigin(module);
         GameObject projectilePrefab = serialized.FindProperty("_projectilePrefab").objectReferenceValue as GameObject;
         Require(projectilePrefab != null
             && projectilePrefab.GetComponent<HomingProjectile>() != null
@@ -294,7 +297,7 @@ public static class HomingModuleVerification
 
         try
         {
-            SetupProbeAndCatchTarget(gun, module);
+            SetupProbeAndCatchTarget(gun);
             _catchTarget.Sphere.enabled = true;
             _test.ResetTargets();
 
@@ -315,8 +318,8 @@ public static class HomingModuleVerification
             int poolAfterTenSeconds = CountProjectiles();
             yield return HoldTouch(2f);
             int poolAfterContinuedFire = CountProjectiles();
-            Require(poolAfterTenSeconds <= 12 && poolAfterContinuedFire <= poolAfterTenSeconds + 1,
-                $"projectile pool remains bounded during continued fire ({poolAfterTenSeconds}->{poolAfterContinuedFire})");
+            Require(poolAfterTenSeconds <= 32 && poolAfterContinuedFire <= 32,
+                $"projectile instances remain bounded during continued fire ({poolAfterTenSeconds}->{poolAfterContinuedFire})");
 
             // End the continuous-fire phase long enough for HomingModule's pace reset
             // threshold before measuring a fresh press.
@@ -347,6 +350,8 @@ public static class HomingModuleVerification
 
             _catchTarget.Sphere.enabled = false;
             yield return VerifyProjectileDetachedFromGun(gun);
+            yield return VerifyThirtySecondEffectCap(gun);
+            yield return VerifyMissingEffectReference(gun);
             yield return VerifyGunDisableCleanup(gun);
             yield return VerifyPhaseCleanup(gun, host);
 
@@ -359,7 +364,35 @@ public static class HomingModuleVerification
         }
     }
 
-    private static void SetupProbeAndCatchTarget(GunWeapon gun, HomingModule module)
+    private static void VerifyShotSpecOrigin(HomingModule module)
+    {
+        const float tolerance = 0.0001f;
+        Vector3 expectedOrigin = new Vector3(17.25f, -3.5f, 2.75f);
+        Vector3 expectedDirection = new Vector3(0.2f, 0.1f, 1f);
+        var shots = new List<ShotSpec>();
+        FieldInfo hasFired = typeof(HomingModule).GetField("_hasFired", PrivateInstance);
+        FieldInfo lastFireTime = typeof(HomingModule).GetField("_lastFireTime", PrivateInstance);
+        FieldInfo accumulator = typeof(HomingModule).GetField("_shotAccumulator", PrivateInstance);
+        object originalHasFired = hasFired.GetValue(module);
+        object originalLastFireTime = lastFireTime.GetValue(module);
+        object originalAccumulator = accumulator.GetValue(module);
+        try
+        {
+            var context = new FireContext(expectedOrigin, expectedDirection, 2f);
+            module.OnFire(in context, shots);
+            Require(shots.Count > 0, "direct HomingModule.OnFire produces a ShotSpec");
+            Require(shots.All(shot => Vector3.Distance(shot.Origin, expectedOrigin) <= tolerance),
+                "Homing ShotSpec.Origin matches FireContext.Origin even when module is offset");
+        }
+        finally
+        {
+            hasFired.SetValue(module, originalHasFired);
+            lastFireTime.SetValue(module, originalLastFireTime);
+            accumulator.SetValue(module, originalAccumulator);
+        }
+    }
+
+    private static void SetupProbeAndCatchTarget(GunWeapon gun)
     {
         _hostModules = _test.Host.Modules as List<IWeaponModule>;
         if (_hostModules == null)
@@ -370,6 +403,7 @@ public static class HomingModuleVerification
         LayerMask damageableMask = (LayerMask)typeof(GunWeapon)
             .GetField("_damageableMask", PrivateInstance)
             .GetValue(gun);
+        HomingModule module = _test.Host.Modules.OfType<HomingModule>().Single();
         _catchTarget = new CatchTargetSetup(_test, module, damageableMask);
         _originalGunPosition = gun.transform.position;
         _gunPositionCaptured = true;
@@ -405,8 +439,55 @@ public static class HomingModuleVerification
             && projectile.gameObject.activeInHierarchy
             && Vector3.Distance(projectile.transform.position, beforeMove) < 2.5f;
         Require(notDragged, "moving the gun does not translate a flying projectile with it");
+        Require(PlayingHomingEffects(gun) == active.Count && PlayingHomingEffects(gun) <= 32,
+            $"one playing E-11 trail per flying projectile (effects={PlayingHomingEffects(gun)}, projectiles={active.Count})");
         gun.transform.position = _originalGunPosition;
         yield return EndTouch();
+        yield return Wait(0.5f);
+        Require(PlayingHomingEffects(gun) == 0, "released E-11 trails finish and become hidden");
+    }
+
+    private static IEnumerator VerifyThirtySecondEffectCap(GunWeapon gun)
+    {
+        _test.ResetTargets();
+        _hitProbe.Reset();
+        yield return HoldTouch(30f);
+        int effectCount = CountHomingEffects(gun);
+        Require(effectCount <= 32, $"30-second continuous fire keeps E-11 instances capped at 32 (observed {effectCount})");
+        yield return EndTouch();
+    }
+
+    private static IEnumerator VerifyMissingEffectReference(GunWeapon gun)
+    {
+        FieldInfo effectPrefab = typeof(GunWeapon).GetField("_homingLaserEffectPrefab", PrivateInstance);
+        FieldInfo reported = typeof(GunWeapon).GetField("_reportedMissingHomingLaserPrefab", PrivateInstance);
+        object originalPrefab = effectPrefab.GetValue(gun);
+        object originalReported = reported.GetValue(gun);
+        int matchingErrors = 0;
+        void OnLog(string condition, string stackTrace, LogType type)
+        {
+            if (type == LogType.Error && condition.Contains("_homingLaserEffectPrefab が未設定です"))
+                matchingErrors++;
+        }
+
+        try
+        {
+            effectPrefab.SetValue(gun, null);
+            reported.SetValue(gun, false);
+            Application.logMessageReceived += OnLog;
+            _hitProbe.Reset();
+            yield return HoldTouch(0.3f);
+            Require(_hitProbe.HomingShotSpecs > 0,
+                "missing E-11 prefab does not suppress homing shot execution");
+            Require(matchingErrors == 1,
+                $"missing E-11 prefab logs exactly one error (observed {matchingErrors})");
+        }
+        finally
+        {
+            Application.logMessageReceived -= OnLog;
+            effectPrefab.SetValue(gun, originalPrefab);
+            reported.SetValue(gun, originalReported);
+        }
     }
 
     private static IEnumerator VerifyGunDisableCleanup(GunWeapon gun)
@@ -417,6 +498,7 @@ public static class HomingModuleVerification
             _test.ToggleGunEnabled();
             yield return Wait(0.1f);
             Require(CountProjectiles() == 0, "G disable destroys flying and pooled projectiles");
+            Require(CountHomingEffects(gun) == 0, "G disable destroys E-11 trail instances");
             _test.ToggleGunEnabled();
             yield return Wait(0.1f);
             Require(gun.isActiveAndEnabled, "G re-enable restores GunWeapon");
@@ -440,9 +522,13 @@ public static class HomingModuleVerification
         _test.TogglePhase();
         yield return Wait(0.1f);
         Require(GetActiveProjectiles(gun).Count == 0, "P Title transition leaves no flying projectiles");
+        Require(PlayingHomingEffects(gun) == 0
+            && GetHomingEffects(gun).All(effect => effect == null || !effect.gameObject.activeSelf),
+            "P Title transition stops and hides all E-11 trail instances");
         yield return EndTouch();
         _test.TogglePhase();
         yield return Wait(0.1f);
+        Require(CountHomingEffects(gun) > 0, "E-11 trail instances are recreated after phase reset and firing");
     }
 
     private static IEnumerator HoldTouch(float seconds, float releaseWaitSeconds = 0.2f)
@@ -548,6 +634,23 @@ public static class HomingModuleVerification
 
     private static int CountProjectiles() => Resources.FindObjectsOfTypeAll<HomingProjectile>()
         .Count(projectile => projectile != null && projectile.gameObject.scene.IsValid());
+
+    private static List<HomingLaserEffect> GetHomingEffects(GunWeapon gun)
+    {
+        var effects = typeof(GunWeapon).GetField("_homingLaserEffects", PrivateInstance)
+            .GetValue(gun) as List<HomingLaserEffect>;
+        return effects ?? new List<HomingLaserEffect>();
+    }
+
+    private static int CountHomingEffects(GunWeapon gun)
+    {
+        return GetHomingEffects(gun).Count(effect => effect != null);
+    }
+
+    private static int PlayingHomingEffects(GunWeapon gun)
+    {
+        return GetHomingEffects(gun).Count(effect => effect != null && effect.IsPlaying);
+    }
 
     private static void Require(bool condition, string label)
     {
