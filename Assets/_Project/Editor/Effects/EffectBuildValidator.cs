@@ -29,6 +29,7 @@ public sealed class EffectBuildValidator : IPreprocessBuildWithReport
         "Assets/_Project/Prefabs/Effects/Gun/ChainLightningEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/GunMuzzleEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/HomingLaserEffect.prefab",
+        "Assets/_Project/Prefabs/Effects/Gun/ShotgunMuzzleEffect.prefab",
     };
 
     public int callbackOrder => 0;

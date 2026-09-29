@@ -162,6 +162,52 @@ Unity 6000.4.2f1 で最終ソース変更後の再コンパイルに成功した
 
 Quest 実機での確認は実施していないため、判定は `DEVICE_UNVERIFIED` とする。
 
+## origin/integration 取り込み後の確認
+
+2026-09-29 に `origin/integration` を `feat/170-homing-item` へマージした。
+
+### コンパイル
+
+Unity 6000.4.2f1 で再コンパイルし、`status=completed`、`failed=false`、`errors=[]` を確認した。
+
+### ビルド前チェック
+
+`Tools/Effect Build Safety/Validate Production Prefab References` を実行した。
+
+`HomingLaserEffect.prefab` と `ShotgunMuzzleEffect.prefab` を含む 34 件の参照検証に成功した。
+
+### ホーミングの Play Mode
+
+`HomingModuleGameplayTest.unity` の自動検証を再実行し、`failures=0` を確認した。
+
+記録値は `10sShots=102`、`pool=3->3`、`pulseShots=1,1,1`、`initialOverlapHits=11` である。
+
+### ショットガンの Play Mode
+
+`ShotgunModuleGameplayTest.unity` の自動検証を実行し、`[ShotgunVerification] PASS` を確認した。
+
+ペレット 8 発の命中、ペレットごとのダメージ、コンボ、`OnHit`、E-9 銃口エフェクトの再利用、無効化時の掃除、レーザー併用を確認した。
+
+### 両モジュールの併用
+
+ショットガン強化とホーミング強化を同時に取得した状態で `GunWeapon.Fire` を実行した。
+
+発射間隔 `0.25` 秒が返り、例外なく処理が完了した。
+
+### Console
+
+検証後に Console の Error 件数は 0 件だった。
+
+SRP と Oculus Haptics に関する既存の Warning は出力されたが、今回のマージによる例外、コンパイルエラー、Shader エラーは確認されなかった。
+
+### 描画
+
+E-9 銃口エフェクトはショットガン自動検証内で生成、再利用、無効化時の掃除を確認した。
+
+マージ後のホーミング弾と E-11 軌跡については、既存の描画確認結果を引き継ぐ。
+
+Quest 実機と実際の VR 手振りによる描画確認は未実施である。
+
 ## E-11 軌跡エフェクトのプレビュー例外
 
 `HomingLaserEffect` は `internal void ApplyEditorPreview(float progress)` を実装せず、共通の `EffectPreviewReplayButton` にも対応しない。

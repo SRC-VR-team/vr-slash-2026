@@ -29,6 +29,7 @@ public struct ShotSpec
     public Vector3 Origin;
     public Vector3 Direction;
     public float Damage;
+    public bool ApplyDamageModifiers;
 
     /// <summary>For replacement shots: interval in seconds. Zero uses the weapon fire rate.</summary>
     public float FireInterval;
@@ -39,7 +40,7 @@ public struct ShotSpec
     /// <summary>Spread 用。1回の射撃で飛ぶペレット数。</summary>
     public int PelletCount;
 
-    /// <summary>Spread 用。拡散角（度）。</summary>
+    /// <summary>Spread 用。円錐全体の開き角（度）。</summary>
     public float SpreadAngle;
 
     /// <summary>Piercing 用。1回の射撃またはダメージTickで命中させる対象数。</summary>

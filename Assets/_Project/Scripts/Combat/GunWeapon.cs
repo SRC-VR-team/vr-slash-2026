@@ -39,6 +39,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [Tooltip("ホーミング弾の軌跡エフェクトの Prefab。未設定なら演出だけスキップし、ホーミング弾はそのまま飛ぶ")]
     [SerializeField]
     private HomingLaserEffect _homingLaserEffectPrefab;
+    [Tooltip("ショットガンの銃口エフェクト Prefab。未設定なら演出だけスキップし、射撃はそのまま通す")]
+    [SerializeField]
+    private ShotgunMuzzleEffect _shotgunMuzzleEffectPrefab;
 
     [Header("設定")]
     [SerializeField]
@@ -88,6 +91,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _reportedMissingMuzzlePrefab;
     private bool _reportedMissingHomingProjectilePrefab;
     private bool _reportedMissingHomingLaserPrefab;
+    private bool _reportedMissingShotgunMuzzlePrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
@@ -114,6 +118,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private GameObject _chainLightningObject;
     private ChainLightningEffect _chainLightning;
     private GunMuzzleEffect _muzzleEffect;
+    private ShotgunMuzzleEffect _shotgunMuzzleEffect;
 
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
@@ -323,8 +328,6 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     /// </summary>
     private float Fire()
     {
-        PlayMuzzleEffect();
-
         float fireInterval = GetFireInterval();
         bool hasCustomReplacementInterval = false;
 
@@ -345,10 +348,27 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             m.OnFire(in ctx, _shots);
         }
 
+        for (int i = 0; i < _shots.Count; i++)
+        {
+            ShotSpec shot = _shots[i];
+            if (!shot.ApplyDamageModifiers)
+            {
+                continue;
+            }
+
+            foreach (IWeaponModule m in Modules)
+            {
+                m.ModifyDamage(ref shot.Damage);
+            }
+            _shots[i] = shot;
+        }
+
         // ④ 基本射撃の代わりになる弾（ReplacesBasic）が1つも無ければ、基本射撃を足す（#49）
         bool hasPrimary = false;
+        bool hasSpreadShot = false;
         foreach (ShotSpec s in _shots)
         {
+            hasSpreadShot |= s.Kind == ShotKind.Spread;
             if (s.ReplacesBasic)
             {
                 hasPrimary = true;
@@ -367,6 +387,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             _shots.Add(ShotSpec.Basic(in ctx));
         }
 
+        PlayMuzzleEffect(hasSpreadShot);
+
         // ⑤ Kind に応じて実際に撃つ
         foreach (ShotSpec s in _shots)
         {
@@ -383,6 +405,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         {
             case ShotKind.Hitscan:
                 ExecuteHitscan(in s);
+                break;
+
+            case ShotKind.Spread:
+                ExecuteSpread(in s);
                 break;
 
             case ShotKind.Piercing:
@@ -424,6 +450,39 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         ApplyHit(in hit, s.Damage, s.Kind);
+    }
+
+    private void ExecuteSpread(in ShotSpec s)
+    {
+        Vector3 forward = s.Direction.sqrMagnitude > 0.000001f
+            ? s.Direction.normalized
+            : transform.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        if (right.sqrMagnitude < 0.000001f)
+        {
+            right = Vector3.Cross(Vector3.forward, forward);
+        }
+        right.Normalize();
+        Vector3 up = Vector3.Cross(forward, right).normalized;
+
+        float halfAngle = Mathf.Clamp(s.SpreadAngle * 0.5f, 0f, 180f) * Mathf.Deg2Rad;
+        float minimumCosine = Mathf.Cos(halfAngle);
+        float range = GetShotRange(in s);
+        int pelletCount = Mathf.Max(0, s.PelletCount);
+
+        for (int i = 0; i < pelletCount; i++)
+        {
+            float cosine = Random.Range(minimumCosine, 1f);
+            float sine = Mathf.Sqrt(1f - cosine * cosine);
+            float azimuth = Random.Range(0f, Mathf.PI * 2f);
+            Vector3 radial = right * Mathf.Cos(azimuth) + up * Mathf.Sin(azimuth);
+            Vector3 direction = (forward * cosine + radial * sine).normalized;
+
+            if (Physics.Raycast(s.Origin, direction, out RaycastHit hit, range, _damageableMask))
+            {
+                ApplyHit(in hit, s.Damage, s.Kind);
+            }
+        }
     }
 
     /// <summary>貫通弾。1回の射撃またはダメージTickで、手前から最大PierceCount体にダメージを与える。</summary>
@@ -1256,8 +1315,42 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     }
 
     /// <summary>銃口エフェクトを銃口位置で再生する。Prefab は1回だけ生成して使い回す。</summary>
-    private void PlayMuzzleEffect()
+    private void PlayMuzzleEffect(bool useShotgunEffect)
     {
+        StopMuzzleEffect();
+
+        if (useShotgunEffect)
+        {
+            if (_shotgunMuzzleEffectPrefab == null)
+            {
+                if (!_reportedMissingShotgunMuzzlePrefab)
+                {
+                    _reportedMissingShotgunMuzzlePrefab = true;
+                    Debug.LogError(
+                        "[GunWeapon] _shotgunMuzzleEffectPrefab が未設定です。発射演出を再生しません。",
+                        this);
+                }
+                return;
+            }
+
+            if (_shotgunMuzzleEffect == null)
+            {
+                _shotgunMuzzleEffect = Instantiate(
+                    _shotgunMuzzleEffectPrefab,
+                    _muzzle.position,
+                    _muzzle.rotation);
+                if (_shotgunMuzzleEffect == null)
+                    return;
+
+                _shotgunMuzzleEffect.gameObject.name = "Shotgun Muzzle Effect (Runtime)";
+                _shotgunMuzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            }
+
+            _shotgunMuzzleEffect.transform.SetPositionAndRotation(_muzzle.position, _muzzle.rotation);
+            _shotgunMuzzleEffect.Play();
+            return;
+        }
+
         if (_muzzleEffectPrefab == null)
         {
             if (!_reportedMissingMuzzlePrefab)
@@ -1292,6 +1385,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void StopMuzzleEffect()
     {
         _muzzleEffect?.Stop();
+        _shotgunMuzzleEffect?.Stop();
     }
 
     private void DestroyMuzzleEffect()
@@ -1302,6 +1396,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         _muzzleEffect = null;
+
+        if (_shotgunMuzzleEffect != null)
+        {
+            Destroy(_shotgunMuzzleEffect.gameObject);
+        }
+
+        _shotgunMuzzleEffect = null;
     }
 
     private void DestroyChainLightning()
