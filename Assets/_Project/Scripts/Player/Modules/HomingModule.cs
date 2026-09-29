@@ -9,7 +9,6 @@ public sealed class HomingModule : MonoBehaviour, IWeaponModule
     [SerializeField, Min(0f)] private float _damage = 2f;
     [SerializeField, Min(0f)] private float _spreadAngle = 20f;
     [SerializeField, Min(0.01f)] private float _resetThreshold = 0.75f;
-    [SerializeField] private Transform _muzzlePoint;
     [SerializeField] private GameObject _projectilePrefab;
 
     private bool _hasFired;
@@ -45,7 +44,7 @@ public sealed class HomingModule : MonoBehaviour, IWeaponModule
             ? ctx.Direction.normalized
             : transform.forward;
         Quaternion aimRotation = Quaternion.LookRotation(forward, Vector3.up);
-        Vector3 origin = _muzzlePoint != null ? _muzzlePoint.position : transform.position;
+        Vector3 origin = ctx.Origin;
         float maxAngle = Mathf.Clamp(_spreadAngle, 0f, 89f) * Mathf.Deg2Rad;
         float minCosine = Mathf.Cos(maxAngle);
 
