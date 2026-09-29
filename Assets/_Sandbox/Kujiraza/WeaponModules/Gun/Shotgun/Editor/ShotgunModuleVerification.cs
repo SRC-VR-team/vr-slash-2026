@@ -343,7 +343,7 @@ public static class ShotgunModuleVerification
         if (visualizer == null)
             throw new InvalidOperationException("Shotgun 3D visualization object is not in the active scene.");
 
-        const string materialPath = "Assets/_Sandbox/Kujiraza/WeaponModules/ShotgunSpreadGuide.mat";
+        const string materialPath = "Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Shotgun/ShotgunSpreadGuide.mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
         Shader shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null)

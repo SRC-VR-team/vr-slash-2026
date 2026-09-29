@@ -6,7 +6,7 @@
 
 本書は、#170 ホーミングモジュールと、同モジュールから使用する E-11 ホーミングレーザー軌跡の検証結果を記録する。
 
-検証は `Assets/_Sandbox/Kujiraza/WeaponModules/HomingModuleGameplayTest.unity` を用いた Unity Editor の Play Mode で実施した。
+検証は `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Homing/HomingModuleGameplayTest.unity` を用いた Unity Editor の Play Mode で実施した。
 
 コードのコンパイル、Editor 上のランタイム確認、描画確認、Quest 実機確認は別の確認層として記録する。
 
@@ -95,7 +95,7 @@
 
 ## 再実行可能な Editor 検証
 
-検証コードは `Assets/_Sandbox/Kujiraza/WeaponModules/Editor/HomingModuleVerification.cs` にある。
+検証コードは `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Homing/Editor/HomingModuleVerification.cs` にある。
 
 1. `HomingModuleGameplayTest.unity` を開く。
 2. Play Mode を開始する。
@@ -231,11 +231,11 @@ Quest 実機と実際の VR 手振りによる描画確認は未実施である�
 
 ## 参照
 
-- `Assets/_Sandbox/Kujiraza/WeaponModules/HomingModuleGameplayTest.unity`
-- `Assets/_Sandbox/Kujiraza/WeaponModules/Editor/HomingModuleVerification.cs`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Homing/HomingModuleGameplayTest.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Homing/Editor/HomingModuleVerification.cs`
 - `Assets/_Project/Scripts/Player/Modules/HomingModule.cs`
 - `Assets/_Project/Prefabs/Player/Module/HomingModule.prefab`
 - `Assets/_Project/Prefabs/Effects/Gun/HomingLaserEffect.prefab`
 - `Assets/_Sandbox/Kujiraza/Effects/E-11/Preview/HomingLaserPreview.unity`
-- `Assets/_Sandbox/Kujiraza/WeaponModules/ChainLightningGameplayVerification.md`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/ChainLightning/ChainLightningGameplayVerification.md`
 - `docs/effects/effect-rules.md`

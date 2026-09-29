@@ -208,6 +208,6 @@ Sparseは、伝播探索の中心が初撃点ではなく直前の着弾点で�
 - Issue #169「伝播雷撃モジュールの実装」
 - Issue #51「モジュールの装着と発動」
 - `docs/M1実装設計ガイド.md`
-- `Assets/_Sandbox/Kujiraza/WeaponModules/ChainLightningGameplayTest.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/ChainLightning/ChainLightningGameplayTest.unity`
 - `Assets/_Project/Scripts/Player/Modules/ChainLightningModule.cs`
 - `Assets/_Project/Scripts/Combat/GunWeapon.cs`

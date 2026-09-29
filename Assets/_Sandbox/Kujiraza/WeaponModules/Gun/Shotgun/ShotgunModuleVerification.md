@@ -132,6 +132,6 @@ Quest実機、実コントローラー入力、ヘッドセット内での最終
 ## 参照
 
 - Issue #168「ショットガン」
-- `Assets/_Sandbox/Kujiraza/WeaponModules/ShotgunModuleGameplayTest.unity`
-- `Assets/_Sandbox/Kujiraza/WeaponModules/ShotgunModuleGameplayTestController.cs`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Shotgun/ShotgunModuleGameplayTest.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Shotgun/ShotgunModuleGameplayTestController.cs`
 - `%TEMP%\ShotgunModuleVerification\verification.txt`
