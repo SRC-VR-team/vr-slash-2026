@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// 撃つ「弾の内容」は装着モジュール(#51)が ShotSpec としてリストに足し、ここは Kind ごとに実行するだけ。
 /// 相手が敵か障害物かは知らない（タグ分岐しない）。PlayerRig 内に置き、他 Prefab は触らない。
 /// </summary>
-public sealed class GunWeapon : MonoBehaviour
+public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 {
     [Header("参照（同 Prefab 内・ドラッグ）")]
     [SerializeField]
@@ -36,6 +36,9 @@ public sealed class GunWeapon : MonoBehaviour
     [SerializeField]
     private GunMuzzleEffect _muzzleEffectPrefab;
 
+    [Tooltip("ホーミング弾の軌跡エフェクトの Prefab。未設定なら演出だけスキップし、ホーミング弾はそのまま飛ぶ")]
+    [SerializeField]
+    private HomingLaserEffect _homingLaserEffectPrefab;
     [Tooltip("ショットガンの銃口エフェクト Prefab。未設定なら演出だけスキップし、射撃はそのまま通す")]
     [SerializeField]
     private ShotgunMuzzleEffect _shotgunMuzzleEffectPrefab;
@@ -86,6 +89,8 @@ public sealed class GunWeapon : MonoBehaviour
     private bool _reportedMissingLaserPrefab;
     private bool _reportedMissingChainLightningPrefab;
     private bool _reportedMissingMuzzlePrefab;
+    private bool _reportedMissingHomingProjectilePrefab;
+    private bool _reportedMissingHomingLaserPrefab;
     private bool _reportedMissingShotgunMuzzlePrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
@@ -142,6 +147,21 @@ public sealed class GunWeapon : MonoBehaviour
     private readonly List<ActiveExplosiveProjectile> _explosiveProjectiles =
         new List<ActiveExplosiveProjectile>();
 
+    private readonly Dictionary<GameObject, List<HomingProjectile>> _homingProjectilePools =
+        new Dictionary<GameObject, List<HomingProjectile>>();
+    private readonly List<HomingProjectile> _activeHomingProjectiles =
+        new List<HomingProjectile>();
+    private readonly HashSet<HomingProjectile> _allHomingProjectiles =
+        new HashSet<HomingProjectile>();
+    private bool _destroyingHomingProjectiles;
+
+    // 飛行中のホーミング弾1発につき軌跡エフェクトを1つ割り当てる。
+    // 10発/秒 × 飛行時間＋消える時間で足りる数。超えたら演出だけ省く。
+    private const int MaxHomingLaserEffects = 32;
+    private readonly List<HomingLaserEffect> _homingLaserEffects = new List<HomingLaserEffect>();
+    private readonly Dictionary<HomingProjectile, HomingLaserEffect> _homingLaserByProjectile =
+        new Dictionary<HomingProjectile, HomingLaserEffect>();
+
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
     private static readonly DistanceComparer _byDistance = new DistanceComparer();
     private static readonly ChainDistanceComparer _chainByDistance = new ChainDistanceComparer();
@@ -174,11 +194,15 @@ public sealed class GunWeapon : MonoBehaviour
         DestroyMuzzleEffect();
         DestroyExplosionEffects();
         ClearExplosiveProjectiles();
+        DestroyHomingProjectiles();
+        DestroyHomingLaserEffects();
     }
 
     private void OnDestroy()
     {
         ClearExplosiveProjectiles();
+        DestroyHomingProjectiles();
+        DestroyHomingLaserEffects();
         DestroyExplosionEffects();
         DestroyShotEffect();
         DestroyChainLightning();
@@ -195,6 +219,8 @@ public sealed class GunWeapon : MonoBehaviour
             StopMuzzleEffect();
             StopExplosionEffects();
             ClearExplosiveProjectiles();
+            ClearHomingProjectiles();
+            StopHomingLaserEffects();
         }
     }
 
@@ -397,6 +423,10 @@ public sealed class GunWeapon : MonoBehaviour
                 ExecuteExplosive(in s);
                 break;
 
+            case ShotKind.Homing:
+                ExecuteHoming(in s);
+                break;
+
             default:
                 Debug.LogWarning($"[GunWeapon] ShotKind.{s.Kind} は未実装です。");
                 break;
@@ -419,7 +449,7 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        ApplyHit(in hit, s.Damage);
+        ApplyHit(in hit, s.Damage, s.Kind);
     }
 
     private void ExecuteSpread(in ShotSpec s)
@@ -450,7 +480,7 @@ public sealed class GunWeapon : MonoBehaviour
 
             if (Physics.Raycast(s.Origin, direction, out RaycastHit hit, range, _damageableMask))
             {
-                ApplyHit(in hit, s.Damage);
+                ApplyHit(in hit, s.Damage, s.Kind);
             }
         }
     }
@@ -483,7 +513,7 @@ public sealed class GunWeapon : MonoBehaviour
                     continue;
                 }
 
-                ApplyHit(in _hitBuf[i], s.Damage);
+                ApplyHit(in _hitBuf[i], s.Damage, s.Kind);
                 endpoint = _hitBuf[i].point;
                 pierced++;
             }
@@ -522,7 +552,7 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         // 初撃。Shocked は伝播先だけに付けるので、ここでは付けない。
-        ApplyHit(in firstHit, s.Damage);
+        ApplyHit(in firstHit, s.Damage, s.Kind);
 
         // 見た目は着弾した弾だけに流す。ミスや実体なし（IDamageable が無い）では何も再生しない。
         PlayChainSegment(s.Origin, firstHit.point);
@@ -551,7 +581,7 @@ public sealed class GunWeapon : MonoBehaviour
             }
 
             Vector3 normal = (lastPoint - next.Point).normalized;
-            ApplyDamageTo(next.Target, next.Point, normal, s.Damage);
+            ApplyDamageTo(next.Target, next.Point, normal, s.Damage, s.Kind);
 
             // 伝播先だけに Shocked。受け手が未対応（障害物等）なら何もしない。
             if (next.Target is IStatusReceiver receiver)
@@ -656,6 +686,216 @@ public sealed class GunWeapon : MonoBehaviour
         });
     }
 
+    /// <summary>Homing Projectile Prefab を武器所有プールから射出する。</summary>
+    private void ExecuteHoming(in ShotSpec s)
+    {
+        HomingProjectile prefabProjectile = s.ProjectilePrefab != null
+            ? s.ProjectilePrefab.GetComponent<HomingProjectile>()
+            : null;
+        if (prefabProjectile == null)
+        {
+            if (!_reportedMissingHomingProjectilePrefab)
+            {
+                _reportedMissingHomingProjectilePrefab = true;
+                Debug.LogWarning(
+                    "[GunWeapon] Homing shot requires a ProjectilePrefab with HomingProjectile; shot skipped.",
+                    this);
+            }
+            return;
+        }
+
+        HomingProjectile projectile = RentHomingProjectile(s.ProjectilePrefab);
+        if (projectile == null)
+            return;
+
+        projectile.transform.SetParent(null, true);
+        if (!projectile.Launch(
+            in s,
+            this,
+            _damageableMask,
+            s.ProjectilePrefab,
+            ReturnHomingProjectile))
+        {
+            ReturnHomingProjectile(projectile);
+            return;
+        }
+
+        _activeHomingProjectiles.Add(projectile);
+        projectile.gameObject.SetActive(true);
+        PlayHomingLaserEffect(projectile);
+    }
+
+    /// <summary>ホーミング弾に軌跡エフェクトを付けて再生する。先端は弾の位置に追従する。</summary>
+    private void PlayHomingLaserEffect(HomingProjectile projectile)
+    {
+        if (_homingLaserEffectPrefab == null)
+        {
+            if (!_reportedMissingHomingLaserPrefab)
+            {
+                _reportedMissingHomingLaserPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _homingLaserEffectPrefab が未設定です。ホーミング軌跡演出を再生しません。",
+                    this);
+            }
+            return;
+        }
+
+        HomingLaserEffect effect = null;
+        foreach (HomingLaserEffect candidate in _homingLaserEffects)
+        {
+            if (candidate != null && !candidate.IsPlaying)
+            {
+                effect = candidate;
+                break;
+            }
+        }
+
+        if (effect == null)
+        {
+            if (_homingLaserEffects.Count >= MaxHomingLaserEffects)
+                return;
+
+            effect = Instantiate(_homingLaserEffectPrefab);
+            if (effect == null)
+                return;
+
+            effect.gameObject.name = $"Homing Laser Effect ({_homingLaserEffects.Count})";
+            effect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            _homingLaserEffects.Add(effect);
+        }
+
+        effect.transform.position = projectile.transform.position;
+        effect.Play(projectile.transform);
+        _homingLaserByProjectile[projectile] = effect;
+    }
+
+    /// <summary>弾が消えるときに軌跡の追従を切り、尾を自然に消させる。</summary>
+    private void ReleaseHomingLaserEffect(HomingProjectile projectile)
+    {
+        if (projectile == null
+            || !_homingLaserByProjectile.TryGetValue(projectile, out HomingLaserEffect effect))
+            return;
+
+        _homingLaserByProjectile.Remove(projectile);
+        if (effect != null)
+            effect.Release();
+    }
+
+    private void StopHomingLaserEffects()
+    {
+        _homingLaserByProjectile.Clear();
+        foreach (HomingLaserEffect effect in _homingLaserEffects)
+            if (effect != null) effect.Stop();
+    }
+
+    private void DestroyHomingLaserEffects()
+    {
+        _homingLaserByProjectile.Clear();
+        foreach (HomingLaserEffect effect in _homingLaserEffects)
+            if (effect != null) Destroy(effect.gameObject);
+        _homingLaserEffects.Clear();
+    }
+
+    private HomingProjectile RentHomingProjectile(GameObject prefab)
+    {
+        if (!_homingProjectilePools.TryGetValue(prefab, out List<HomingProjectile> pool))
+        {
+            pool = new List<HomingProjectile>();
+            _homingProjectilePools.Add(prefab, pool);
+        }
+
+        while (pool.Count > 0)
+        {
+            int lastIndex = pool.Count - 1;
+            HomingProjectile projectile = pool[lastIndex];
+            pool.RemoveAt(lastIndex);
+            if (projectile == null)
+                continue;
+
+            projectile.gameObject.SetActive(false);
+            return projectile;
+        }
+
+        GameObject instance = Instantiate(prefab);
+        HomingProjectile created = instance != null
+            ? instance.GetComponent<HomingProjectile>()
+            : null;
+        if (created == null)
+        {
+            if (instance != null)
+                Destroy(instance);
+            return null;
+        }
+
+        instance.SetActive(false);
+        _allHomingProjectiles.Add(created);
+        return created;
+    }
+
+    private void ReturnHomingProjectile(HomingProjectile projectile)
+    {
+        _activeHomingProjectiles.Remove(projectile);
+        if (projectile == null)
+            return;
+
+        // 弾を非表示にする前に、最後の位置を軌跡の先端として確定させる。
+        ReleaseHomingLaserEffect(projectile);
+
+        if (_destroyingHomingProjectiles)
+        {
+            Destroy(projectile.gameObject);
+            return;
+        }
+
+        if (projectile.PoolPrefab == null)
+        {
+            _allHomingProjectiles.Remove(projectile);
+            Destroy(projectile.gameObject);
+            return;
+        }
+
+        projectile.gameObject.SetActive(false);
+        if (!_homingProjectilePools.TryGetValue(
+                projectile.PoolPrefab,
+                out List<HomingProjectile> pool))
+        {
+            pool = new List<HomingProjectile>();
+            _homingProjectilePools.Add(projectile.PoolPrefab, pool);
+        }
+        pool.Add(projectile);
+    }
+
+    private void ClearHomingProjectiles()
+    {
+        var snapshot = new List<HomingProjectile>(_activeHomingProjectiles);
+        foreach (HomingProjectile projectile in snapshot)
+        {
+            if (projectile == null)
+                continue;
+
+            projectile.Cancel();
+            if (_activeHomingProjectiles.Contains(projectile))
+                ReturnHomingProjectile(projectile);
+        }
+        _activeHomingProjectiles.Clear();
+    }
+
+    private void DestroyHomingProjectiles()
+    {
+        _destroyingHomingProjectiles = true;
+        ClearHomingProjectiles();
+
+        foreach (HomingProjectile projectile in _allHomingProjectiles)
+        {
+            if (projectile != null)
+                Destroy(projectile.gameObject);
+        }
+        _allHomingProjectiles.Clear();
+        _homingProjectilePools.Clear();
+        _activeHomingProjectiles.Clear();
+        _destroyingHomingProjectiles = false;
+    }
+
     private void UpdateExplosiveProjectiles()
     {
         for (int i = _explosiveProjectiles.Count - 1; i >= 0; i--)
@@ -719,7 +959,7 @@ public sealed class GunWeapon : MonoBehaviour
         if (directTarget != null)
         {
             _explosionTargets.Add(directTarget);
-            ApplyDamageTo(directTarget, point, impactNormal, spec.DirectDamage);
+            ApplyDamageTo(directTarget, point, impactNormal, spec.DirectDamage, spec.Kind);
         }
 
         int count;
@@ -766,7 +1006,7 @@ public sealed class GunWeapon : MonoBehaviour
             float damage = hit.Distance <= Mathf.Max(0f, spec.ExplosionFalloffThreshold)
                 ? spec.Damage
                 : spec.Damage * 0.5f;
-            ApplyDamageTo(entry.Key, hit.Point, hit.Normal, damage);
+            ApplyDamageTo(entry.Key, hit.Point, hit.Normal, damage, spec.Kind);
         }
         System.Array.Clear(_explosionOverlap, 0, count);
         _explosionTargets.Clear();
@@ -1174,7 +1414,7 @@ public sealed class GunWeapon : MonoBehaviour
     }
 
     /// <summary>1件の命中を処理する。ダメージ・コンボ報告・モジュールへの通知・演出をまとめる。</summary>
-    private void ApplyHit(in RaycastHit hit, float damage)
+    private void ApplyHit(in RaycastHit hit, float damage, ShotKind shotKind)
     {
         IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
         if (target == null)
@@ -1182,12 +1422,20 @@ public sealed class GunWeapon : MonoBehaviour
             return;
         }
 
-        ApplyDamageTo(target, hit.point, hit.normal, damage);
+        ApplyDamageTo(target, hit.point, hit.normal, damage, shotKind);
     }
 
     /// <summary>1体への命中を処理する。Raycast と OverlapSphere（伝播雷撃）が共通で使う。</summary>
-    private void ApplyDamageTo(IDamageable target, Vector3 point, Vector3 normal, float damage)
+    private void ApplyDamageTo(
+        IDamageable target,
+        Vector3 point,
+        Vector3 normal,
+        float damage,
+        ShotKind shotKind)
     {
+        if (target == null || (target is Object unityTarget && unityTarget == null))
+            return;
+
         target.TakeDamage(new DamageInfo(damage, point, normal, DamageType.Gun));
 
         // 障害物は数えない（#59）。GameManager が無い Sandbox でも落ちない書き方。
@@ -1197,12 +1445,31 @@ public sealed class GunWeapon : MonoBehaviour
         }
 
         // 命中時の追加効果（ドレイン等）。弾の種類に関係なく全モジュールへ配る。
-        var hitCtx = new HitContext(point, normal, target, damage);
+        var hitCtx = new HitContext(
+            point,
+            normal,
+            target,
+            damage,
+            WeaponKind.Gun,
+            shotKind);
         foreach (IWeaponModule m in Modules)
         {
             m.OnHit(in hitCtx);
         }
         SpawnHitEffect(point, normal);
+    }
+
+    /// <summary>有効なInStage中の銃弾命中だけを共通命中処理へ渡す。</summary>
+    public void ReportShotHit(in HitContext ctx)
+    {
+        if (!_isActive || !isActiveAndEnabled)
+            return;
+
+        // この受け口は銃専用。WeaponKind が異なる報告は銃命中として扱わない。
+        if (ctx.Weapon != WeaponKind.Gun)
+            return;
+
+        ApplyDamageTo(ctx.Target, ctx.Point, ctx.Normal, ctx.DealtDamage, ctx.Shot);
     }
 
     private void SpawnHitEffect(Vector3 point, Vector3 normal)

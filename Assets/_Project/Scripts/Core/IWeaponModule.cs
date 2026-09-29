@@ -129,7 +129,7 @@ public readonly struct FireContext
     }
 }
 
-/// <summary>命中1件ぶんの情報。爆発・伝播雷撃・ドレインはこれを見て発動する。</summary>
+/// <summary>命中1件ぶんの情報。武器と（銃の場合は）弾の種類、対象、ダメージを表す。</summary>
 public readonly struct HitContext
 {
     public readonly Vector3 Point;
@@ -140,13 +140,33 @@ public readonly struct HitContext
 
     public readonly float DealtDamage;
 
-    public HitContext(Vector3 point, Vector3 normal, IDamageable target, float dealtDamage)
+    /// <summary>命中を発生させた武器。</summary>
+    public readonly WeaponKind Weapon;
+
+    /// <summary>銃の命中で実行された弾種。剣の命中では意味を持たない。</summary>
+    public readonly ShotKind Shot;
+
+    public HitContext(
+        Vector3 point,
+        Vector3 normal,
+        IDamageable target,
+        float dealtDamage,
+        WeaponKind weapon,
+        ShotKind shot)
     {
         Point = point;
         Normal = normal;
         Target = target;
         DealtDamage = dealtDamage;
+        Weapon = weapon;
+        Shot = shot;
     }
+}
+
+/// <summary>銃の発射体から命中結果を受け取り、共通命中処理へ渡す。</summary>
+public interface IShotHitReceiver
+{
+    void ReportShotHit(in HitContext ctx);
 }
 
 /// <summary>モジュールを装着される武器。モジュールから武器へ問い合わせる口。</summary>
