@@ -1,90 +1,195 @@
-# #170 ホーミングモジュール Sandbox 検証
+# #170 ホーミングモジュール検証記録
 
-## 環境と経路
+最終更新日：2026-09-29
 
-- シーン: `HomingModuleGameplayTest.unity`（爆発モジュールSandboxを複製して作成）
-- `GameSystem` / `PlayerRig` の本番Prefab、`GameManager.RequestUpgrade`、`WeaponModuleHost`、`PlayerInput`、`GunWeapon`、`IDamageable` を使用する。
-- 左クリックまたは左トリガーで射撃。銃側の private メソッドや PlayerInput の状態は直接操作しない。
+## 文書の位置づけ
 
-## 操作
+本書は、#170 ホーミングモジュールと、同モジュールから使用する E-11 ホーミングレーザー軌跡の検証結果を記録する。
 
-- `U`: ホーミング強化を取得（再取得はstack経路）
-- `L`: レーザー強化を取得
-- `R`: 標的HPと命中数をリセット
-- `A`: 標的列を銃口へ整列
-- `G`: 銃を無効化／再有効化
-- `P`: Title／InStage切替（Title移行で弾・強化をリセット）
-- `F9`: 状態をConsoleへ記録
+検証は `Assets/_Sandbox/Kujiraza/WeaponModules/HomingModuleGameplayTest.unity` を用いた Unity Editor の Play Mode で実施した。
 
-シーンには正面の複数Collider標的、左右の標的、射程外標的を含む。Game Viewの操作表示、各標的のHP・命中数、ConsoleのSnapshotを観測する。
+コードのコンパイル、Editor 上のランタイム確認、描画確認、Quest 実機確認は別の確認層として記録する。
 
-## 検証記録
+| 表記 | 意味 |
+|---|---|
+| 確認済み | 指定した条件で実行し、期待した結果を確認した。 |
+| 静的確認 | ファイル、参照、設定、またはログを読み取り、実行結果とは別に確認した。 |
+| 未確認 | 今回の検証条件では確認していない。 |
+| 既知の制限 | 現在の実装仕様として未対応である。 |
+| VISUAL_REVIEW_PENDING | 描画経路は確認したが、最終的な見た目の良し悪しは評価していない。 |
+| DEVICE_UNVERIFIED | Quest 実機では確認していない。 |
 
-| 項目 | 状態 | 結果 |
-|---|---|---|
-| シーンの本番経路・操作コントローラー | 作成 | Kujirazaの既存武器モジュールSandbox構成を複製し、Homing用に操作を差し替え |
-| 強化取得・発射体Prefab設定 | PASS | 2026-09-28、Play Mode自動検証。UpgradeData経由の装着、10/s、ダメージ2、発射体Colliderなしを確認 |
-| 10秒発射数 | PASS | 2026-09-28、Play Mode自動検証で102発（許容範囲95〜105） |
-| プール増殖 | PASS | 2026-09-29、Play Mode自動検証で10秒連射後から継続連射後まで3→3個（飛行中＋待機中の総インスタンス数） |
-| ダメージ・HitContext・非コンボ対象の初期Overlap | PASS | 2026-09-28、`Input.SimulateTouch`経由で2ダメージを観測。`BuildsCombo=false`の対象への初期Overlap命中も14回観測 |
-| 発射位置（`ShotSpec.Origin`） | PASS | 2026-09-29、既知の`FireContext.Origin`を直接渡した`OnFire`で全ShotSpecが誤差1e-4以内に一致。銃口から離れたモジュール位置でも一致 |
-| 銃移動からの独立 | PASS（代替確認） | 2026-09-28、Play Mode自動検証でGunWeaponを5m移動させ、飛行弾が親子追従しないことを確認。VR手を実際に振る確認は未実施 |
-| G disable/re-enable後の弾掃除 | PASS | 2026-09-28、Play Mode自動検証で飛行・プール中の弾が残らないことを確認 |
-| PによるTitle遷移後の弾掃除 | PASS | 2026-09-28、Play Mode自動検証で飛行弾が残らないことを確認 |
-| E-11軌跡の弾対応・解放 | PASS | 2026-09-29、飛行弾1発につき再生中軌跡1本、弾の終了後に軌跡がReleaseされ非表示になることを確認 |
-| E-11軌跡のG/Pライフサイクル | PASS | 2026-09-29、G無効化で軌跡インスタンスを破棄、PのTitle遷移で全軌跡をStop・非表示、復帰後に再生成することを確認 |
-| E-11軌跡の30秒連続射撃 | PASS | 2026-09-29、軌跡総インスタンス数10、上限32以内で頭打ちを確認 |
-| `_homingLaserEffectPrefab` 未設定 | PASS | 2026-09-29、軌跡参照をランタイムで外した場合にエラーを1回だけ記録し、ホーミング弾の発射は継続することを確認（検証用の意図的エラー） |
-| 0.1秒押下・1秒解除の押し始め | PASS | 2026-09-28、Play Mode自動検証で3回の押下すべて初回発射数1（`pulseShots=1,1,1`） |
-| 最寄り選択、再ロック、障害物命中 | 未確認 | 今回の自動検証では対象選択・遮蔽切替を個別に確認していない |
-| 出現／死亡演出中の敵の除外 | 未実装（既知の制限） | 敵の出現中・死亡演出中を判別する公開APIがないため未対応。別Issue化を提案 |
-| Homing.assetの説明文 | 変更済み | 「最寄りの敵を追尾するホーミング弾を射出。」に変更 |
-| Unityコンパイル | 成功 | 2026-09-29、E-11組み込み・銃口位置修正・検証追加後に`completed, failed=false, errors=[]`を確認 |
-| ビルド前チェック | PASS | 2026-09-29、`Tools/Effect Build Safety/Validate Production Prefab References`で本番エフェクト関連prefab 32件の参照を確認 |
-| Unity Play Mode | PASS | 2026-09-29、E-11追加後の全自動検証が`failures=0`。10秒102発、総弾インスタンス3→3、初回発射1発×3回、初期Overlap命中11回、銃移動代替確認、E-11軌跡の対応・解放・30秒上限・G/P掃除・未設定時挙動を確認 |
-| 描画確認 | PASS（最終見た目は未評価） | 2026-09-29、単体`HomingLaserPreview.unity`とゲーム経路`HomingModuleGameplayTest.unity`をPlayし、弾頭・軌跡の描画、追従、銃口始点、消え残りなしをキャプチャで確認。見た目の良し悪しは`VISUAL_REVIEW_PENDING` |
-| Consoleエラー | 期待された1件のみ | 2026-09-29、未設定参照テストが意図的に出す`_homingLaserEffectPrefab`エラー1件のみ。コンパイル・通常経路由来のエラーはなし |
-| Quest実機 | 未実施 | 実機検証は別途必要 |
+## 現在の判定
 
-## 再現手順
+### 確認済み
 
-1. このシーンを開いてPlayし、`U`でホーミングを取得する。
-2. 左クリックで発射し、通常弾との併発、追尾、命中後のHP・コンボ変化を確認する。
-3. `L`でレーザーを併用し、追加ショットの挙動を確認する。
-4. `G`で銃をdisable/re-enable、`P`でTitleへ遷移し、飛行弾が残らないことを確認する。
-5. `F9`でConsoleの状態を採取する。数値検証と未確認ケースは上表のとおり別途記録する。
+- Unity コンパイルは成功している。
+- Production prefab の参照検証は 32 件すべて成功している。
+- 10 秒間の連射数は 102 発で、指定範囲の 95〜105 発に収まっている。
+- 連射を継続しても、ホーミング弾の総インスタンス数は 3 個から増加しない。
+- 飛行中のホーミング弾は銃の子にならず、銃の移動に引きずられない。
+- `G` による銃の無効化と `P` による Title 遷移の後に、弾と E-11 軌跡が残らない。
+- 初回発射時の Overlap は、コンボ不可対象を含めて通常の命中経路へ接続されている。
+- E-11 軌跡は飛行中の弾 1 発につき 1 本生成され、弾の終了後に解放されて非表示になる。
+- 0.1 秒押下と 1 秒解除を繰り返した場合、押し始めは毎回 1 発になる。
+- 見た目の確認では、弾頭、軌跡、銃口からの始点、終了後の残留なしを確認した。
 
-## PR本文案（未作成）
+### 未確認または一部確認
 
-### 変更内容
-
-- ホーミング弾を銃の子オブジェクトにせず、ワールド空間で飛翔させるようにしました。
-- 飛翔中・プール待機中の弾を個別に追跡し、GunWeaponの無効化・破棄時に破棄します。
-- プール返却・命中・フェーズ終了時の掃除を安全にし、未発射状態が残った場合の無限ループを防ぎます。
-- 発射間隔の境界誤差を吸収し、初回OverlapもSphereCast命中と同じ共通命中経路へ流します。コンボ不可対象も通常の命中判定に従います。
-- E-11（#125）のホーミングレーザー軌跡をGunWeapon所有の型付きProduction prefabとして組み込み、弾との追従・解放・停止・再利用を検証しました。
-- ホーミング弾の発射位置をモジュール位置ではなく`FireContext.Origin`（銃口）に統一し、`HomingModule` prefabから不要な`MuzzlePoint`を削除しました。
-- `HomingLaserEffect.prefab`をビルド前チェックの必須Production prefabへ登録しました。
-- Homing.assetの説明文を「最寄りの敵を追尾するホーミング弾を射出。」に変更しました。
-
-### 検証
-
-- Unityコンパイル：検証コードの最終変更後に成功（`failed=false, errors=[]`）。
-- ビルド前チェック：`HomingLaserEffect.prefab`を必須Production prefabに追加し、32件の参照検証に成功しました。
-- Play Mode：E-11組み込み後の検証は`failures=0`。10秒で102発、総弾インスタンス3→3、押し直し初回1発×3、2ダメージと非コンボ対象の初期Overlap（11回）、`ShotSpec.Origin`と銃口の一致、銃移動代替確認、E-11の弾対応・解放・30秒上限・G/P掃除・未設定時挙動を確認しました。
-- 描画確認：単体プレビューとゲーム経路の両方で、弾頭と軌跡の描画・追従・銃口始点・消え残りなしを確認しました。最終的な見た目の良し悪しは未評価です。
-- Consoleエラー：未設定参照テストが意図的に出すエラー1件のみです。通常経路・コンパイル由来のエラーはありません。
-- Quest実機：未実施です。実際のVR手振りでの目視確認も未実施です。
+- 実際の VR コントローラーで手を振った場合の見た目は未確認である。
+- Quest 実機での性能、描画、入力は未確認である。
+- 最寄り対象の選択、再ロック、障害物による遮蔽切替は個別条件で未確認である。
+- 描画経路は確認済みだが、エフェクトの最終的な美観は `VISUAL_REVIEW_PENDING` とする。
 
 ### 既知の制限
 
-- 出現中・死亡演出中の敵の除外は、判別用の公開APIがないため未実装です。別IssueでAPI整備を提案します。
-- このPRは#170（ホーミングアイテム）に加えて、#125（E-11ホーミングレーザー）の実装を含みます。
+敵の出現演出中または死亡演出中を除外する判別は、利用可能な公開 API がないため未実装である。
+この制限は別 Issue で対象 API を整備することを提案する。
+
+## 組み込み内容
+
+- E-11 の `HomingLaserEffect` を GunWeapon 所有の型付き Production prefab として組み込んだ。
+- `HomingLaserEffect.prefab` を `EffectBuildValidator` の必須 Production prefab に登録した。
+- 飛行中のホーミング弾を銃の子にせず、ワールド空間で移動させるようにした。
+- 飛行中とプール待機中の弾を追跡し、無効化、破棄、フェーズ終了時に確実に掃除するようにした。
+- 発射成功後にアクティブ弾を追跡し、掃除処理ではスナップショットを使って無限ループを防止した。
+- 発射間隔の境界値で発射数が遅れないように浮動小数誤差を吸収した。
+- 発射直後の対象内側判定を `OverlapSphere` で行い、通常の命中経路へ接続した。
+- ホーミング弾の発射位置をモジュール位置ではなく `FireContext.Origin` に統一した。
+- `HomingModule` prefab から不要な `MuzzlePoint` を削除した。
+- `Homing.asset` の説明文を「最寄りの敵を追尾するホーミング弾を射出。」に変更した。
+
+## 検証シーン
+
+### 配線
+
+`HomingModuleGameplayTest.unity` は、Kujiraza の既存武器モジュール Sandbox を基にした検証シーンである。
+
+本番の `GameSystem`、`PlayerRig`、`GameManager.RequestUpgrade`、`WeaponModuleHost`、`PlayerInput`、`GunWeapon`、`IDamageable` を使用する。
+
+発射操作は左クリックまたは左トリガーで行い、銃側の private メソッドや `PlayerInput` の状態は直接操作しない。
+
+### 操作
+
+| 操作 | 内容 |
+|---|---|
+| `U` | ホーミング強化を取得する。再取得は stack 経路を使用する。 |
+| `L` | レーザー強化を取得する。 |
+| `R` | 標的 HP と命中数をリセットする。 |
+| `A` | 標的列を銃口へ整列する。 |
+| `G` | 銃を無効化または再有効化する。 |
+| `P` | Title と InStage を切り替える。Title 遷移では弾と強化をリセットする。 |
+| `F9` | 状態を Console に記録する。 |
+
+シーンには、正面の複数 Collider 標的、左右の標的、射程外標的を配置している。
+
+## 操作手順
+
+1. `HomingModuleGameplayTest.unity` を開いて Play Mode を開始する。
+2. `U` でホーミング強化を取得する。
+3. 左クリックまたは左トリガーで発射し、追尾、命中、HP、コンボの変化を確認する。
+4. `L` でレーザー強化を取得し、E-11 軌跡の生成と解放を確認する。
+5. `G` で銃を無効化して再有効化し、飛行中の弾と軌跡が残らないことを確認する。
+6. `P` で Title に遷移し、飛行中の弾と軌跡が残らないことを確認する。
+7. `F9` で Console の状態を採取する。
+
+## 再実行可能な Editor 検証
+
+検証コードは `Assets/_Sandbox/Kujiraza/WeaponModules/Editor/HomingModuleVerification.cs` にある。
+
+1. `HomingModuleGameplayTest.unity` を開く。
+2. Play Mode を開始する。
+3. `U` でホーミング強化を取得する。
+4. 自動検証を実行し、Console の `HomingModule` 結果を確認する。
+5. `failures=0`、10 秒発射数、プール数、押し始めの発射数、初期 Overlap 命中数を記録する。
+6. 自動検証終了後に Play Mode を停止し、Console のエラーを確認する。
+
+## 確認項目と結果
+
+| 確認項目 | 判定 | 記録 |
+|---|---|---|
+| 強化取得と発射体設定 | 確認済み | UpgradeData 経由で装着し、発射間隔、ダメージ、発射体設定を確認した。 |
+| 10 秒間の発射数 | 確認済み | 102 発。許容範囲 95〜105 発。 |
+| プールの増殖 | 確認済み | 継続連射前後で総インスタンス数 3 個から 3 個。 |
+| ダメージと HitContext | 確認済み | 2 ダメージを観測した。 |
+| 初期 Overlap | 確認済み | `BuildsCombo=false` の対象を含め、初期 Overlap 命中を観測した。 |
+| `ShotSpec.Origin` | 確認済み | `FireContext.Origin` と誤差 1e-4 以内で一致した。 |
+| 銃移動からの独立 | 確認済み | `GunWeapon` を 5 m 移動しても飛行弾が追従しなかった。実際の手振りは未確認。 |
+| `G` 後の掃除 | 確認済み | 飛行中とプール待機中の弾、E-11 軌跡が残らなかった。 |
+| `P` 後の掃除 | 確認済み | Title 遷移後に弾が残らず、軌跡は停止して非表示になった。 |
+| E-11 軌跡の対応 | 確認済み | 飛行弾 1 発につき軌跡 1 本を確認した。 |
+| E-11 軌跡の解放 | 確認済み | 弾の終了後に軌跡が解放され、非表示になった。 |
+| E-11 軌跡の再利用 | 確認済み | 30 秒連続射撃で総インスタンス数 10。上限 32 以内で増加が止まった。 |
+| 軌跡 prefab 未設定 | 確認済み | 意図的に参照を外した場合、エラー 1 回で発射は継続した。これは検証用の意図的エラーである。 |
+| 押し直し時の初回発射 | 確認済み | 0.1 秒押下と 1 秒解除を 3 回繰り返し、`1,1,1` 発だった。 |
+| 最寄り選択と再ロック | 未確認 | 個別の対象選択条件と再ロック条件は未確認である。 |
+| 障害物命中 | 未確認 | 遮蔽切替を独立した条件では未確認である。 |
+| 出現中または死亡演出中の敵の除外 | 既知の制限 | 判別用の公開 API がないため未実装である。 |
+
+## 検証結果
+
+### コンパイル
+
+Unity 6000.4.2f1 で最終ソース変更後の再コンパイルに成功した。
+
+`recompile_status` は `status=completed`、`failed=false`、`errors=[]` だった。
+
+### ビルド前参照検証
+
+`Tools/Effect Build Safety/Validate Production Prefab References` を実行した。
+
+`[EffectBuildValidator] OK: 本番エフェクト関連 prefab 32 件の参照はすべて設定済みです。` を確認した。
+
+### Play Mode
+
+最終結果は `failures=0` だった。
+
+記録値は `10sShots=102`、`pool=3->3`、`pulseShots=1,1,1`、`initialOverlapHits=11` である。
+
+### Console
+
+通常のコンパイル経路と通常のランタイム経路でエラーは発生しなかった。
+
+軌跡 prefab 未設定テストでは、欠落参照を通知する意図的なエラーを 1 回記録した。
+
+### 描画
+
+単体プレビューとゲーム経路の両方で、弾頭、軌跡、銃口からの始点、弾終了後の残留なしを確認した。
+
+最終的な見た目の良し悪しは評価していないため、判定は `VISUAL_REVIEW_PENDING` とする。
+
+### Quest 実機
+
+Quest 実機での確認は実施していないため、判定は `DEVICE_UNVERIFIED` とする。
 
 ## E-11 軌跡エフェクトのプレビュー例外
 
-`HomingLaserEffect` は `internal void ApplyEditorPreview(float progress)` を実装せず、共通の `EffectPreviewReplayButton` にも対応しない（`docs/effects/effect-rules.md` §6 の例外）。
+`HomingLaserEffect` は `internal void ApplyEditorPreview(float progress)` を実装せず、共通の `EffectPreviewReplayButton` にも対応しない。
+これは `docs/effects/effect-rules.md` §6 の例外である。
 
-- 理由：飛行中の弾の Transform を毎フレーム追従して軌跡を伸ばすエフェクトで、見た目が弾の飛行経路で決まる。進行度 0〜1 だけで1コマを再現する形に合わない。
-- 代わりの確認手段：単体は `Assets/_Sandbox/Kujiraza/Effects/E-11/Preview/HomingLaserPreview.unity`、ゲーム経路は `HomingModuleGameplayTest.unity` を Play して確認する。
-- ルール文書は改訂しない。同じ種類の追従型エフェクトが増えた時点で、§6 への例外追記を検討する。
+理由は、飛行中の弾の Transform を毎フレーム追従して軌跡を伸ばすエフェクトであり、進行度 0〜1 だけでは見た目を再現できないためである。
+
+単体の確認には `Assets/_Sandbox/Kujiraza/Effects/E-11/Preview/HomingLaserPreview.unity` を使用する。
+ゲーム経路の確認には `HomingModuleGameplayTest.unity` を Play して使用する。
+
+ルール文書は今回改訂しない。
+同じ種類の追従型エフェクトが増えた時点で、§6 への例外追記を検討する。
+
+## 未確定事項と次回の確認
+
+- Quest 実機で弾の軌道、軌跡の視認性、性能、入力を確認する。
+- 実際の VR 手振りで、飛行弾が銃の動きに引きずられないことを確認する。
+- 最寄り対象の選択、再ロック、障害物による遮蔽切替を個別条件で確認する。
+- 出現演出中と死亡演出中の敵を除外するための公開 API を別 Issue で検討する。
+- `VISUAL_REVIEW_PENDING` の見た目評価を実施する。
+
+## 参照
+
+- `Assets/_Sandbox/Kujiraza/WeaponModules/HomingModuleGameplayTest.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Editor/HomingModuleVerification.cs`
+- `Assets/_Project/Scripts/Player/Modules/HomingModule.cs`
+- `Assets/_Project/Prefabs/Player/Module/HomingModule.prefab`
+- `Assets/_Project/Prefabs/Effects/Gun/HomingLaserEffect.prefab`
+- `Assets/_Sandbox/Kujiraza/Effects/E-11/Preview/HomingLaserPreview.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/ChainLightningGameplayVerification.md`
+- `docs/effects/effect-rules.md`
