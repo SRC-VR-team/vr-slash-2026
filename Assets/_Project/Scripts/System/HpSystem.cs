@@ -83,18 +83,18 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
         OnHpChanged?.Invoke(Hp, _maxHp);
     }
 
-    /// <summary>ステージ開始時／（将来）コンティニュー時。HP は全回復する。</summary>
+    /// <summary>ステージ開始時／（将来）コンティニュー時。HP は回復しない。</summary>
     public void ResetStage()
     {
         _dead = false;
         _lastDamagedAt = float.NegativeInfinity;
-        Hp = _maxHp;
         OnHpChanged?.Invoke(Hp, _maxHp);
     }
 
     /// <summary>Title に戻るとき。ResetSession は必ず ResetStage を内側に含む。</summary>
     public void ResetSession()
     {
+        Hp = _maxHp;
         ResetStage();
     }
 
