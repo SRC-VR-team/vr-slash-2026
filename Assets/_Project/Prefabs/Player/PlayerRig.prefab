@@ -1956,6 +1956,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fef808240185f54c8b9330663ad09b5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8495524297710224760}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fef808240185f54c8b9330663ad09b5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7237104981935545893}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fef808240185f54c8b9330663ad09b5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4100159779183468468}
   m_SourcePrefab: {fileID: 100100000, guid: 8fef808240185f54c8b9330663ad09b5, type: 3}
 --- !u!4 &8304575691427515011 stripped
 Transform:
@@ -2041,15 +2047,51 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordWeapon
   _bladeRoot: {fileID: 191810301911495307}
-  _bladeTip: {fileID: 8840324248272776274}
   _bladeRadius: 0.04
   _damage: 10
   _damageableMask:
     serializedVersion: 2
     m_Bits: 64
-  _swingSpeedThreshold: 2
+  _swingDetector: {fileID: 7237104981935545893}
   _cutPlaneSource: {fileID: 0}
   _cutPlaneNormalAxis: 0
+--- !u!114 &7237104981935545893
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8679587924478644281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc07fdbc90408184fa7d64b5dd67c062, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SwordSwingDetector
+  _bladeRoot: {fileID: 191810301911495307}
+  _bladeTip: {fileID: 8840324248272776274}
+  _motionReference: {fileID: 2220232827398706422}
+  _swingAxis: 2
+  _startSpeedThreshold: 2
+  _endSpeedThreshold: 1.2
+  _startFrameCount: 2
+  _endFrameCount: 2
+  _cooldownSeconds: 0.05
+--- !u!114 &4100159779183468468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8679587924478644281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 411f5e44a6cb6c745ada60056f723166, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SwordSlashEffectPlayer
+  _slashEffectPrefab: {fileID: 2711254982202437118, guid: a64ddba28da862a4fb42a8ed015dfc05, type: 3}
+  _instanceCount: 3
+  _arcLeadDegrees: 0
+  _swingDetector: {fileID: 7237104981935545893}
 --- !u!1001 &8526379323001014406
 PrefabInstance:
   m_ObjectHideFlags: 0

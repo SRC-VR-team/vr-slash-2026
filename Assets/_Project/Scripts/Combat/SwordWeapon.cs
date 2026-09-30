@@ -7,15 +7,15 @@ using UnityEngine;
 /// VRの剣は1フレームの移動量が大きく OnTriggerEnter だとすり抜けるので、
 /// 前フレームと今フレームの刃位置で掃引(スイープ)判定する。
 /// PlayerRig 内に置き、他 Prefab は触らない。相手が敵か障害物かは知らない（IDamageable 越し）。
+/// 振りの検出もフェーズの制御も SwordSwingDetector（#150）が持ち、ここは
+/// OnSwingTick / OnSwingEnded を購読するだけ。フェーズを自分で見ないので、
+/// 無効中にフェーズが変わっても状態が古く残らない（#150 レビュー指摘 A2）。
 /// </summary>
 public sealed class SwordWeapon : MonoBehaviour
 {
     [Header("刃の2点（剣の子に空オブジェクトを置いてドラッグ）")]
     [SerializeField]
     private Transform _bladeRoot; // 刃の根元（鍔side）
-
-    [SerializeField]
-    private Transform _bladeTip; // 刃の先端
 
     [Header("判定設定")]
     [SerializeField]
@@ -29,7 +29,7 @@ public sealed class SwordWeapon : MonoBehaviour
 
     [Header("スイング検出")]
     [SerializeField]
-    private float _swingSpeedThreshold = 2.0f; // 刃先がこの m/s 未満のフレームは当てない
+    private SwordSwingDetector _swingDetector; // 振りを検出する側。ここが Sweep の契機になる
 
     [Header("斬断面（#57）")]
     [Tooltip("面の基準にする Transform。未設定なら刃の根元。刃と一緒に動くものを指す")]
@@ -84,90 +84,81 @@ public sealed class SwordWeapon : MonoBehaviour
 
     private readonly Collider[] _hitBuf = new Collider[16];
 
-    private Vector3 _prevTipPosition;
-
     private HashSet<IDamageable> _hitThisSwing;
 
-    private bool _isActive = false;
+    private bool _loggedMissingDetector;
+
+    private void Awake()
+    {
+        _hitThisSwing = new HashSet<IDamageable>();
+    }
 
     private void OnEnable()
     {
-        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        if (_swingDetector != null)
+        {
+            _swingDetector.OnSwingTick += HandleSwingTick;
+            _swingDetector.OnSwingEnded += HandleSwingEnded;
+        }
+        else if (!_loggedMissingDetector)
+        {
+            // #150 で振りの検出を SwordSwingDetector へ移した。未設定のままだとこの剣は何にも当たらない。
+            _loggedMissingDetector = true;
+            Debug.LogWarning(
+                "[SwordWeapon] SwordSwingDetector が未設定です。この剣は当たり判定を行いません（#150）。",
+                this);
+        }
     }
 
     private void OnDisable()
     {
-        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
-    }
-
-    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
-    {
-        if (next == GamePhase.InStage)
+        if (_swingDetector != null)
         {
-            _isActive = true;
+            _swingDetector.OnSwingTick -= HandleSwingTick;
+            _swingDetector.OnSwingEnded -= HandleSwingEnded;
         }
-        else
-        {
-            _isActive = false;
-            _hitThisSwing.Clear();
-        }
+        // 購読を外すと OnSwingEnded を受け取れないので、振りの途中で無効化されても記録を残さない。
+        _hitThisSwing.Clear();
     }
 
-    private void Start()
+    /// <summary>振っている間、毎フレーム。刃の移動を掃引する。</summary>
+    private void HandleSwingTick(SwordSwing swing)
     {
-        _prevTipPosition = _bladeTip.position;
-        _hitThisSwing = new HashSet<IDamageable>();
+        Sweep(swing);
     }
 
-    private void LateUpdate()
+    /// <summary>振り終わり。同じ相手に次の振りでまた当てられるよう、記録を消す。</summary>
+    private void HandleSwingEnded()
     {
-        if (Time.deltaTime <= 0f)
-            return;
-
-        Vector3 direction = _bladeTip.position - _prevTipPosition;
-        float speed = direction.magnitude / Time.deltaTime;
-        float degreeOfDirection = Vector3.Dot(direction.normalized, _bladeTip.forward);
-        bool isSwing = speed * degreeOfDirection > _swingSpeedThreshold;
-        //Debug.Log(isSwing);
-        if (_isActive)
-        {
-            if (isSwing)
-            {
-                Sweep();
-            }
-            else
-            {
-                _hitThisSwing.Clear();
-            }
-        }
-
-        _prevTipPosition = _bladeTip.position;
+        _hitThisSwing.Clear();
     }
 
-    /// <summary>前フレームの刃位置～今フレームの刃位置の間を掃引して、当たった IDamageable にダメージ。</summary>
-    private void Sweep()
+    /// <summary>1フレーム分の刃の移動を掃引して、当たった IDamageable にダメージ。</summary>
+    private void Sweep(in SwordSwing swing)
     {
         Resolve(
             Physics.OverlapCapsuleNonAlloc(
-                _bladeRoot.position,
-                _bladeTip.position,
+                swing.RootPosition,
+                swing.TipPosition,
                 _bladeRadius,
                 _hitBuf,
                 _damageableMask
-            )
+            ),
+            swing.TipPosition
         );
         Resolve(
             Physics.OverlapCapsuleNonAlloc(
-                _prevTipPosition,
-                _bladeTip.position,
+                swing.PreviousTipPosition,
+                swing.TipPosition,
                 _bladeRadius,
                 _hitBuf,
                 _damageableMask
-            )
+            ),
+            swing.TipPosition
         );
     }
 
-    private void Resolve(int count)
+    private void Resolve(int count, Vector3 tipPosition)
     {
         // ★1回の掃引の間は同じ面を使う。相手ごとに取り直すと、刃が動いている最中に
         //   微妙に違う面が渡り、同じ一振りで割れ方がバラつく。
@@ -178,7 +169,7 @@ public sealed class SwordWeapon : MonoBehaviour
             IDamageable target = _hitBuf[i].GetComponentInParent<IDamageable>();
             if (target == null || !_hitThisSwing.Add(target))
                 continue;
-            Vector3 point = _hitBuf[i].ClosestPoint(_bladeTip.position);
+            Vector3 point = _hitBuf[i].ClosestPoint(tipPosition);
 
             // Normal は「この一撃で割れる面の法線」（#57 の規約）。
             // 刃が薙いだ面をそのまま渡すので、斬った軌跡どおりに割れる。
