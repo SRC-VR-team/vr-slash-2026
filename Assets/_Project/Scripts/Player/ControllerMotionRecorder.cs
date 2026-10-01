@@ -10,6 +10,10 @@ using UnityEngine;
 ///   - _toggleButton（既定は右手のBボタン＝OVRInput.Button.Two）を押すたびに、録画開始/停止を切り替える。
 ///   - 録画停止時に Application.persistentDataPath へJSONを書き出す。
 ///     実機（Quest）からの取り出しは adb pull、またはヘッドセット側のファイルアプリを使う。
+///   - _recordingIndicator / _startCueClip・_stopCueClip は、別撮りした動画と録画データを
+///     目視で大まかに合わせるための開始・終了マーカー（軸の取り違えなどを後から検知するため）。
+///     OnGUIはVRのステレオ描画では正しく映らないことがあるため、ワールド空間オブジェクトと
+///     音の合図で代用する。どちらも未設定なら何もしない。
 ///
 /// なぜ毎フレームそのまま記録しないのか:
 ///   Update は端末の実リフレッシュレート（Quest系は72/90/120Hz）で呼ばれるため、
@@ -35,6 +39,23 @@ public sealed class ControllerMotionRecorder : MonoBehaviour
 
     [SerializeField]
     private OVRInput.Controller _toggleController = OVRInput.Controller.RTouch;
+
+    [Header("開始/終了タイミング確認用（任意・動画との目視合わせ用）")]
+    [Tooltip(
+        "録画中だけ有効化するワールド空間のオブジェクト。ヘッドセットの視界に入る位置に置く。未設定なら何もしない。"
+    )]
+    [SerializeField]
+    private GameObject _recordingIndicator;
+
+    [Tooltip("録画開始の瞬間に鳴らす効果音。未設定なら鳴らさない。")]
+    [SerializeField]
+    private AudioSource _cueAudioSource;
+
+    [SerializeField]
+    private AudioClip _startCueClip;
+
+    [SerializeField]
+    private AudioClip _stopCueClip;
 
     private ControllerRecording _recording;
     private float _accumulator;
@@ -90,6 +111,12 @@ public sealed class ControllerMotionRecorder : MonoBehaviour
         _recording = new ControllerRecording { sampleRateHz = Mathf.Max(1, _sampleRateHz) };
         _accumulator = 0f;
         _isRecording = true;
+
+        if (_recordingIndicator != null)
+            _recordingIndicator.SetActive(true);
+        if (_cueAudioSource != null && _startCueClip != null)
+            _cueAudioSource.PlayOneShot(_startCueClip);
+
         Debug.Log("[ControllerMotionRecorder] 録画を開始しました。");
     }
 
@@ -99,6 +126,11 @@ public sealed class ControllerMotionRecorder : MonoBehaviour
             return;
 
         _isRecording = false;
+
+        if (_recordingIndicator != null)
+            _recordingIndicator.SetActive(false);
+        if (_cueAudioSource != null && _stopCueClip != null)
+            _cueAudioSource.PlayOneShot(_stopCueClip);
 
         if (_recording == null || _recording.samples.Count == 0)
         {
