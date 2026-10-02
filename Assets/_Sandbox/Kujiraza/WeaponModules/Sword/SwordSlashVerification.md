@@ -1,134 +1,209 @@
-# #150 剣の斬撃エフェクトの検証メモ
+# #150 剣斬撃エフェクトの検証仕様と結果
 
-対象は `Assets/_Project/Scripts/Combat/` の4スクリプト（`SwordSwing`、`SwordSwingDetector`、`SwordSlashEffectPlayer`、`SwordWeapon`）と、剣を抱える `PlayerRig.prefab` である。
-検証用のシーンとスクリプトは `Assets/_Sandbox/Kujiraza/WeaponModules/Sword/` に置いた。
-作業ブランチは `feat/150-sword-slash-effect` で、`origin/integration` の追跡は外してある。
+この文書は、#150 の剣斬撃エフェクトを録画モーションで検証するための現行仕様と、2026年10月2日時点の検証結果を記録する。
 
-## 剣の軸の計測
+旧来の合成スイング用検証メモは廃棄し、固定録画を再生する検証シーンを基準にする。
 
-振りの判定に使う軸を決めるため、Editor で `PlayerRig.prefab` を読み込み、刃元と刃先の向きを測った。
-剣の姿勢は右手アンカーの姿勢で決まるので、結果はアンカーの軸で書く。
+## 対象
 
-| 見たいもの | 剣ローカル | アンカーでの意味 |
-|---|---|---|
-| 刃の伸びている向き（刃元から刃先） | (0.000, -0.883, 0.053) ≈ -Y | up |
-| `Tip.forward` | (0.000, 0.000, -1.000) = -Z | forward（刃の幅の向き。切れ味が出る向き） |
-| `Tip.up` | (0.000, -1.000, 0.000) = -Y | 刃の伸びている向き |
-| `Tip.right` | (1.000, 0.000, 0.000) = +X | 刃の平たい面の法線 |
+本番側の対象は次のファイルである。
 
-刃のメッシュの外形は (0.00008, 0.00977, 0.00098) で、最も薄い軸も X だった。
-剣の拡大率は 130 で、刃の長さは 0.884 m である。
-Play Mode で測ると、刃元はアンカーから 0.058 m、刃先は 0.942 m の位置にあった。
+- `Assets/_Project/Scripts/Combat/SwordSwing.cs`
+- `Assets/_Project/Scripts/Combat/SwordSwingDetector.cs`
+- `Assets/_Project/Scripts/Combat/SwordWeapon.cs`
+- `Assets/_Project/Scripts/Combat/SwordSlashEffectPlayer.cs`
+- `Assets/_Project/Scripts/Effects/Slash/Normal/NormalSlashEffect.cs`
+- `Assets/_Project/Prefabs/Player/PlayerRig.prefab`
 
-以上から、振りの判定軸は `Tip.forward` に決めた。
-この軸は刃の幅の向きで、刃で物を切るときに刃先が進む向きと一致する。
-動く向きの正負は問わず、両方向とも振りとして扱う。
+検証側の対象は次のファイルである。
 
-`SwordWeapon._cutPlaneSource` は未設定なので、`CutPlane` の法線は `Root.up`（剣ローカルの -Y、つまり刃の軸）になる。
-刃が薙いだ面の法線ではなく刃の向きそのものなので、切断面の向きは意図と合っていない可能性がある。
-ただし #150 の対象外なので、今回は変更していない。
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Sword/SlashEffect/SwordSlashEffectGameplayTest.unity`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Sword/SlashEffect/SwordSlashEffectGameplayTestController.cs`
+- `Assets/_Sandbox/Kujiraza/WeaponModules/Sword/SlashEffect/Editor/SwordSlashEffectVerification.cs`
 
-## 実装
+録画データは `Assets/_Sandbox/Kujiraza/WeaponModules/Sword/Shared/MotionPlayback/Samples/SwordSwingSample.json` を使う。
 
-- **SwordSwing**：刃元、刃先、掃引の始点、船に対する刃先速度を運ぶ構造体。
-- **SwordSwingDetector**：刃先の相対速度を `Tip.forward` へ射影して振りを検出し、`OnSwingStarted`、`OnSwingTick`、`OnSwingEnded` を出し、フェーズの制御も持つ。
-- **SwordSlashEffectPlayer**：振り始めに E-1 を1回再生し、3個のインスタンスを順に使い回して船側の `MotionReference` の子にする。
-- **SwordWeapon**：振りの契機もフェーズ制御も持たず、`OnSwingTick` で刃を掃引して `OnSwingEnded` で当たった相手の記録を消す。
+録画データと再生基盤は共有物であり、この検証では変更しない。
 
-誤発火は5つの条件で抑えている。
-速度を船に対する相対速度で測ること、開始と終了でしきい値を分けること（2.0 m/s と 1.2 m/s）、開始は2フレーム連続、終了は2フレーム連続、終了後 0.05 秒は次の開始を作らないことである。
+## シーンの操作
 
-エフェクトの向きは、刃の向き `b` をローカル +Y、`b × v` を面の法線としてローカル +Z に合わせ、ローカル +X が刃先速度と同じ側を向くよう符号を選ぶ。
-位置は刃元で、大きさは刃の長さに合わせる。
-親が拡大していれば、その分を割る。
+`SwordSlashEffectGameplayTest.unity` を開いてPlay Modeに入り、必要なら次の操作を使う。
 
-### レビュー指摘への対応
+- `F1`から`F8`：現在選択中の区間を再生する。
+- `Tab`：`TriggerHold` と `Swing` を切り替える。
+- `[` と `]`：前後の区間へ移動する。
+- `Space`：現在の区間を再生し直す。
+- `Enter`：全区間を再生する。
+- `L`：ループを切り替える。
+- `Pause`：一時停止する。
+- `Backspace`：再生を解除する。
+- `U`：#150 のモジュール設定を適用する。
+- `R`：標的のHPと命中数を初期化する。
+- `T`：標的の表示と非表示を切り替える。
+- `G`：剣を有効化または無効化する。
+- `P`：`Title` と `InStage` を切り替える。
+- `F9`：現在の状態をConsoleへ出力する。
 
-| 指摘 | 対応 |
-|---|---|
-| A1 船の移動が振りの速度に混ざる | `SwordSwingDetector._motionReference`（既定は `OVRCameraRig.trackingSpace`）を基準に、刃先位置をローカル座標で持って相対速度を出す。速度も軸も同じ座標系へ移してから内積を取る。`SwordSwing.TipVelocity` は相対速度（ワールドの向き）になった。エフェクトは `MotionReference` の子にし、親の拡大率で割ってワールドの大きさを刃の長さに合わせる |
-| A2 `SwordWeapon` のフェーズ状態が古いまま残る | `_isActive`、`HandlePhaseChanged`、`PhaseManager.OnPhaseChanged` の購読を削除した。フェーズの制御と、フェーズが変わったときの記録の消去は検出側（`OnSwingEnded`）に任せる |
-| A3 振り始めの最初のフレームの移動が掃引されない | 開始しきい値を超え始めたフレームの「前のフレームの刃先（ワールド）」を覚えておき、振り始めと認めたフレームの `PreviousTipPosition` にそれを使う。超えていた間の移動を1回の掃引で覆う |
-| B1 刃の2点が2か所にある | `SwordWeapon._bladeTip` を削除した。`_bladeRoot` は `CutPlane` の予備として残す。Prefab を保存し直して、消えたことを確認した |
-| B2 逆方向の振りを拾わない | 射影の絶対値で判定する。使わなくなった `_flipSwingAxis` は削除した |
+画面左上には、再生区間、操作方法、標的の命中数、エフェクトの再生状態を表示する。
+
+## 期待する動作
+
+`SwordSwingDetector` は、船または `PlayerRig` の移動と回転を除いた刃先の相対速度で振りを判定する。
+
+速度と刃筋の軸は同じ `MotionReference` のローカル座標へ変換してから内積を取る。
+
+刃筋が閾値を下回ったフレームでは掃引を行わないが、一時的な揺れだけで振りを分断しないよう、終了フレーム数だけ連続したときに振りを終了する。
+
+`SwordWeapon` は一振りにつき同じ標的へ一度だけ命中させる。
+
+命中情報は `TakeDamage` の前に取得し、標的の中心、手前側の表面点、命中位置、振り情報を `SwordHit` に保存する。
+
+手前側の表面点は、刃元から標的中心へ向けた `Collider.Raycast` の交点を使い、レイが外れたときは `ClosestPoint` にフォールバックする。
+
+標的が撃破されてコライダーの状態が変わっても、斬撃エフェクトの位置が原点へ移らないことを検証する。
+
+`SwordSlashEffectPlayer` は命中時だけエフェクトを再生し、インスタンスを `MotionReference` の子として保持する。
+
+エフェクトの原点は刃元に置く。
+
+ローカル`+Y`は、刃元から標的中心へ向かうベクトルを振りの面へ射影した向きにする。
+
+ローカル`+Z`は、刃の方向と刃先速度から求めた振りの面の法線にする。
+
+明るい外縁が `NearSurfacePoint` に一致するよう、`NormalSlashEffect.WhiteCoreOuterRadiusRatio` から倍率を計算する。
+
+ワールド倍率の下限は刃の長さではなく、`SwordSlashEffectPlayer.MinimumWorldScale` の `0.1m` とする。
+
+## 自動検証
+
+Play Mode中に `Tools > Weapon Modules > Verify Sword Slash Effect (Play Mode)` を実行する。
+
+検証コードは `ControllerRecordingPlayer.FrameApplied` で毎フレームの姿勢を記録する。
+
+`EditorApplication.update` は検証の進行だけに使い、フレーム単位の姿勢検査や撮影には使わない。
+
+検証中は `Time.captureDeltaTime` を録画レートの逆数に、`Application.runInBackground` を `true` に設定する。
+
+検証終了時には両方を実行前の値へ戻す。
+
+検証は次の順で実行する。
+
+1. `TriggerHold#1`から`TriggerHold#8`、続けて`Swing#1`から`Swing#27`を2周再生する。
+2. 各区間で命中数とエフェクト数が一致することを確認する。
+3. 命中前後3フレームの刃元と刃先を使って振りの面を近似する。
+4. 同じ振りで同じ標的へ二重命中していないことを確認する。
+5. 刃筋判定を無効化した再生との差分を `edge-filtered.txt` に出力する。
+6. `PlayerRig.ReferenceFrame` をY軸まわりに90度回転させ、全区間を再生する。
+7. 標的HPを一時的に1へ変更し、撃破した命中でも保存済みの表面点を使えることを確認する。
+8. 角度差の小さい命中を2件と、`Swing#16`、`Swing#6`、`Swing#26`の命中を撮影する。
+
+面の角度の警告値は30度とする。
+
+外縁と `NearSurfacePoint` の距離の警告値は0.05mとする。
+
+警告は検証失敗にせず、`segment-hits.txt` に `WARN` として記録する。
+
+出力先はOSの一時フォルダに作る `%TEMP%\SwordSlashEffectVerification` である。
 
 ## 検証結果
 
-`SwordSlashGameplayTest` を開いて Play Mode に入り、メニューの `Tools/Weapon Modules/Verify Sword Slash (Play Mode)` を実行した。
-結果は **PASS** である。
+接続中のUnity EditorでPlay Mode検証を実行し、結果は `PASS` になった。
 
-### 振り方ごとの結果
+2周分の区間結果は一致し、再生後のシーンオブジェクト数も一致した。
 
-| 振り方 | 振り始め | 当たり | エフェクト |
-|---|---|---|---|
-| 縦 | 1回 | 的3体に各1回 | 1個再生、インスタンスは3 |
-| 横 | 1回 | 的3体に各1回 | 1個再生、インスタンスは3 |
-| 斜め | 1回 | 的3体に各1回 | 1個再生、インスタンスは3 |
-| 逆方向 | 1回 | 的3体に各1回 | 1個再生、インスタンスは3 |
-| ゆっくり | 0回 | 0 | 0 |
-| 静止 | 0回 | 0 | 0 |
+命中したすべての区間で、命中数とエフェクト数が一致した。
 
-エフェクトの姿勢は、振り始めの刃と比べて `+Y·b`、`+X·v`、`|+Z·n|` がすべて 1.000 で、位置誤差は 0.0000 m、大きさの誤差も 0.0000 m だった。
-1回の振りで同じ的に2回当たった例は無かった。
+同じ振りで同じ標的へ二重命中した区間はなかった。
 
-掃引の始点は、いずれの振り方でも「直前フレームの刃先位置」より1フレームぶん手前にあった。
-開始フレームの始点と直前フレームの移動距離は、縦が 0.044 m と 0.044 m、横が 0.037 m と 0.037 m、斜めが 0.038 m と 0.038 m、逆方向が 0.036 m と 0.036 m で一致した。
-しきい値を超え始めたフレームの移動を落としていないことは、この一致で確認している。
+PlayerRigをY軸まわりに90度回転した検証は `rotation Y90 PASS` になった。
 
-### 船の移動中の結果
+標的HPを1にした撃破検証は `defeat condition PASS` になった。
 
-| 条件 | 結果 |
-|---|---|
-| 5 m/s で移動中、刃を進行方向へ向けたまま静止 | 振り始め0回、エフェクト0、当たり0 |
-| 5 m/s で移動中に速く振る | 振り始め1回、的3体に各1回 |
+撃破した命中でも `NearSurfacePoint` は `TakeDamage` の前に保存され、原点へのフォールバックは発生しなかった。
 
-移動中に振ったときのエフェクトは `TrackingSpace` の子で、置いた位置から 0.552 m 離れていた。
-船の移動ぶんは約 0.5 m である。
-いまの刃元からは 0.039 m しか離れておらず、船に置き去りにされていないことを確認した。
+右トリガー入力の注入は #204 未取り込みのため、全区間で `skip ... right-trigger injection (#204 pending)` として記録した。
 
-### フェーズ切り替えと無効化の結果
+### `segment-hits.txt` の警告
 
-Title の間に剣を無効化し、InStage になってから有効化して振ると、振り始め1回、的3体に各1回、エフェクト1個だった。
-連続3回の振り、無効化と有効化の往復、振り直しのいずれでも、エフェクトのインスタンスは3個のままだった。
-インスタンスの親は `TrackingSpace` である。
+検証では13件の警告が出た。
 
-### ビルド前検証と差分
+表面点との距離に関する警告が12件あり、面の角度に関する警告が1件あった。
 
-メニューの `Tools/Effect Build Safety/Validate Production Prefab References` は `OK` を返し、本番エフェクト関連 prefab 34件の参照がすべて設定済みと報告された。
-Console のエラーは0件で、警告は `Camera.stereoTargetEye` の3件だけだった。
-これは URP と OVR の組み合わせで出る既存の警告である。
-`git diff --check` は `PlayerRig.prefab` の `m_Name: ` の行末空白2件だけを指摘した[^yaml]。
-それ以外の指摘は無い。
+```text
+WARN TriggerHold#1 target=Target 3 surface=0.098m
+WARN TriggerHold#2 target=Target 6 surface=0.070m
+WARN TriggerHold#5 target=Target 2 surface=0.051m
+WARN TriggerHold#7 target=Target 1 surface=0.058m
+WARN Swing#2 target=Target 3 surface=0.081m
+WARN Swing#3 target=Target 6 surface=0.127m
+WARN Swing#5 target=Target 5 surface=0.138m
+WARN Swing#9 target=Target 3 surface=0.098m
+WARN Swing#11 target=Target 6 surface=0.070m
+WARN Swing#16 target=Target 1 angle=37.4deg
+WARN Swing#19 target=Target 2 surface=0.051m
+WARN Swing#23 target=Target 1 surface=0.058m
+WARN Swing#26 target=Target 4 surface=0.113m
+```
 
-[^yaml]: この行末空白は Unity が prefab を書き出すときの形で、同じファイルの既存部分にも18件ある。
-    手で直す対象ではない。
+`surfaceMax=0.000` は中心距離の計算失敗を意味しない。
 
-### PNG
+この値は、外縁と保存済みの手前側表面点との距離が0.0005m未満で、3桁表示では0.000mになったことを表す。
 
-検証を実行すると、1280x720 の PNG を `Temp/AgentVerify/results/png/` に書き出す。
-縦、横、斜めの弧が見えるよう、観察カメラは少し高い位置から見下ろしている。
-「振り前は出ておらず、振り後だけ青が強い画素」を数えると、縦が5570、横が1242、斜めが6508だった。
-画素の広がる範囲は、縦が縦長、横が横長、斜めがその中間で、振り面の向きと一致する。
-船の移動中に撮った1枚は `slash_moving.png` である。
+`Swing#16` の面の角度差37.4度だけが、30度の警告値を超えた。
 
-## 未確認の項目
+### 刃筋判定の比較
 
-- Quest 実機での確認は行っていない。
-- 弧の見え方（太さ、色、進行方向への遅れ）の最終判断は、人による目視に委ねる。
-  遅れて見える場合は `SwordSlashEffectPlayer._arcLeadDegrees` で弧を進行方向へ回せる。
+刃筋判定を無効化したときだけ追加で発生した命中は8件だった。
 
-`_arcLeadDegrees` の目安を出しておく。
-エフェクトは振り始めの姿勢で1回だけ置かれ、そのあとは刃だけが進む。
-Shader は `_Progress - u * 0.22` で弧を端から端へ描き、0.22 ぶん（0.066 秒）で描き切る。
-90度を0.25秒で振る条件では、この間に刃が約24度進む。
-調整を始めるなら、10度から25度の範囲が目安になる。
+`edge-filtered.txt` の内容は次のとおりである。
 
-## 今回触っていない問題
+```text
+TriggerHold#1 target=Target 4 cos=-0.565
+TriggerHold#2 target=Target 4 cos=-0.619
+TriggerHold#2 target=Target 5 cos=-0.912
+Swing#3 target=Target 4 cos=-0.186
+Swing#7 target=Target 2 cos=-0.471
+Swing#8 target=Target 4 cos=-0.565
+Swing#10 target=Target 4 cos=-0.619
+Swing#10 target=Target 5 cos=-0.912
+```
 
-`CutPlane` の法線は刃の向きそのもので、刃が薙いだ面にはなっていない。
-別 Issue として扱う候補である。
+追加命中のcosはすべて負であり、峰側の命中を除外する刃筋判定が機能している。
 
-`Assets/_Sandbox/MajicalYumeko/test_slash.unity` の剣は `SwordSwingDetector` を持っていないため、今回の変更で当たらなくなる。
-他の人の Sandbox なので編集していない。
-Play すると `SwordWeapon` が警告を1回出す。
-レビュー本文に書く項目として残している。
+## 画像撮影
+
+撮影時は、`PlayerRig.ReferenceFrame` の子に一時カメラを作成した。
+
+カメラ位置はリグ基準の `(0, 1.6, -4)`、回転は正面向きのローカル恒等回転とした。
+
+撮影後は一時カメラを削除し、無効化した既存カメラを再有効化した。
+
+刃元と刃先の軌跡は黄色から赤色の線で重ねている。
+
+撮影対象は角度差の小さい2件と、角度差が大きい指定区間3件である。
+
+各命中について、命中フレームから0、2、4、8フレーム後の画像を保存した。
+
+命中直後の画像はエフェクト配置と同じフレームで撮影するため、`+0` の欠落はない。
+
+最終画像は次のディレクトリに保存されている。
+
+```text
+%TEMP%\SwordSlashEffectVerification
+```
+
+ファイル名には区間名、標的名、面の角度差、命中後のフレーム数を含める。
+
+標的のGameObject名は実行時の表示用変更ではなく、シーンに保存される値である。
+
+検証後に各標的のGameObject名を `Target 1` から `Target 6` へ戻し、`_targetName` と一致させてシーンを保存した。
+
+## 未実施と非対象
+
+Quest実機と実コントローラーでの確認は実施していない。
+
+右トリガー入力の自動注入は #204 の取り込み後に再確認する。
+
+`SwordMotionFoundation.unity`、再生器、区間分割、固定録画データは変更していない。
+
+`CutPlane` の法線を刃の掃引面へ変更する作業は、#150の検証対象に含めていない。
