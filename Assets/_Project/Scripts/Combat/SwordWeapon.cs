@@ -85,8 +85,12 @@ public sealed class SwordWeapon : MonoBehaviour
     private readonly Collider[] _hitBuf = new Collider[16];
 
     private HashSet<IDamageable> _hitThisSwing;
+    private int _swingId;
 
     private bool _loggedMissingDetector;
+
+    /// <summary>同じ振りで新しく命中した標的ごとに1回。</summary>
+    public event System.Action<SwordHit> OnHitLanded;
 
     private void Awake()
     {
@@ -97,6 +101,7 @@ public sealed class SwordWeapon : MonoBehaviour
     {
         if (_swingDetector != null)
         {
+            _swingDetector.OnSwingStarted += HandleSwingStarted;
             _swingDetector.OnSwingTick += HandleSwingTick;
             _swingDetector.OnSwingEnded += HandleSwingEnded;
         }
@@ -114,11 +119,17 @@ public sealed class SwordWeapon : MonoBehaviour
     {
         if (_swingDetector != null)
         {
+            _swingDetector.OnSwingStarted -= HandleSwingStarted;
             _swingDetector.OnSwingTick -= HandleSwingTick;
             _swingDetector.OnSwingEnded -= HandleSwingEnded;
         }
         // 購読を外すと OnSwingEnded を受け取れないので、振りの途中で無効化されても記録を残さない。
-        _hitThisSwing.Clear();
+        _hitThisSwing?.Clear();
+    }
+
+    private void HandleSwingStarted(SwordSwing swing)
+    {
+        _swingId++;
     }
 
     /// <summary>振っている間、毎フレーム。刃の移動を掃引する。</summary>
@@ -144,7 +155,7 @@ public sealed class SwordWeapon : MonoBehaviour
                 _hitBuf,
                 _damageableMask
             ),
-            swing.TipPosition
+            swing
         );
         Resolve(
             Physics.OverlapCapsuleNonAlloc(
@@ -154,11 +165,11 @@ public sealed class SwordWeapon : MonoBehaviour
                 _hitBuf,
                 _damageableMask
             ),
-            swing.TipPosition
+            swing
         );
     }
 
-    private void Resolve(int count, Vector3 tipPosition)
+    private void Resolve(int count, in SwordSwing swing)
     {
         // ★1回の掃引の間は同じ面を使う。相手ごとに取り直すと、刃が動いている最中に
         //   微妙に違う面が渡り、同じ一振りで割れ方がバラつく。
@@ -166,18 +177,42 @@ public sealed class SwordWeapon : MonoBehaviour
 
         for (int i = 0; i < count; i++)
         {
-            IDamageable target = _hitBuf[i].GetComponentInParent<IDamageable>();
+            Collider collider = _hitBuf[i];
+            IDamageable target = collider.GetComponentInParent<IDamageable>();
             if (target == null || !_hitThisSwing.Add(target))
                 continue;
-            Vector3 point = _hitBuf[i].ClosestPoint(tipPosition);
+            Vector3 point = collider.ClosestPoint(swing.TipPosition);
+            Vector3 targetCenter = collider.bounds.center;
+            Vector3 nearSurfacePoint = FindNearSurfacePoint(collider, swing.RootPosition, targetCenter);
+            SwordHit hit = new SwordHit(
+                point,
+                targetCenter,
+                nearSurfacePoint,
+                target,
+                _swingId,
+                swing);
 
             // Normal は「この一撃で割れる面の法線」（#57 の規約）。
             // 刃が薙いだ面をそのまま渡すので、斬った軌跡どおりに割れる。
             target.TakeDamage(new DamageInfo(_damage, point, cutPlane.normal, DamageType.Sword));
+            OnHitLanded?.Invoke(hit);
             if (target.BuildsCombo)
             {
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);
             }
         }
+    }
+
+    private static Vector3 FindNearSurfacePoint(Collider collider, Vector3 bladeRoot, Vector3 targetCenter)
+    {
+        Vector3 toCenter = targetCenter - bladeRoot;
+        if (toCenter.sqrMagnitude > 0.000001f)
+        {
+            Ray ray = new Ray(bladeRoot, toCenter.normalized);
+            if (collider.Raycast(ray, out RaycastHit rayHit, toCenter.magnitude + 0.5f))
+                return rayHit.point;
+        }
+
+        return collider.ClosestPoint(bladeRoot);
     }
 }

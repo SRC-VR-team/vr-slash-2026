@@ -11,13 +11,15 @@ public readonly struct SwordSwing
         Vector3 rootPosition,
         Vector3 tipPosition,
         Vector3 previousTipPosition,
-        Vector3 tipVelocity
+        Vector3 tipVelocity,
+        float edgeAlignmentCos
     )
     {
         RootPosition = rootPosition;
         TipPosition = tipPosition;
         PreviousTipPosition = previousTipPosition;
         TipVelocity = tipVelocity;
+        EdgeAlignmentCos = edgeAlignmentCos;
     }
 
     /// <summary>刃の根元（鍔side）のワールド位置。</summary>
@@ -38,6 +40,36 @@ public readonly struct SwordSwing
     /// </summary>
     public Vector3 TipVelocity { get; }
 
+    /// <summary>このフレームの速度と峰→刃方向の符号付き cos。</summary>
+    public float EdgeAlignmentCos { get; }
+
     /// <summary>刃の伸びている向き（根元 → 先端）。</summary>
     public Vector3 BladeDirection => TipPosition - RootPosition;
+}
+
+/// <summary>剣の1回の掃引で新しく命中した標的の情報（#150）。</summary>
+public readonly struct SwordHit
+{
+    public SwordHit(
+        Vector3 hitPoint,
+        Vector3 targetCenter,
+        Vector3 nearSurfacePoint,
+        IDamageable target,
+        int swingId,
+        SwordSwing swing)
+    {
+        HitPoint = hitPoint;
+        TargetCenter = targetCenter;
+        NearSurfacePoint = nearSurfacePoint;
+        Target = target;
+        SwingId = swingId;
+        Swing = swing;
+    }
+
+    public Vector3 HitPoint { get; }
+    public Vector3 TargetCenter { get; }
+    public Vector3 NearSurfacePoint { get; }
+    public IDamageable Target { get; }
+    public int SwingId { get; }
+    public SwordSwing Swing { get; }
 }

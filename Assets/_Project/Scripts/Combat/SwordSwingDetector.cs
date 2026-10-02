@@ -17,14 +17,14 @@ using UnityEngine;
 ///   5. 「振り終わり」から _cooldownSeconds の間は次の「振り始め」を作らない
 /// フェーズはこのクラスが見る。InStage 以外ではイベントを1つも出さない。
 ///
-/// 射影に使う軸は刃モデルの向きに依存するので、計測してから決める（_swingAxis）。
+/// 刃筋は、刃先速度と剣のローカルな「峰→刃」方向の符号付き cos で判定する。
 /// 速度も軸も同じ座標系へ移してから内積を取るので、基準が動いても・回っても比が崩れない。
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class SwordSwingDetector : MonoBehaviour
 {
-    /// <summary>射影に使う剣のローカル軸。</summary>
-    public enum SwingAxis
+    /// <summary>峰→刃方向として使う剣のローカル軸。</summary>
+    public enum EdgeAxis
     {
         Up,
         Right,
@@ -43,12 +43,20 @@ public sealed class SwordSwingDetector : MonoBehaviour
     [SerializeField]
     private Transform _motionReference;
 
-    [Header("振りの軸（#150 フェーズ1の計測結果で決める）")]
-    [Tooltip("刃先の速度をこの軸へ射影して「振り」らしさを測る。向きは両方向とも振りとして扱う")]
+    [Header("刃筋（#150 レビュー対応）")]
+    [Tooltip("峰→刃方向に対応する剣のローカル軸。モデルの向きに合わせてInspectorで調整する")]
     [SerializeField]
-    private SwingAxis _swingAxis = SwingAxis.Forward;
+    private EdgeAxis _edgeAxis = EdgeAxis.Forward;
 
-    [Header("しきい値（m/s）")]
+    [Tooltip("選んだ軸の符号。+1 はその軸方向、-1 は反対方向を峰→刃として扱う")]
+    [SerializeField, Range(-1, 1)]
+    private int _edgeAxisSign = 1;
+
+    [Tooltip("速度と峰→刃方向の符号付き cos。-1 にすると刃筋判定を実質無効化する")]
+    [SerializeField, Range(-1f, 1f)]
+    private float _edgeAlignmentThreshold = 0.35f;
+
+    [Header("速度しきい値（m/s）")]
     [Tooltip("この値を超えたら振り始めの候補にする")]
     [SerializeField]
     private float _startSpeedThreshold = 2f;
@@ -80,6 +88,13 @@ public sealed class SwordSwingDetector : MonoBehaviour
 
     /// <summary>いま振っているか。</summary>
     public bool IsSwinging { get; private set; }
+    public float EdgeAlignmentThreshold
+    {
+        get => _edgeAlignmentThreshold;
+        set => _edgeAlignmentThreshold = Mathf.Clamp(value, -1f, 1f);
+    }
+    public Transform BladeRoot => _bladeRoot;
+    public Transform BladeTip => _bladeTip;
 
     /// <summary>
     /// 振りの速さを測る基準（船＝PlayerRig 側の Transform）。
@@ -107,6 +122,7 @@ public sealed class SwordSwingDetector : MonoBehaviour
     private bool _hasStartCandidate;
     private int _startFrameStreak;
     private int _endFrameStreak;
+    private int _edgeEndFrameStreak;
     private float _swingEndedAt = float.NegativeInfinity;
     private bool _isActive;
 
@@ -180,11 +196,17 @@ public sealed class SwordSwingDetector : MonoBehaviour
 
         // 速度も軸も同じ座標系へ移してから内積を取る（基準が動いても回っても比が崩れない）。
         Vector3 localVelocity = (localTipPosition - previousLocalTipPosition) / deltaTime;
-        Vector3 localAxis = reference != null
-            ? reference.InverseTransformVector(AxisDirection())
-            : AxisDirection();
-        // 振りは両方向とも拾う（#150 レビュー指摘 B2）。
-        float projectedSpeed = Mathf.Abs(Vector3.Dot(localVelocity, localAxis));
+        float speed = localVelocity.magnitude;
+        Vector3 worldEdgeDirection = EdgeDirection();
+        Vector3 edgeDirection = reference != null
+            ? reference.InverseTransformDirection(worldEdgeDirection)
+            : worldEdgeDirection;
+        float edgeAlignmentCos = speed > 0.0001f
+            ? Vector3.Dot(localVelocity.normalized, edgeDirection)
+            : -1f;
+        bool edgeAligned =
+            _edgeAlignmentThreshold < 0f
+            || edgeAlignmentCos >= _edgeAlignmentThreshold;
         // エフェクトはワールドの向きを使うので、相対速度をワールドの向きへ戻しておく。
         Vector3 relativeWorldVelocity = reference != null
             ? reference.TransformVector(localVelocity)
@@ -194,7 +216,8 @@ public sealed class SwordSwingDetector : MonoBehaviour
         if (!IsSwinging)
         {
             bool fastEnough =
-                projectedSpeed > _startSpeedThreshold
+                speed > _startSpeedThreshold
+                && edgeAligned
                 && Time.time - _swingEndedAt >= _cooldownSeconds;
             if (fastEnough)
             {
@@ -224,6 +247,17 @@ public sealed class SwordSwingDetector : MonoBehaviour
         if (!IsSwinging)
             return;
 
+        // 峰側へ戻るフレームでは掃引しない。ただし一時的な姿勢の揺れだけで
+        // 振りを分断しないよう、速度の終了判定と同じように連続フレームで終了する。
+        if (!edgeAligned)
+        {
+            _edgeEndFrameStreak++;
+            if (_edgeEndFrameStreak >= _endFrameCount)
+                EndSwing();
+            return;
+        }
+        _edgeEndFrameStreak = 0;
+
         Vector3 sweepStart = startedThisFrame && _hasStartCandidate
             ? _startCandidateTipPosition
             : previousWorldTipPosition;
@@ -234,7 +268,8 @@ public sealed class SwordSwingDetector : MonoBehaviour
             _bladeRoot.position,
             tipPosition,
             sweepStart,
-            relativeWorldVelocity);
+            relativeWorldVelocity,
+            edgeAlignmentCos);
 
         if (startedThisFrame)
         {
@@ -248,7 +283,7 @@ public sealed class SwordSwingDetector : MonoBehaviour
         if (startedThisFrame)
             return;
 
-        if (projectedSpeed < _endSpeedThreshold)
+        if (speed < _endSpeedThreshold)
         {
             _endFrameStreak++;
             if (_endFrameStreak >= _endFrameCount)
@@ -266,6 +301,7 @@ public sealed class SwordSwingDetector : MonoBehaviour
         IsSwinging = false;
         _startFrameStreak = 0;
         _endFrameStreak = 0;
+        _edgeEndFrameStreak = 0;
         _hasStartCandidate = false;
         if (!wasSwinging)
             return;
@@ -281,16 +317,22 @@ public sealed class SwordSwingDetector : MonoBehaviour
         _startFrameStreak = 0;
     }
 
-    private Vector3 AxisDirection()
+    private Vector3 EdgeDirection()
     {
-        switch (_swingAxis)
+        Vector3 axis;
+        switch (_edgeAxis)
         {
-            case SwingAxis.Up:
-                return _bladeTip.up;
-            case SwingAxis.Right:
-                return _bladeTip.right;
+            case EdgeAxis.Up:
+                axis = _bladeTip.up;
+                break;
+            case EdgeAxis.Right:
+                axis = _bladeTip.right;
+                break;
             default:
-                return _bladeTip.forward;
+                axis = _bladeTip.forward;
+                break;
         }
+
+        return axis * (_edgeAxisSign < 0 ? -1f : 1f);
     }
 }

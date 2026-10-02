@@ -1,14 +1,13 @@
 using UnityEngine;
+using System;
 
 /// <summary>
-/// 剣の振り始めに斬撃エフェクト（E-1）を出す（#150）。
+/// 剣が敵に命中したときだけ斬撃エフェクト（E-1）を出す（#150）。
 ///
 /// 出す向きの決め方:
-///   b = 刃先 − 刃元（刃の伸びている向き）
-///   v = 刃先の速度
-///   n = b × v を面の法線にする。回転後のローカル +X が v と同じ側を向くよう符号を選ぶ。
-///   Quaternion.LookRotation(n, b) で、ローカル +Y = 刃、ローカル +Z = 面の法線にする。
-/// 位置は刃元、大きさは刃の長さ。空振りでも出す。
+///   b = 刃先 − 刃元、v = 命中フレームの刃先速度、n = b × v。
+///   ローカル +Y は刃元から標的中心へのベクトルを振りの面へ射影したもの、
+///   ローカル +Z は振りの面の法線とする。位置は刃元、倍率は刃元から手前側表面までの距離。
 /// インスタンスは Awake で作って使い回す（Prefab は参照で持つ）。
 ///
 /// 置き場所は「剣の子」ではなく船側（<see cref="SwordSwingDetector.MotionReference"/>）の子にする（#150 レビュー指摘 A1）。
@@ -18,6 +17,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class SwordSlashEffectPlayer : MonoBehaviour
 {
+    private const float MinimumWorldScale = 0.1f;
+
     [Header("エフェクト")]
     [SerializeField]
     private NormalSlashEffect _slashEffectPrefab;
@@ -26,12 +27,15 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
     [SerializeField, Min(1)]
     private int _instanceCount = 3;
 
-    [Header("大きくずれて見えるときの調整")]
-    [Tooltip("弧を面の法線まわりに回して、振り抜く向きへ先回りさせる角度（度）。0 で設計どおり")]
+    [Header("命中時の見た目")]
+    [Tooltip("弧の角度（度）。剣側の初期値は約140度")]
     [SerializeField]
-    private float _arcLeadDegrees;
+    private float _arcDegrees = 140f;
 
-    [Header("振りの検出元")]
+    [Header("命中・振りの参照")]
+    [SerializeField]
+    private SwordWeapon _swordWeapon;
+
     [SerializeField]
     private SwordSwingDetector _swingDetector;
 
@@ -41,6 +45,9 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
 
     /// <summary>作ったインスタンス数。増えていないことの確認に使う。</summary>
     public int InstanceCount => _instances != null ? _instances.Length : 0;
+
+    /// <summary>命中した標的へエフェクトを配置した直後に通知する（Sandbox検証でも使用）。</summary>
+    public event Action<SwordHit, NormalSlashEffect> EffectPlayed;
 
     /// <summary>いま再生中のインスタンス数。</summary>
     public int PlayingCount
@@ -76,14 +83,14 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
 
     private void OnEnable()
     {
-        if (_swingDetector != null)
-            _swingDetector.OnSwingStarted += HandleSwingStarted;
+        if (_swordWeapon != null)
+            _swordWeapon.OnHitLanded += HandleHitLanded;
     }
 
     private void OnDisable()
     {
-        if (_swingDetector != null)
-            _swingDetector.OnSwingStarted -= HandleSwingStarted;
+        if (_swordWeapon != null)
+            _swordWeapon.OnHitLanded -= HandleHitLanded;
         StopAll();
     }
 
@@ -126,18 +133,20 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
                 transform.rotation);
             instance.name = _slashEffectPrefab.name + " (Sword " + i + ")";
             // 生成した瞬間に Prefab の OnEnable が1回再生してしまうので、すぐ止めて待機させる。
+            instance.SetArcDegrees(_arcDegrees);
             instance.Stop();
             _instances[i] = instance;
         }
     }
 
-    private void HandleSwingStarted(SwordSwing swing)
+    private void HandleHitLanded(SwordHit hit)
     {
         if (_instances == null || _instances.Length == 0)
             return;
 
         EnsureInstancesParented();
 
+        SwordSwing swing = hit.Swing;
         Vector3 bladeDirection = swing.BladeDirection;
         Vector3 velocity = swing.TipVelocity;
         if (bladeDirection.sqrMagnitude <= 0.000001f || velocity.sqrMagnitude <= 0.000001f)
@@ -149,27 +158,38 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
             return;
         normal.Normalize();
 
-        Quaternion rotation = Quaternion.LookRotation(normal, bladeDirection);
+        Vector3 rootToTarget = hit.TargetCenter - hit.Swing.RootPosition;
+        Vector3 localUp = Vector3.ProjectOnPlane(rootToTarget, normal);
+        if (localUp.sqrMagnitude <= 0.000001f)
+            localUp = Vector3.ProjectOnPlane(bladeDirection, normal);
+        if (localUp.sqrMagnitude <= 0.000001f)
+            return;
+        localUp.Normalize();
+
+        Quaternion rotation = Quaternion.LookRotation(normal, localUp);
         if (Vector3.Dot(rotation * Vector3.right, velocity) < 0f)
         {
             // 法線の符号を選び直して、ローカル +X（弧が抜けていく側）を進行方向へ向ける。
-            rotation = Quaternion.LookRotation(-normal, bladeDirection);
+            rotation = Quaternion.LookRotation(-normal, localUp);
         }
-
-        if (!Mathf.Approximately(_arcLeadDegrees, 0f))
-            rotation = Quaternion.AngleAxis(_arcLeadDegrees, rotation * Vector3.forward) * rotation;
 
         NormalSlashEffect instance = TakeInstance();
         instance.transform.SetPositionAndRotation(swing.RootPosition, rotation);
+        Vector3 rootToSurface = hit.NearSurfacePoint - swing.RootPosition;
+        float projectedSurfaceLength = Vector3.ProjectOnPlane(rootToSurface, normal).magnitude;
+        float worldScale = Mathf.Max(
+            MinimumWorldScale,
+            projectedSurfaceLength / NormalSlashEffect.WhiteCoreOuterRadiusRatio);
+
         // エフェクトは自分の _size で層の大きさを決めるため、ルート側の倍率で刃の長さに合わせる。
         // 親がスケールを持つ場合があるので、ワールドの倍率が刃の長さになるよう割る。
-        float worldScale = Mathf.Max(0.01f, bladeDirection.magnitude);
         Vector3 parentScale = _instancesParent != null ? _instancesParent.lossyScale : Vector3.one;
         instance.transform.localScale = new Vector3(
             worldScale / SafeScale(parentScale.x),
             worldScale / SafeScale(parentScale.y),
             worldScale / SafeScale(parentScale.z));
         instance.Play();
+        EffectPlayed?.Invoke(hit, instance);
     }
 
     /// <summary>親（船側）の子にして、船が進んでも弧が取り残されないようにする。</summary>

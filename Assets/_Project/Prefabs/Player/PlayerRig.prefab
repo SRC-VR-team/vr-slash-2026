@@ -2070,7 +2070,9 @@ MonoBehaviour:
   _bladeRoot: {fileID: 191810301911495307}
   _bladeTip: {fileID: 8840324248272776274}
   _motionReference: {fileID: 2220232827398706422}
-  _swingAxis: 2
+  _edgeAxis: 2
+  _edgeAxisSign: 1
+  _edgeAlignmentThreshold: 0.35
   _startSpeedThreshold: 2
   _endSpeedThreshold: 1.2
   _startFrameCount: 2
@@ -2090,7 +2092,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SwordSlashEffectPlayer
   _slashEffectPrefab: {fileID: 2711254982202437118, guid: a64ddba28da862a4fb42a8ed015dfc05, type: 3}
   _instanceCount: 3
-  _arcLeadDegrees: 0
+  _arcDegrees: 140
+  _swordWeapon: {fileID: 8495524297710224760}
   _swingDetector: {fileID: 7237104981935545893}
 --- !u!1001 &8526379323001014406
 PrefabInstance:
