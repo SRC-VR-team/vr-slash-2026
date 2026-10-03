@@ -43,6 +43,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private ShotgunMuzzleEffect _shotgunMuzzleEffectPrefab;
 
+    [Tooltip("敵被弾エフェクト（E-4）の Prefab。爆発・雷撃以外の命中で再生する。未設定なら演出だけスキップし、ダメージはそのまま通す")]
+    [SerializeField]
+    private EnemyHitEffect _hitEffectPrefab;
+
     [Header("設定")]
     [SerializeField]
     private WeaponStats _stats; // 攻撃パラメータ（構造体）
@@ -92,6 +96,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _reportedMissingHomingProjectilePrefab;
     private bool _reportedMissingHomingLaserPrefab;
     private bool _reportedMissingShotgunMuzzlePrefab;
+    private bool _reportedMissingHitEffectPrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
     private const float DefaultChainRadius = 2f;
@@ -135,6 +140,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private const int MaxExplosionEffects = 8;
     private readonly List<GunExplosionEffect> _explosionEffects = new List<GunExplosionEffect>();
     private int _nextExplosionEffect;
+
+    // 拡散弾の同時命中や連射に足りる数。上限を超えたら古いものから使い回す。
+    private const int MaxHitEffects = 16;
+    // 敵の表面にめり込んで加算描画が隠れないよう、法線方向へ少し浮かせる。
+    private const float HitEffectSurfaceOffset = 0.02f;
+    private readonly List<EnemyHitEffect> _hitEffects = new List<EnemyHitEffect>();
+    private int _nextHitEffect;
 
     private sealed class ActiveExplosiveProjectile
     {
@@ -193,6 +205,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyChainLightning();
         DestroyMuzzleEffect();
         DestroyExplosionEffects();
+        DestroyHitEffects();
         ClearExplosiveProjectiles();
         DestroyHomingProjectiles();
         DestroyHomingLaserEffects();
@@ -204,6 +217,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyHomingProjectiles();
         DestroyHomingLaserEffects();
         DestroyExplosionEffects();
+        DestroyHitEffects();
         DestroyShotEffect();
         DestroyChainLightning();
         DestroyMuzzleEffect();
@@ -218,6 +232,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             StopChainLightning();
             StopMuzzleEffect();
             StopExplosionEffects();
+            StopHitEffects();
             ClearExplosiveProjectiles();
             ClearHomingProjectiles();
             StopHomingLaserEffects();
@@ -1456,7 +1471,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         {
             m.OnHit(in hitCtx);
         }
-        SpawnHitEffect(point, normal);
+
+        // 敵だけに出す（BuildsCombo: 敵=true / 障害物・プレイヤー=false）。
+        // 爆発・雷撃は専用のエフェクトがあるので、直撃・範囲・伝播とも出さない。
+        if (target.BuildsCombo && UsesHitEffect(shotKind))
+        {
+            SpawnHitEffect(point, normal);
+        }
     }
 
     /// <summary>有効なInStage中の銃弾命中だけを共通命中処理へ渡す。</summary>
@@ -1472,9 +1493,82 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         ApplyDamageTo(ctx.Target, ctx.Point, ctx.Normal, ctx.DealtDamage, ctx.Shot);
     }
 
+    /// <summary>E-4 敵被弾エフェクトを出す弾の種類か。爆発・雷撃は専用エフェクトがあるので除外する。</summary>
+    private static bool UsesHitEffect(ShotKind shotKind)
+    {
+        return shotKind != ShotKind.Explosive && shotKind != ShotKind.Lightning;
+    }
+
+    /// <summary>命中点で E-4 敵被弾エフェクトを再生する。Prefab は上限まで作って使い回す。</summary>
     private void SpawnHitEffect(Vector3 point, Vector3 normal)
     {
-        // 演出。当たった手応えは EnemyView.PlayHit（被弾フラッシュ）が担当している。
+        if (_hitEffectPrefab == null)
+        {
+            if (!_reportedMissingHitEffectPrefab)
+            {
+                _reportedMissingHitEffectPrefab = true;
+                Debug.LogError(
+                    "[GunWeapon] _hitEffectPrefab が未設定です。敵被弾演出を再生しません。",
+                    this);
+            }
+            return;
+        }
+
+        EnemyHitEffect effect = null;
+        foreach (EnemyHitEffect candidate in _hitEffects)
+        {
+            if (candidate != null && !candidate.IsPlaying)
+            {
+                effect = candidate;
+                break;
+            }
+        }
+        if (effect == null && _hitEffects.Count < MaxHitEffects)
+        {
+            GameObject go = Instantiate(_hitEffectPrefab).gameObject;
+            go.name = $"E4 Enemy Hit Effect ({_hitEffects.Count})";
+            go.hideFlags = HideFlags.HideAndDontSave;
+            effect = go.GetComponent<EnemyHitEffect>();
+            if (effect == null)
+            {
+                Destroy(go);
+                return;
+            }
+            _hitEffects.Add(effect);
+        }
+        else if (effect == null)
+        {
+            effect = _hitEffects[_nextHitEffect];
+            _nextHitEffect = (_nextHitEffect + 1) % MaxHitEffects;
+        }
+        if (effect == null)
+            return;
+
+        // 火花はローカルの +Z へ飛ぶので、表面の法線へ向けて再生する。
+        Vector3 facing = normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up;
+        effect.transform.SetPositionAndRotation(
+            point + facing * HitEffectSurfaceOffset,
+            Quaternion.LookRotation(facing));
+        effect.Play();
+    }
+
+    private void StopHitEffects()
+    {
+        foreach (EnemyHitEffect effect in _hitEffects)
+            if (effect != null) effect.Stop();
+    }
+
+    private void DestroyHitEffects()
+    {
+        foreach (EnemyHitEffect effect in _hitEffects)
+        {
+            if (effect == null)
+                continue;
+            effect.ClearGeneratedLayers();
+            Destroy(effect.gameObject);
+        }
+        _hitEffects.Clear();
+        _nextHitEffect = 0;
     }
 
     /// <summary>

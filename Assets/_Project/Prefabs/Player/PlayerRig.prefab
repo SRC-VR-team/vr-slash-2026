@@ -2186,6 +2186,7 @@ MonoBehaviour:
   _muzzleEffectPrefab: {fileID: 11400000, guid: 756c24b7e2c04be8a3f3448316ce5eed, type: 3}
   _homingLaserEffectPrefab: {fileID: 4350661958084344574, guid: 1449fbbdb753dbc48b68619244e50d72, type: 3}
   _shotgunMuzzleEffectPrefab: {fileID: 11400000, guid: ac91a358933e482eae5834cbc2a250e4, type: 3}
+  _hitEffectPrefab: {fileID: 4498033895631000930, guid: 0225b3a0dfba31043b60a5b6db9941ad, type: 3}
   _stats:
     Damage: 10
     FireRate: 4
