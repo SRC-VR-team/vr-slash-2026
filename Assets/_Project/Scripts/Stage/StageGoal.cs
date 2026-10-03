@@ -17,6 +17,10 @@ public sealed class StageGoal : MonoBehaviour
     [SerializeField]
     private bool _isFinalStage;
 
+    [Header("シャッター開閉用スクリプト")]
+    [SerializeField]
+    private ShutterController _shutter;
+
     private bool _fired;
 
     /// <summary>#60 の Streamer が SetActive の直前に呼ぶ。Inspector では設定しない。</summary>
@@ -35,6 +39,12 @@ public sealed class StageGoal : MonoBehaviour
 
         _fired = true;
         GameManager.Instance?.ReportGoalReached(_stageId, _isFinalStage);
+        if (_shutter == null)
+        {
+            Debug.Log("シャッターは閉まりません。");
+            return;
+        }
+        _shutter.Close();
     }
 
     private void OnDrawGizmos()
