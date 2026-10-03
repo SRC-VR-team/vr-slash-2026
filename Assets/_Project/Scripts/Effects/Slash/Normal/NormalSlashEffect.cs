@@ -6,11 +6,15 @@ using UnityEngine.Serialization;
 [DisallowMultipleComponent]
 public sealed class NormalSlashEffect : MonoBehaviour, IPlayableEffect
 {
+    /// <summary>WhiteCore のメッシュ外縁（中心半径 + 半幅）の基準半径比。</summary>
+    public const float WhiteCoreOuterRadiusRatio = 0.962f + 0.045f * 0.5f;
+
     const int LayerCount = 6;
 
     [SerializeField, FormerlySerializedAs("slashShader")] private Shader _shader;
     [SerializeField, Min(0.01f), FormerlySerializedAs("duration")] private float _duration = 0.3f;
     [SerializeField, Min(0.01f), FormerlySerializedAs("radius")] private float _size = 1f;
+    [SerializeField, Range(1f, 360f)] private float _arcDegrees = 300f;
     [SerializeField, FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(0.02f, 0.24f, 1f, 0.42f);
     [SerializeField, FormerlySerializedAs("slashColor")] private Color _slashColor = new Color(0.38f, 0.82f, 1f, 0.92f);
     [SerializeField, FormerlySerializedAs("coreColor")] private Color _coreColor = new Color(0.9f, 0.98f, 1f, 1f);
@@ -25,6 +29,21 @@ public sealed class NormalSlashEffect : MonoBehaviour, IPlayableEffect
     bool loggedMissingReferenceError;
 
     public bool IsPlaying => isPlaying;
+
+    /// <summary>呼び出し側が弧の角度を決める。既存呼び出しはInspector値を使う。</summary>
+    public void SetArcDegrees(float degrees)
+    {
+        float clamped = Mathf.Clamp(degrees, 1f, 360f);
+        if (Mathf.Approximately(_arcDegrees, clamped))
+            return;
+
+        _arcDegrees = clamped;
+        if (HasCreatedLayers())
+        {
+            ClearGeneratedLayers();
+            EnsureCreated();
+        }
+    }
 
     void Awake() => EnsureCreated();
 
@@ -128,11 +147,11 @@ public sealed class NormalSlashEffect : MonoBehaviour, IPlayableEffect
 
         ClearGeneratedLayers();
         propertyBlock = new MaterialPropertyBlock();
-        renderers.Add(CreateLayer("WideGlow", CreateRibbonMesh("WideGlow", 0.935f, 0.16f, 302f, 96), -0.015f, 0));
-        renderers.Add(CreateLayer("MainSlash", CreateRibbonMesh("MainSlash", 0.72f, 0.5f, 300f, 96), 0f, 1));
-        renderers.Add(CreateLayer("WhiteCore", CreateRibbonMesh("WhiteCore", 0.962f, 0.045f, 300f, 96), -0.005f, 2));
-        renderers.Add(CreateLayer("InnerTrail", CreateRibbonMesh("InnerTrail", 0.7f, 0.045f, 210f, 80), 0.01f, 3, -32f));
-        renderers.Add(CreateLayer("OuterTrail", CreateRibbonMesh("OuterTrail", 1.015f, 0.012f, 255f, 80), 0.015f, 3, 8f));
+        renderers.Add(CreateLayer("WideGlow", CreateRibbonMesh("WideGlow", 0.935f, 0.16f, _arcDegrees, 96), -0.015f, 0));
+        renderers.Add(CreateLayer("MainSlash", CreateRibbonMesh("MainSlash", 0.72f, 0.5f, _arcDegrees, 96), 0f, 1));
+        renderers.Add(CreateLayer("WhiteCore", CreateRibbonMesh("WhiteCore", 0.962f, 0.045f, _arcDegrees, 96), -0.005f, 2));
+        renderers.Add(CreateLayer("InnerTrail", CreateRibbonMesh("InnerTrail", 0.7f, 0.045f, _arcDegrees * 0.7f, 80), 0.01f, 3, -32f));
+        renderers.Add(CreateLayer("OuterTrail", CreateRibbonMesh("OuterTrail", 1.015f, 0.012f, _arcDegrees * 0.85f, 80), 0.015f, 3, 8f));
         renderers.Add(CreateLayer("Sparks", CreateSparkMesh(), 0.02f, 4));
     }
 
@@ -251,7 +270,7 @@ public sealed class NormalSlashEffect : MonoBehaviour, IPlayableEffect
         return mesh;
     }
 
-    static Mesh CreateSparkMesh()
+    Mesh CreateSparkMesh()
     {
         const int sparkCount = 18;
         var mesh = new Mesh { name = "SlashSparks" };
@@ -264,7 +283,7 @@ public sealed class NormalSlashEffect : MonoBehaviour, IPlayableEffect
         {
             float seed = i * 2.39996f;
             float t = (i + 0.35f) / sparkCount;
-            float angle = Mathf.Lerp(-150f, 150f, t) * Mathf.Deg2Rad;
+            float angle = Mathf.Lerp(-_arcDegrees * 0.5f, _arcDegrees * 0.5f, t) * Mathf.Deg2Rad;
             float length = 0.025f + 0.045f * Mathf.Abs(Mathf.Sin(seed));
             float width = 0.002f + 0.003f * Mathf.Abs(Mathf.Cos(seed));
             Vector3 radial = new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f);
