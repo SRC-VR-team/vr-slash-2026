@@ -50,6 +50,13 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
         LastRun = null;
     }
 
+    /// <summary>保存済みの全プレイ。読めないときは空（表示側は何も描かない）。</summary>
+    public static IReadOnlyList<RunRecord> ReadAll()
+    {
+        RunRecordFile file = Load();
+        return file != null ? file.records : new List<RunRecord>();
+    }
+
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
         if (next == GamePhase.Cleared)
