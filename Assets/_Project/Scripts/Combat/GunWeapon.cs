@@ -36,14 +36,21 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private GunMuzzleEffect _muzzleEffectPrefab;
 
-    [Tooltip("ホーミング弾の軌跡エフェクトの Prefab。未設定なら演出だけスキップし、ホーミング弾はそのまま飛ぶ")]
+    [Tooltip(
+        "ホーミング弾の軌跡エフェクトの Prefab。未設定なら演出だけスキップし、ホーミング弾はそのまま飛ぶ"
+    )]
     [SerializeField]
     private HomingLaserEffect _homingLaserEffectPrefab;
-    [Tooltip("ショットガンの銃口エフェクト Prefab。未設定なら演出だけスキップし、射撃はそのまま通す")]
+
+    [Tooltip(
+        "ショットガンの銃口エフェクト Prefab。未設定なら演出だけスキップし、射撃はそのまま通す"
+    )]
     [SerializeField]
     private ShotgunMuzzleEffect _shotgunMuzzleEffectPrefab;
 
-    [Tooltip("敵被弾エフェクト（E-4）の Prefab。爆発・雷撃以外の命中で再生する。未設定なら演出だけスキップし、ダメージはそのまま通す")]
+    [Tooltip(
+        "敵被弾エフェクト（E-4）の Prefab。爆発・雷撃以外の命中で再生する。未設定なら演出だけスキップし、ダメージはそのまま通す"
+    )]
     [SerializeField]
     private EnemyHitEffect _hitEffectPrefab;
 
@@ -127,6 +134,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
+
     private struct ExplosionTargetHit
     {
         public Vector3 Point;
@@ -136,6 +144,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private readonly Dictionary<IDamageable, ExplosionTargetHit> _explosionTargetHits =
         new Dictionary<IDamageable, ExplosionTargetHit>();
+
     // 通常レートでは全バーストを完走。極端な連射時は上限を超えず循環再利用する。
     private const int MaxExplosionEffects = 8;
     private readonly List<GunExplosionEffect> _explosionEffects = new List<GunExplosionEffect>();
@@ -143,6 +152,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     // 拡散弾の同時命中や連射に足りる数。上限を超えたら古いものから使い回す。
     private const int MaxHitEffects = 16;
+
     // 敵の表面にめり込んで加算描画が隠れないよう、法線方向へ少し浮かせる。
     private const float HitEffectSurfaceOffset = 0.02f;
     private readonly List<EnemyHitEffect> _hitEffects = new List<EnemyHitEffect>();
@@ -161,8 +171,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private readonly Dictionary<GameObject, List<HomingProjectile>> _homingProjectilePools =
         new Dictionary<GameObject, List<HomingProjectile>>();
-    private readonly List<HomingProjectile> _activeHomingProjectiles =
-        new List<HomingProjectile>();
+    private readonly List<HomingProjectile> _activeHomingProjectiles = new List<HomingProjectile>();
     private readonly HashSet<HomingProjectile> _allHomingProjectiles =
         new HashSet<HomingProjectile>();
     private bool _destroyingHomingProjectiles;
@@ -469,9 +478,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void ExecuteSpread(in ShotSpec s)
     {
-        Vector3 forward = s.Direction.sqrMagnitude > 0.000001f
-            ? s.Direction.normalized
-            : transform.forward;
+        Vector3 forward =
+            s.Direction.sqrMagnitude > 0.000001f ? s.Direction.normalized : transform.forward;
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         if (right.sqrMagnitude < 0.000001f)
         {
@@ -503,9 +511,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     /// <summary>貫通弾。1回の射撃またはダメージTickで、手前から最大PierceCount体にダメージを与える。</summary>
     private void ExecutePiercing(in ShotSpec s)
     {
-        Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
-            ? s.Direction.normalized
-            : transform.forward;
+        Vector3 direction =
+            s.Direction.sqrMagnitude > 0.000001f ? s.Direction.normalized : transform.forward;
         float range = GetShotRange(in s);
         // 命中時は最後に貫通した対象の当たり点、対象なしなら射程端を表示終端にする。
         Vector3 endpoint = s.Origin + direction * range;
@@ -543,9 +550,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     /// </summary>
     private void ExecuteLightning(in ShotSpec s)
     {
-        Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
-            ? s.Direction.normalized
-            : transform.forward;
+        Vector3 direction =
+            s.Direction.sqrMagnitude > 0.000001f ? s.Direction.normalized : transform.forward;
 
         if (
             !Physics.Raycast(
@@ -646,9 +652,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             }
 
             Vector3 point = col.ClosestPoint(center);
-            _chainCandidates.Add(
-                new ChainCandidate(target, point, (point - center).sqrMagnitude)
-            );
+            _chainCandidates.Add(new ChainCandidate(target, point, (point - center).sqrMagnitude));
         }
 
         if (_chainCandidates.Count == 0)
@@ -684,29 +688,33 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return;
         }
 
-        Vector3 direction = s.Direction.sqrMagnitude > 0.000001f
-            ? s.Direction.normalized
-            : transform.forward;
-        GameObject projectile = Instantiate(s.ProjectilePrefab, s.Origin, Quaternion.LookRotation(direction));
+        Vector3 direction =
+            s.Direction.sqrMagnitude > 0.000001f ? s.Direction.normalized : transform.forward;
+        GameObject projectile = Instantiate(
+            s.ProjectilePrefab,
+            s.Origin,
+            Quaternion.LookRotation(direction)
+        );
         if (projectile == null)
             return;
 
         projectile.SetActive(true);
-        _explosiveProjectiles.Add(new ActiveExplosiveProjectile
-        {
-            Object = projectile,
-            Spec = s,
-            Direction = direction,
-            Elapsed = 0f,
-        });
+        _explosiveProjectiles.Add(
+            new ActiveExplosiveProjectile
+            {
+                Object = projectile,
+                Spec = s,
+                Direction = direction,
+                Elapsed = 0f,
+            }
+        );
     }
 
     /// <summary>Homing Projectile Prefab を武器所有プールから射出する。</summary>
     private void ExecuteHoming(in ShotSpec s)
     {
-        HomingProjectile prefabProjectile = s.ProjectilePrefab != null
-            ? s.ProjectilePrefab.GetComponent<HomingProjectile>()
-            : null;
+        HomingProjectile prefabProjectile =
+            s.ProjectilePrefab != null ? s.ProjectilePrefab.GetComponent<HomingProjectile>() : null;
         if (prefabProjectile == null)
         {
             if (!_reportedMissingHomingProjectilePrefab)
@@ -714,7 +722,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingHomingProjectilePrefab = true;
                 Debug.LogWarning(
                     "[GunWeapon] Homing shot requires a ProjectilePrefab with HomingProjectile; shot skipped.",
-                    this);
+                    this
+                );
             }
             return;
         }
@@ -724,12 +733,15 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return;
 
         projectile.transform.SetParent(null, true);
-        if (!projectile.Launch(
-            in s,
-            this,
-            _damageableMask,
-            s.ProjectilePrefab,
-            ReturnHomingProjectile))
+        if (
+            !projectile.Launch(
+                in s,
+                this,
+                _damageableMask,
+                s.ProjectilePrefab,
+                ReturnHomingProjectile
+            )
+        )
         {
             ReturnHomingProjectile(projectile);
             return;
@@ -750,7 +762,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingHomingLaserPrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _homingLaserEffectPrefab が未設定です。ホーミング軌跡演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return;
         }
@@ -787,8 +800,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     /// <summary>弾が消えるときに軌跡の追従を切り、尾を自然に消させる。</summary>
     private void ReleaseHomingLaserEffect(HomingProjectile projectile)
     {
-        if (projectile == null
-            || !_homingLaserByProjectile.TryGetValue(projectile, out HomingLaserEffect effect))
+        if (
+            projectile == null
+            || !_homingLaserByProjectile.TryGetValue(projectile, out HomingLaserEffect effect)
+        )
             return;
 
         _homingLaserByProjectile.Remove(projectile);
@@ -800,14 +815,16 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     {
         _homingLaserByProjectile.Clear();
         foreach (HomingLaserEffect effect in _homingLaserEffects)
-            if (effect != null) effect.Stop();
+            if (effect != null)
+                effect.Stop();
     }
 
     private void DestroyHomingLaserEffects()
     {
         _homingLaserByProjectile.Clear();
         foreach (HomingLaserEffect effect in _homingLaserEffects)
-            if (effect != null) Destroy(effect.gameObject);
+            if (effect != null)
+                Destroy(effect.gameObject);
         _homingLaserEffects.Clear();
     }
 
@@ -832,9 +849,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         GameObject instance = Instantiate(prefab);
-        HomingProjectile created = instance != null
-            ? instance.GetComponent<HomingProjectile>()
-            : null;
+        HomingProjectile created =
+            instance != null ? instance.GetComponent<HomingProjectile>() : null;
         if (created == null)
         {
             if (instance != null)
@@ -870,9 +886,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         projectile.gameObject.SetActive(false);
-        if (!_homingProjectilePools.TryGetValue(
+        if (
+            !_homingProjectilePools.TryGetValue(
                 projectile.PoolPrefab,
-                out List<HomingProjectile> pool))
+                out List<HomingProjectile> pool
+            )
+        )
         {
             pool = new List<HomingProjectile>();
             _homingProjectilePools.Add(projectile.PoolPrefab, pool);
@@ -928,12 +947,16 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             float travelDistance = Mathf.Max(0f, projectile.Spec.ProjectileSpeed) * stepTime;
             Vector3 position = projectile.Object.transform.position;
 
-            if (travelDistance > 0f && Physics.Raycast(
-                position,
-                projectile.Direction,
-                out RaycastHit hit,
-                travelDistance,
-                _damageableMask))
+            if (
+                travelDistance > 0f
+                && Physics.Raycast(
+                    position,
+                    projectile.Direction,
+                    out RaycastHit hit,
+                    travelDistance,
+                    _damageableMask
+                )
+            )
             {
                 IDamageable directTarget = hit.collider.GetComponentInParent<IDamageable>();
                 if (directTarget != null)
@@ -951,22 +974,20 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             if (projectile.Elapsed + 0.0001f < fuseSeconds)
                 continue;
 
-            Explode(in projectile.Spec, projectile.Object.transform.position,
-                -projectile.Direction, null);
+            Explode(
+                in projectile.Spec,
+                projectile.Object.transform.position,
+                -projectile.Direction,
+                null
+            );
             Destroy(projectile.Object);
             _explosiveProjectiles.RemoveAt(i);
         }
     }
 
-    private void Explode(
-        in ShotSpec spec,
-        Vector3 point,
-        Vector3 normal,
-        IDamageable directTarget)
+    private void Explode(in ShotSpec spec, Vector3 point, Vector3 normal, IDamageable directTarget)
     {
-        Vector3 impactNormal = normal.sqrMagnitude > 0.000001f
-            ? normal.normalized
-            : Vector3.up;
+        Vector3 impactNormal = normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up;
 
         PlayExplosionEffect(point, spec.ExplosionRadius);
         _explosionTargets.Clear();
@@ -984,7 +1005,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 point,
                 Mathf.Max(0.01f, spec.ExplosionRadius),
                 _explosionOverlap,
-                _damageableMask);
+                _damageableMask
+            );
             if (count < _explosionOverlap.Length)
                 break;
             System.Array.Resize(ref _explosionOverlap, _explosionOverlap.Length * 2);
@@ -1003,8 +1025,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             Vector3 hitNormal = hitPoint - point;
             float distance = hitNormal.magnitude;
             hitNormal = distance > 0.000001f ? hitNormal / distance : impactNormal;
-            if (_explosionTargetHits.TryGetValue(target, out ExplosionTargetHit existing)
-                && existing.Distance <= distance)
+            if (
+                _explosionTargetHits.TryGetValue(target, out ExplosionTargetHit existing)
+                && existing.Distance <= distance
+            )
                 continue;
 
             _explosionTargetHits[target] = new ExplosionTargetHit
@@ -1018,9 +1042,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         foreach (KeyValuePair<IDamageable, ExplosionTargetHit> entry in _explosionTargetHits)
         {
             ExplosionTargetHit hit = entry.Value;
-            float damage = hit.Distance <= Mathf.Max(0f, spec.ExplosionFalloffThreshold)
-                ? spec.Damage
-                : spec.Damage * 0.5f;
+            float damage =
+                hit.Distance <= Mathf.Max(0f, spec.ExplosionFalloffThreshold)
+                    ? spec.Damage
+                    : spec.Damage * 0.5f;
             ApplyDamageTo(entry.Key, hit.Point, hit.Normal, damage, spec.Kind);
         }
         System.Array.Clear(_explosionOverlap, 0, count);
@@ -1047,7 +1072,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingExplosionPrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _explosionEffectPrefab が未設定です。爆発演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return;
         }
@@ -1089,7 +1115,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void StopExplosionEffects()
     {
         foreach (GunExplosionEffect effect in _explosionEffects)
-            if (effect != null) effect.Stop();
+            if (effect != null)
+                effect.Stop();
     }
 
     private void DestroyExplosionEffects()
@@ -1155,7 +1182,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingLaserPrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _laserEffectPrefab が未設定です。レーザー演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return false;
         }
@@ -1184,9 +1212,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (_muzzle != null)
         {
             _shotEffectOrigin = _muzzle.position;
-            _shotEffectDirection = _muzzle.forward.sqrMagnitude > 0.000001f
-                ? _muzzle.forward.normalized
-                : transform.forward;
+            _shotEffectDirection =
+                _muzzle.forward.sqrMagnitude > 0.000001f
+                    ? _muzzle.forward.normalized
+                    : transform.forward;
             Vector3 endpoint = FindPiercingEndpoint(
                 _shotEffectOrigin,
                 _shotEffectDirection,
@@ -1204,13 +1233,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         int count;
         while (true)
         {
-            count = Physics.RaycastNonAlloc(
-                origin,
-                direction,
-                _hitBuf,
-                range,
-                _damageableMask
-            );
+            count = Physics.RaycastNonAlloc(origin, direction, _hitBuf, range, _damageableMask);
 
             if (count < _hitBuf.Length)
                 break;
@@ -1304,7 +1327,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingChainLightningPrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _chainLightningEffectPrefab が未設定です。伝播雷撃演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return false;
         }
@@ -1343,7 +1367,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                     _reportedMissingShotgunMuzzlePrefab = true;
                     Debug.LogError(
                         "[GunWeapon] _shotgunMuzzleEffectPrefab が未設定です。発射演出を再生しません。",
-                        this);
+                        this
+                    );
                 }
                 return;
             }
@@ -1353,7 +1378,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _shotgunMuzzleEffect = Instantiate(
                     _shotgunMuzzleEffectPrefab,
                     _muzzle.position,
-                    _muzzle.rotation);
+                    _muzzle.rotation
+                );
                 if (_shotgunMuzzleEffect == null)
                     return;
 
@@ -1361,7 +1387,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _shotgunMuzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
             }
 
-            _shotgunMuzzleEffect.transform.SetPositionAndRotation(_muzzle.position, _muzzle.rotation);
+            _shotgunMuzzleEffect.transform.SetPositionAndRotation(
+                _muzzle.position,
+                _muzzle.rotation
+            );
             _shotgunMuzzleEffect.Play();
             return;
         }
@@ -1373,17 +1402,15 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingMuzzlePrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _muzzleEffectPrefab が未設定です。発射演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return;
         }
 
         if (_muzzleEffect == null)
         {
-            _muzzleEffect = Instantiate(
-                _muzzleEffectPrefab,
-                _muzzle.position,
-                _muzzle.rotation);
+            _muzzleEffect = Instantiate(_muzzleEffectPrefab, _muzzle.position, _muzzle.rotation);
             if (_muzzleEffect == null)
             {
                 return;
@@ -1446,7 +1473,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         Vector3 point,
         Vector3 normal,
         float damage,
-        ShotKind shotKind)
+        ShotKind shotKind
+    )
     {
         if (target == null || (target is Object unityTarget && unityTarget == null))
             return;
@@ -1460,13 +1488,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         // 命中時の追加効果（ドレイン等）。弾の種類に関係なく全モジュールへ配る。
-        var hitCtx = new HitContext(
-            point,
-            normal,
-            target,
-            damage,
-            WeaponKind.Gun,
-            shotKind);
+        var hitCtx = new HitContext(point, normal, target, damage, WeaponKind.Gun, shotKind);
         foreach (IWeaponModule m in Modules)
         {
             m.OnHit(in hitCtx);
@@ -1476,7 +1498,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         // 爆発・雷撃は専用のエフェクトがあるので、直撃・範囲・伝播とも出さない。
         if (target.BuildsCombo && UsesHitEffect(shotKind))
         {
-            SpawnHitEffect(point, normal);
+            SpawnHitEffect((target as Component)?.transform, point, normal);
         }
     }
 
@@ -1500,7 +1522,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     }
 
     /// <summary>命中点で E-4 敵被弾エフェクトを再生する。Prefab は上限まで作って使い回す。</summary>
-    private void SpawnHitEffect(Vector3 point, Vector3 normal)
+    private void SpawnHitEffect(Transform enemy, Vector3 point, Vector3 normal)
     {
         if (_hitEffectPrefab == null)
         {
@@ -1509,10 +1531,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _reportedMissingHitEffectPrefab = true;
                 Debug.LogError(
                     "[GunWeapon] _hitEffectPrefab が未設定です。敵被弾演出を再生しません。",
-                    this);
+                    this
+                );
             }
             return;
         }
+
+        // 敵と一緒に消えた子は枠ごと失われるので、先に外して枠を空け直す。
+        _hitEffects.RemoveAll(candidate => candidate == null);
 
         EnemyHitEffect effect = null;
         foreach (EnemyHitEffect candidate in _hitEffects)
@@ -1544,18 +1570,23 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (effect == null)
             return;
 
+        // 敵の子にして、敵と一緒に動かす。敵が無ければ銃の下に置く。
+        effect.transform.SetParent(enemy != null ? enemy : transform, true);
+
         // 火花はローカルの +Z へ飛ぶので、表面の法線へ向けて再生する。
         Vector3 facing = normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up;
         effect.transform.SetPositionAndRotation(
             point + facing * HitEffectSurfaceOffset,
-            Quaternion.LookRotation(facing));
+            Quaternion.LookRotation(facing)
+        );
         effect.Play();
     }
 
     private void StopHitEffects()
     {
         foreach (EnemyHitEffect effect in _hitEffects)
-            if (effect != null) effect.Stop();
+            if (effect != null)
+                effect.Stop();
     }
 
     private void DestroyHitEffects()
