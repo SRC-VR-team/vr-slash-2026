@@ -70,6 +70,8 @@ public sealed class ScoreboardRow : MonoBehaviour
         UpgradeData[] all = catalog != null ? catalog.all : Array.Empty<UpgradeData>();
         int columns = Mathf.Max(1, _columns);
 
+        Vector3 origin = _iconTemplate.localPosition;
+
         int slot = 0;
         for (int i = 0; i < all.Length; i++)
         {
@@ -84,11 +86,8 @@ public sealed class ScoreboardRow : MonoBehaviour
 
             int column = slot % columns;
             int row = slot / columns;
-            icon.transform.localPosition = new Vector3(
-                column * _iconSpacing.x,
-                -row * _iconSpacing.y,
-                0f
-            );
+            icon.transform.localPosition =
+                origin + new Vector3(column * _iconSpacing.x, -row * _iconSpacing.y, 0f);
 
             icon.sprite = module.icon;
             icon.color = applied.Contains(module.displayName) ? _appliedColor : _unappliedColor;
