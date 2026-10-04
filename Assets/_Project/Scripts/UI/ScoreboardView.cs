@@ -35,6 +35,18 @@ public sealed class ScoreboardView : MonoBehaviour
         Refresh();
     }
 
+    /// <summary>
+    /// 位置は Dock 付近の StageAnchor（Scoreboard）から取る。世界に固定し、船や頭には付けない。
+    /// 取れなければシーンに置いたままの位置に留まる（Sandbox 対応）。
+    /// </summary>
+    private void LateUpdate()
+    {
+        if (StageAnchorRegistry.TryGet(StageAnchorId.Scoreboard, 0, out Pose pose))
+        {
+            transform.SetPositionAndRotation(pose.position, pose.rotation);
+        }
+    }
+
     public void Refresh()
     {
         foreach (ScoreboardRow row in _rows)
