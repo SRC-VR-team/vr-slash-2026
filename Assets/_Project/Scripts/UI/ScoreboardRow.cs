@@ -70,7 +70,7 @@ public sealed class ScoreboardRow : MonoBehaviour
         UpgradeData[] all = catalog != null ? catalog.all : Array.Empty<UpgradeData>();
         int columns = Mathf.Max(1, _columns);
 
-        Vector3 origin = _iconTemplate.localPosition;
+        Vector3 origin = _iconTemplate.transform.localPosition;
 
         int slot = 0;
         for (int i = 0; i < all.Length; i++)
