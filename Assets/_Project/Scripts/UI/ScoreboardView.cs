@@ -32,7 +32,22 @@ public sealed class ScoreboardView : MonoBehaviour
 
     private void OnEnable()
     {
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
         Refresh();
+    }
+
+    private void OnDisable()
+    {
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+    }
+
+    /// <summary>Title に戻るたびに読み直す。起動直後は記録が無いので、ここで初めて中身が出る。</summary>
+    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
+    {
+        if (next == GamePhase.Title)
+        {
+            Refresh();
+        }
     }
 
     /// <summary>
