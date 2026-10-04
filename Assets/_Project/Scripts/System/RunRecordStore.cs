@@ -8,6 +8,7 @@ using UnityEngine;
 public sealed class RunRecord
 {
     public string recordedAtUtc;
+    public bool cleared;
     public int score;
     public int kills;
     public string[] modules;
@@ -61,11 +62,15 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
     {
         if (next == GamePhase.Cleared)
         {
-            Record();
+            Record(cleared: true);
+        }
+        else if (next == GamePhase.GameOver)
+        {
+            Record(cleared: false);
         }
     }
 
-    private void Record()
+    private void Record(bool cleared)
     {
         GameManager gm = GameManager.Instance;
         if (gm == null)
@@ -85,6 +90,7 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
         LastRun = new RunRecord
         {
             recordedAtUtc = DateTime.UtcNow.ToString("o"),
+            cleared = cleared,
             score = gm.Score,
             kills = gm.SessionDefeatedCount,
             modules = modules.ToArray(),
