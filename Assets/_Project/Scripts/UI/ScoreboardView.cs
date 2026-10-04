@@ -3,8 +3,9 @@ using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// スコアボード（#193）の表示側。保存された全プレイを、スコアの高い順に並べて行として描く。
-/// 並べ替えと描画だけを持つ。保存形式は RunRecordStore が決め、ここは読むだけ。
+/// スコアボード（#193）の表示側。保存された全プレイを、スコアの高い順に上から並べる。
+/// 1位だけ行を高くして、区切り線の上に大きく出す。
+/// 並べ替えと配置だけを持つ。保存形式は RunRecordStore が決め、ここは読むだけ。
 /// </summary>
 public sealed class ScoreboardView : MonoBehaviour
 {
@@ -16,9 +17,16 @@ public sealed class ScoreboardView : MonoBehaviour
     [SerializeField]
     private ScoreboardRow _rowTemplate;
 
-    [Header("行を並べる親")]
+    [Header("行を並べる親。ここを原点として下へ並べる")]
     [SerializeField]
     private Transform _rowRoot;
+
+    [Header("行の高さ（m）。1位だけ高くして区切り線の上に大きく出す")]
+    [SerializeField]
+    private float _topRowHeight = 0.75f;
+
+    [SerializeField]
+    private float _rowHeight = 0.45f;
 
     private readonly List<ScoreboardRow> _rows = new List<ScoreboardRow>();
 
@@ -49,12 +57,17 @@ public sealed class ScoreboardView : MonoBehaviour
             .OrderByDescending(record => record.score)
             .ToList();
 
+        float y = 0f;
         for (int i = 0; i < sorted.Count; i++)
         {
+            bool isTop = i == 0;
             ScoreboardRow row = Instantiate(_rowTemplate, _rowRoot);
             row.gameObject.SetActive(true);
-            row.Bind(i + 1, sorted[i], _catalog);
+            row.transform.localPosition = new Vector3(0f, y, 0f);
+            row.Bind(i + 1, sorted[i], _catalog, isTop);
             _rows.Add(row);
+
+            y -= isTop ? _topRowHeight : _rowHeight;
         }
     }
 }
