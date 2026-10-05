@@ -34,12 +34,12 @@ public sealed class ComboSystem : MonoBehaviour, IGameStateResettable
     /// <summary>ステージをまたいで 1.2 倍を持ち越さないよう、ステージ開始時に 0 に戻す。</summary>
     public void ResetStage()
     {
-        Combo = 0;
         OnComboChanged?.Invoke(0, Multiplier);
     }
 
     public void ResetSession()
     {
+        Combo = 0;
         ResetStage();
     }
 
