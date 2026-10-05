@@ -45,6 +45,11 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     [SerializeField]
     private float _pieceLifetime = 3f;
 
+    //上の破片が消えるまでの秒数とは違い、銃で敵が死亡した場合の消えるまでの秒数となっている
+    [Tooltip("敵が死んでから消えるまでの秒数")]
+    [SerializeField]
+    private float _deadLifetime = 3f;
+
     /// <summary>最後に受けたダメージ。切断平面をここから作る。</summary>
     private DamageInfo _lastHit;
 
@@ -186,7 +191,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
             CutIntoPieces();
         }
 
-        Destroy(gameObject);
+        Destroy(gameObject, _deadLifetime);
     }
 
     /// <summary>
