@@ -12,9 +12,6 @@ using UnityEngine;
 public sealed class ScoreboardRow : MonoBehaviour
 {
     [SerializeField]
-    private TMP_Text _rank;
-
-    [SerializeField]
     private TMP_Text _score;
 
     [SerializeField]
@@ -53,9 +50,6 @@ public sealed class ScoreboardRow : MonoBehaviour
 
     public void Bind(int rank, RunRecord record, UpgradeCatalog catalog, bool isTop)
     {
-        _rank.text = rank.ToString();
-        _rank.fontSize = isTop ? _topRankFontSize : _rankFontSize;
-
         _score.text = record.score.ToString("N0");
         _score.fontSize = isTop ? _topScoreFontSize : _scoreFontSize;
 
