@@ -38,6 +38,7 @@ Transform:
   - {fileID: 7300000000000000006}
   - {fileID: 7300000000000000007}
   - {fileID: 7300000000000000008}
+  - {fileID: 4566886801117764935}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7100000000000000001
@@ -60,6 +61,50 @@ MonoBehaviour:
   _waveSystem: {fileID: 7400000000000000006}
   _comboSystem: {fileID: 7400000000000000007}
   _difficultySystem: {fileID: 7400000000000000008}
+--- !u!1 &3967597045370359595
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4566886801117764935}
+  - component: {fileID: 6795409352033644029}
+  m_Layer: 0
+  m_Name: ScoreRecorder
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4566886801117764935
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3967597045370359595}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8302075305841952034}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6795409352033644029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3967597045370359595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef98b6b0e1045f402fee2726f9b3eb32, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RunRecordStore
 --- !u!1 &7200000000000000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -290,6 +335,8 @@ MonoBehaviour:
   _clearedSeconds: 4
   _gameOverSeconds: 3
   _levelSystem: {fileID: 7400000000000000003}
+  _intermissionDwellSeconds: 2
+  _intermissionMaxWaitSeconds: 15
 --- !u!1 &7200000000000000006
 GameObject:
   m_ObjectHideFlags: 0

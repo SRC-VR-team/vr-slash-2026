@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: Shotgun
   description: Fires eight pellets within a 15-degree cone.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 0c6f1e0a0cb96fc48b44c9fe10e1cd26, type: 3}
   target: 1
   socketName: muzzle
   modulePrefab: {fileID: 684558494598557764, guid: ee30190828630ff4facc2fb434a3844c, type: 3}

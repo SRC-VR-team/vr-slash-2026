@@ -644,6 +644,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StageGoal
   _stageId: 1
   _isFinalStage: 0
+  _shutter: {fileID: 0}
 --- !u!1 &6305831249938689848
 GameObject:
   m_ObjectHideFlags: 0
@@ -1118,7 +1119,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShipPath
   _stageId: 1
-  _duration: 110
+  _duration: 10
   _sampleSpacing: 0.5
   _controlPoints: []
 --- !u!4 &7626242464109427565 stripped

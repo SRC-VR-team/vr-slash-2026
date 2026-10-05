@@ -36,6 +36,7 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        Debug.Log($"[RunRecordStore][DIAG] subscribed. path={FilePath}");
     }
 
     private void OnDisable()
@@ -72,6 +73,9 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
 
     private void Record(bool cleared)
     {
+        Debug.Log(
+            $"[RunRecordStore][DIAG] Record cleared={cleared} gm={(GameManager.Instance != null)}"
+        );
         GameManager gm = GameManager.Instance;
         if (gm == null)
         {

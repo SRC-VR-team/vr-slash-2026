@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: "\u30DB\u30FC\u30DF\u30F3\u30B0\u30E2\u30B8\u30E5\u30FC\u30EB"
   description: "\u6700\u5BC4\u308A\u306E\u6575\u3092\u8FFD\u5C3E\u3059\u308B\u30DB\u30FC\u30DF\u30F3\u30B0\u5F3E\u3092\u5C04\u51FA\u3002"
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: b1ac732fc37fe054294bd7566582edf6, type: 3}
   target: 1
   socketName: barrel
   modulePrefab: {fileID: 5859080767249887257, guid: b1074fddb308bf34cade7fad4384ec76, type: 3}

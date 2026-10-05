@@ -211,6 +211,15 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7712798753023096466, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3870911841385013985, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6037003193745199482, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5228415824169247318, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
@@ -220,13 +229,7 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4253127279153851684, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3870911841385013985, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6037003193745199482, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7712798753023096466, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1081986308392453718, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 8868573840449407393, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
