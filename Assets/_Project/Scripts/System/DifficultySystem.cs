@@ -62,6 +62,9 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
 
     public StageStats Stats => _stats;
 
+    /// <summary>このセッション（Title から始まってから）の撃破総数。スコアボード用（#191）。</summary>
+    public int SessionDefeatedCount { get; private set; }
+
     public void ReportEnemiesSpawned(int count)
     {
         _stats.SpawnedCount += count;
@@ -71,6 +74,7 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
     {
         _stats.DefeatedCount++;
         _stats.TotalAliveSeconds += info.AliveSeconds;
+        SessionDefeatedCount++;
     }
 
     /// <summary>
@@ -107,6 +111,7 @@ public sealed class DifficultySystem : MonoBehaviour, IGameStateResettable
     public void ResetSession()
     {
         ResetStage();
+        SessionDefeatedCount = 0;
 
         int prev = Difficulty;
         Difficulty = Mathf.Clamp(_initialDifficulty, MinDifficulty, MaxDifficulty);

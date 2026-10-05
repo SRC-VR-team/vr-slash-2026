@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -63,6 +65,14 @@ public sealed class GameManager : MonoBehaviour
 
     /// <summary>現在の難易度（1〜7・#64）。</summary>
     public int Difficulty => _difficultySystem != null ? _difficultySystem.Difficulty : 1;
+
+    /// <summary>このセッションの撃破総数（スコアボード用・#191）。</summary>
+    public int SessionDefeatedCount =>
+        _difficultySystem != null ? _difficultySystem.SessionDefeatedCount : 0;
+
+    /// <summary>適用済みの強化の取得順（スコアボード用・#191）。読むだけ。</summary>
+    public IReadOnlyList<UpgradeData> AppliedUpgrades =>
+        _upgradeSystem != null ? _upgradeSystem.Applied : Array.Empty<UpgradeData>();
 
     public int Combo => _comboSystem != null ? _comboSystem.Combo : 0;
 

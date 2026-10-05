@@ -23,6 +23,14 @@ public enum StageAnchorId
     /// ★列挙は必ず末尾に足す。途中に挿入すると既存の Prefab に保存済みの _id が全部ずれる。
     /// </summary>
     DockPanel,
+
+    /// <summary>
+    /// Title（Dock）で出すスコアボードの位置（#193）。
+    ///
+    /// ★DockPanel とは別に用意する。同じ点だとボタンとスコアボードが重なる。
+    ///   Dock の周りで、船の前方から見て操作パネルの横に置くこと。
+    /// </summary>
+    Scoreboard,
 }
 
 /// <summary>
