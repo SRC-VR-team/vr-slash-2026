@@ -28,6 +28,10 @@ public sealed class ScoreboardView : MonoBehaviour
     [SerializeField]
     private float _rowHeight = 0.45f;
 
+    [Header("表示する上位件数")]
+    [SerializeField]
+    private int _maxRows = 5;
+
     private readonly List<ScoreboardRow> _rows = new List<ScoreboardRow>();
 
     private void OnEnable()
@@ -82,6 +86,7 @@ public sealed class ScoreboardView : MonoBehaviour
         List<RunRecord> sorted = RunRecordStore
             .ReadAll()
             .OrderByDescending(record => record.score)
+            .Take(_maxRows)
             .ToList();
 
         float y = 0f;
