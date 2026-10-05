@@ -155,6 +155,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: -1354445883376843201, guid: e4ebbb8aed09abd48a882d1450c60cf6, type: 2}
+    - target: {fileID: 4607447372147187447, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      propertyPath: _alpha
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5932159608055454123, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -207,6 +211,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: -1354445883376843201, guid: e4ebbb8aed09abd48a882d1450c60cf6, type: 2}
+    - target: {fileID: 8535909061765361244, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      propertyPath: m_Color.a
+      value: 0.5764706
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -266,6 +274,15 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 6622286097262253587, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3219213969059415757, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5218665488671908082, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8531549324588615209, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
