@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: StagesData
   m_EditorClassIdentifier: Assembly-CSharp::StageSequence
   _order:
-  - {fileID: 2533863935653993912, guid: 73b0bc75cd5e2bf46b028a3519f8c29a, type: 3}
-  - {fileID: 1766248637445894367, guid: 5bce0f7910304264bbad84a7d3c4c90b, type: 3}
-  - {fileID: 1423675880817397978, guid: 9f61f47bbda05fc48ac54e39f40a8921, type: 3}
+  - {fileID: 6355712216071766911, guid: 1b9a6f008093f6243a1aa3630c3114b5, type: 3}
+  - {fileID: 302885730519095062, guid: 5fbdc7d3f4ab2564e8019785ff766854, type: 3}
+  - {fileID: 6777268116057964188, guid: c7e8455d13e616a4aa6a0a033bfe12f7, type: 3}
