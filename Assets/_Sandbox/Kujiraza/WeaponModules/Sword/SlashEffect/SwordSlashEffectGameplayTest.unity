@@ -1024,7 +1024,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 4
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 1056445231}
   _statusText: {fileID: 2061189377}
 --- !u!65 &616097109
@@ -1097,7 +1097,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 1
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 316791439}
   _statusText: {fileID: 478024257}
 --- !u!65 &636407266
@@ -1530,7 +1530,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 5
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 768009117}
   _statusText: {fileID: 364526500}
 --- !u!65 &853724491
@@ -1797,7 +1797,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 3
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 552108103}
   _statusText: {fileID: 1369090}
 --- !u!65 &1593286161
@@ -1833,7 +1833,7 @@ GameObject:
   - component: {fileID: 1734734484}
   - component: {fileID: 1734734483}
   m_Layer: 6
-  m_Name: Target 6
+  m_Name: Target 6 (Obstacle)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1868,7 +1868,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
-  _targetName: Target 6
+  _targetName: Target 6 (Obstacle)
   _maxHp: 100000
   _buildsCombo: 0
   _renderer: {fileID: 2038225133}
@@ -2332,7 +2332,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 2
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 437630373}
   _statusText: {fileID: 1032221433}
 --- !u!65 &2124149775
