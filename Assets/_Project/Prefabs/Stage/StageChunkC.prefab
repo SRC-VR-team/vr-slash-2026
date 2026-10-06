@@ -2232,7 +2232,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShipPath
   _stageId: 1
-  _duration: 20
+  _duration: 80
   _sampleSpacing: 1
   _controlPoints:
   - {fileID: 2597808817141233659}
