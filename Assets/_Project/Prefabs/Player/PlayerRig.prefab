@@ -1992,6 +1992,7 @@ MonoBehaviour:
   _bladeRoot: {fileID: 191810301911495307}
   _bladeRadius: 0.04
   _damage: 10
+  _host: {fileID: 8419851417660206276}
   _damageableMask:
     serializedVersion: 2
     m_Bits: 64
