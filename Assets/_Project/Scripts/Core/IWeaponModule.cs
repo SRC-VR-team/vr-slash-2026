@@ -191,6 +191,9 @@ public interface IWeaponModule
     /// <summary>同じ強化を再取得したときに呼ばれる。引数は取得後の累積スタック数。</summary>
     void OnStack(int stackCount) { }
 
+    /// <summary>剣を振り始めた瞬間に1回だけ呼ばれる。</summary>
+    void OnSwing(in FireContext ctx) { }
+
     /// <summary>常時の補正（HP低下時攻撃アップ等）。</summary>
     void ModifyDamage(ref float damage) { }
 

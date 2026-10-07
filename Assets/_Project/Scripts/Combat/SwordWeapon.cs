@@ -24,6 +24,10 @@ public sealed class SwordWeapon : MonoBehaviour
     [SerializeField]
     private float _damage = 10f;
 
+    [Header("モジュール")]
+    [SerializeField]
+    private WeaponModuleHost _host; // 装着モジュールの持ち主（#51）。無くても基本斬撃は動く
+
     [SerializeField]
     private LayerMask _damageableMask; // Damageable レイヤーだけを選ぶ
 
@@ -86,8 +90,13 @@ public sealed class SwordWeapon : MonoBehaviour
 
     private HashSet<IDamageable> _hitThisSwing;
     private int _swingId;
+    private float _swingDamage;
 
     private bool _loggedMissingDetector;
+
+    private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
+    private IReadOnlyList<IWeaponModule> Modules =>
+        _host != null ? _host.Modules : _noModules;
 
     /// <summary>同じ振りで新しく命中した標的ごとに1回。</summary>
     public event System.Action<SwordHit> OnHitLanded;
@@ -125,11 +134,36 @@ public sealed class SwordWeapon : MonoBehaviour
         }
         // 購読を外すと OnSwingEnded を受け取れないので、振りの途中で無効化されても記録を残さない。
         _hitThisSwing?.Clear();
+        _swingDamage = _damage;
     }
 
     private void HandleSwingStarted(SwordSwing swing)
     {
         _swingId++;
+        _swingDamage = _damage;
+        foreach (IWeaponModule module in Modules)
+        {
+            module.ModifyDamage(ref _swingDamage);
+        }
+
+        Vector3 direction = swing.BladeDirection;
+        if (direction.sqrMagnitude <= 0.000001f)
+        {
+            direction = swing.TipVelocity;
+        }
+        if (direction.sqrMagnitude <= 0.000001f)
+        {
+            direction = transform.forward;
+        }
+
+        FireContext context = new FireContext(
+            swing.RootPosition,
+            direction.normalized,
+            _swingDamage);
+        foreach (IWeaponModule module in Modules)
+        {
+            module.OnSwing(context);
+        }
     }
 
     /// <summary>振っている間、毎フレーム。刃の移動を掃引する。</summary>
@@ -194,11 +228,22 @@ public sealed class SwordWeapon : MonoBehaviour
 
             // Normal は「この一撃で割れる面の法線」（#57 の規約）。
             // 刃が薙いだ面をそのまま渡すので、斬った軌跡どおりに割れる。
-            target.TakeDamage(new DamageInfo(_damage, point, cutPlane.normal, DamageType.Sword));
+            target.TakeDamage(new DamageInfo(_swingDamage, point, cutPlane.normal, DamageType.Sword));
             OnHitLanded?.Invoke(hit);
             if (target.BuildsCombo)
             {
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);
+            }
+            foreach (IWeaponModule module in Modules)
+            {
+                module.OnHit(
+                    new HitContext(
+                        point,
+                        cutPlane.normal,
+                        target,
+                        _swingDamage,
+                        WeaponKind.Sword,
+                        ShotKind.Hitscan));
             }
         }
     }

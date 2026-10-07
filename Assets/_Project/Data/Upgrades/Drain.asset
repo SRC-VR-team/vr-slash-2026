@@ -17,4 +17,4 @@ MonoBehaviour:
   icon: {fileID: 0}
   target: 0
   socketName: grip
-  modulePrefab: {fileID: 0}
+  modulePrefab: {fileID: 7154020052498449309, guid: 8f114da2dc0aed640afdc94c133a12aa, type: 3}

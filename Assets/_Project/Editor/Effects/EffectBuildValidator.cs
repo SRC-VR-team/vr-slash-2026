@@ -31,6 +31,7 @@ public sealed class EffectBuildValidator : IPreprocessBuildWithReport
         "Assets/_Project/Prefabs/Effects/Gun/HomingLaserEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/ShotgunMuzzleEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Enemy/EnemySlashHitEffect.prefab",
+        "Assets/_Project/Prefabs/Effects/Player/DrainEffect.prefab",
     };
 
     public int callbackOrder => 0;
