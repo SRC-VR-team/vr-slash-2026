@@ -187,6 +187,15 @@ public sealed class EnemyAttack : MonoBehaviour
         _elapsedTime = 0f;
     }
 
+    /// <summary>
+    /// 死亡などで攻撃を打ち切る（EnemyBrain が Dead に入ったときに呼ぶ）。
+    /// ★_isAttacking を落とすので、このあと届く OnAttackHitFrame は1行目で空振りになる。
+    /// </summary>
+    public void CancelAttack()
+    {
+        _isAttacking = false;
+    }
+
     private void Update()
     {
         _elapsedTime += Time.deltaTime;

@@ -179,6 +179,9 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
         int exp = _data != null ? _data.Exp : 0;
         float aliveSeconds = Time.time - _spawnedAt;
 
+        // 追跡・攻撃を止める（Brain が Dead に入る）。
+        _brain?.NotifyDead();
+
         GameManager.Instance?.ReportEnemyDefeated(
             new EnemyDefeatedInfo(score, exp, transform.position, _waveId, aliveSeconds)
         );
