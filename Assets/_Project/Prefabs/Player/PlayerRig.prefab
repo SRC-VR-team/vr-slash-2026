@@ -1240,6 +1240,7 @@ GameObject:
   - component: {fileID: 649275453433799418}
   - component: {fileID: 1824266190023616810}
   - component: {fileID: 8296494257466059997}
+  - component: {fileID: 3258374086893957463}
   m_Layer: 8
   m_Name: PlayerRig
   m_TagString: Player
@@ -1337,6 +1338,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4d5e6f70718293a49a2b3c4d5e6f4704, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
+--- !u!114 &3258374086893957463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fc97d427482d0748b2da0b07f236dd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DrainEffectPlayer
+  _drainEffectPrefab: {fileID: 4401562190070882924, guid: 59932372b6f425c45bb8f78b766ceed2, type: 3}
+  _localOffset: {x: 0, y: -0.25, z: 0}
 --- !u!1 &8559628193823139521
 GameObject:
   m_ObjectHideFlags: 0
