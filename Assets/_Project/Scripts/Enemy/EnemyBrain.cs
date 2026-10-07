@@ -37,6 +37,12 @@ public sealed class EnemyBrain : MonoBehaviour
 
     private void Update()
     {
+        // ★Dead は終端。プレイヤー不在の Idle より先に見ないと、死体が Idle に戻る。
+        if (_state == EnemyState.Dead)
+        {
+            return;
+        }
+
         // ★プレイヤーが居なければ Idle（Sandbox で敵だけ置いても落ちない・#44 の DoD）。
         if (PlayerRegistry.Player == null)
         {
@@ -69,6 +75,14 @@ public sealed class EnemyBrain : MonoBehaviour
     }
 
     /// <summary>
+    /// EnemyHealth が死亡を知らせる口。状態を決めるのは引き続きこのクラス。
+    /// </summary>
+    public void NotifyDead()
+    {
+        SetState(EnemyState.Dead);
+    }
+
+    /// <summary>
     /// 状態を書き換える<b>唯一の場所</b>。変わったときだけ伝えるので、
     /// 「状態は変わったのに Motor が知らない」が構造的に起こらない。
     /// </summary>
@@ -88,6 +102,12 @@ public sealed class EnemyBrain : MonoBehaviour
         if (_state == EnemyState.Attack)
         {
             _attack?.BeginAttack();
+        }
+
+        // ★死んだら振りかけの攻撃を打ち切る。止めないと死体のクリップが当たり判定を出す。
+        if (_state == EnemyState.Dead)
+        {
+            _attack?.CancelAttack();
         }
     }
 }
