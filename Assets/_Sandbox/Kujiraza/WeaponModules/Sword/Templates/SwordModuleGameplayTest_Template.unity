@@ -235,7 +235,7 @@ GameObject:
   - component: {fileID: 74741502}
   - component: {fileID: 74741501}
   - component: {fileID: 74741500}
-  - component: {fileID: 74741499}
+  - component: {fileID: 74741504}
   m_Layer: 0
   m_Name: Sword Module Gameplay Test Controller
   m_TagString: Untagged
@@ -243,29 +243,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &74741499
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 74741498}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f202d88f9a0a6b64d88ce5baf4ce4a8b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SwordModuleGameplayTestController
-  _upgrade: {fileID: 0}
-  _player: {fileID: 74741501}
-  _sword: {fileID: 732545158}
-  _targets:
-  - {fileID: 636407265}
-  - {fileID: 2124149774}
-  - {fileID: 1593286160}
-  - {fileID: 616097108}
-  - {fileID: 853724490}
-  - {fileID: 1734734483}
-  _startGameOnPlay: 1
 --- !u!114 &74741500
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -276,11 +253,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e5e817a051e9d0041ba8d9c557f51e5a, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ControllerRecordingPlaybackShortcuts
   _player: {fileID: 74741501}
   _kind: 0
-  _showOverlay: 1
+  _showOverlay: 0
 --- !u!114 &74741501
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -291,7 +268,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 38e0ecdf8cfdde342b035029f82bf551, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ControllerRecordingPlayer
   _recordingJson: {fileID: 4900000, guid: feacf646382b53b4b9da1dbc97487622, type: 3}
   _rig: {fileID: 732545160}
@@ -317,7 +294,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cbc6add4c40aeda409a84f2812e39fa1, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::SandboxPhaseDriver
   _testUpgrade: {fileID: 0}
   _difficultySystem: {fileID: 0}
@@ -336,6 +313,30 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &74741504
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 74741498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f202d88f9a0a6b64d88ce5baf4ce4a8b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SwordModuleGameplayTestController
+  _upgrade: {fileID: 0}
+  _player: {fileID: 74741501}
+  _sword: {fileID: 732545158}
+  _effectPlayer: {fileID: 732545162}
+  _targets:
+  - {fileID: 2124149774}
+  - {fileID: 1593286160}
+  - {fileID: 616097108}
+  - {fileID: 636407265}
+  - {fileID: 1734734483}
+  - {fileID: 853724490}
+  _startGameOnPlay: 1
 --- !u!1 &316791437
 GameObject:
   m_ObjectHideFlags: 0
@@ -987,7 +988,7 @@ GameObject:
   - component: {fileID: 616097109}
   - component: {fileID: 616097108}
   m_Layer: 6
-  m_Name: Target 4 (Swing#25)
+  m_Name: Target 4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1020,11 +1021,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 4
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 1056445231}
   _statusText: {fileID: 2061189377}
 --- !u!65 &616097109
@@ -1060,7 +1061,7 @@ GameObject:
   - component: {fileID: 636407266}
   - component: {fileID: 636407265}
   m_Layer: 6
-  m_Name: Target 1 (Swing#4)
+  m_Name: Target 1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1093,11 +1094,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 1
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 316791439}
   _statusText: {fileID: 478024257}
 --- !u!65 &636407266
@@ -1131,6 +1132,7 @@ GameObject:
   m_Component:
   - component: {fileID: 663569139}
   - component: {fileID: 663569138}
+  - component: {fileID: 663569140}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -1218,6 +1220,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &663569140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 663569137}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &732545157
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1284,7 +1315,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e138e972d0f936c4aba099dcd87afb56, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::SwordWeapon
 --- !u!4 &732545159 stripped
 Transform:
@@ -1300,7 +1331,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: df9f338034892c44ebb62d97894772f1, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: 
 --- !u!114 &732545161 stripped
 MonoBehaviour:
@@ -1311,8 +1342,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4d5e6f70718293a49a2b3c4d5e6f4704, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
+--- !u!114 &732545162 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4100159779183468468, guid: ffb1a0723743a8a49a382dc2484d249d, type: 3}
+  m_PrefabInstance: {fileID: 732545157}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 411f5e44a6cb6c745ada60056f723166, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SwordSlashEffectPlayer
 --- !u!1 &768009115
 GameObject:
   m_ObjectHideFlags: 0
@@ -1452,7 +1494,7 @@ GameObject:
   - component: {fileID: 853724491}
   - component: {fileID: 853724490}
   m_Layer: 6
-  m_Name: Target 5 (Swing#6)
+  m_Name: Target 5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1485,11 +1527,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 5
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 768009117}
   _statusText: {fileID: 364526500}
 --- !u!65 &853724491
@@ -1719,7 +1761,7 @@ GameObject:
   - component: {fileID: 1593286161}
   - component: {fileID: 1593286160}
   m_Layer: 6
-  m_Name: Target 3 (Swing#19)
+  m_Name: Target 3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1752,11 +1794,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 3
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 552108103}
   _statusText: {fileID: 1369090}
 --- !u!65 &1593286161
@@ -1792,7 +1834,7 @@ GameObject:
   - component: {fileID: 1734734484}
   - component: {fileID: 1734734483}
   m_Layer: 6
-  m_Name: Target 6 (Swing#21)
+  m_Name: Target 6 (Obstacle)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1825,9 +1867,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
-  _targetName: Target 6
+  _targetName: Target 6 (Obstacle)
   _maxHp: 100000
   _buildsCombo: 0
   _renderer: {fileID: 2038225133}
@@ -2254,7 +2296,7 @@ GameObject:
   - component: {fileID: 2124149775}
   - component: {fileID: 2124149774}
   m_Layer: 6
-  m_Name: Target 2 (Swing#9)
+  m_Name: Target 2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2287,11 +2329,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 387e60bbc54b49d8a6c6a4531acb6083, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponModuleTestTarget
   _targetName: Target 2
   _maxHp: 100000
-  _buildsCombo: 0
+  _buildsCombo: 1
   _renderer: {fileID: 437630373}
   _statusText: {fileID: 1032221433}
 --- !u!65 &2124149775

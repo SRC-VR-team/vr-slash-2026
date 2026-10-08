@@ -22,16 +22,28 @@ public sealed class SwordModuleGameplayTestController : MonoBehaviour
     private SwordWeapon _sword;
 
     [SerializeField]
+    private SwordSlashEffectPlayer _effectPlayer;
+
+    [SerializeField]
     private WeaponModuleTestTarget[] _targets;
 
     [SerializeField]
     private bool _startGameOnPlay = true;
 
     private int _initialSceneObjectCount;
+    private bool _effectObserved;
+    private int _effectFrameCount;
+    private int _effectStartCount;
+    private bool _wasEffectPlaying;
+    private bool _ready;
 
     public ControllerRecordingPlayer Player => _player;
     public SwordWeapon Sword => _sword;
+    public SwordSlashEffectPlayer EffectPlayer => _effectPlayer;
     public WeaponModuleTestTarget[] Targets => _targets;
+    public bool EffectObserved => _effectObserved;
+    public int EffectFrameCount => _effectFrameCount;
+    public int EffectStartCount => _effectStartCount;
 
     private void Awake()
     {
@@ -39,6 +51,20 @@ public sealed class SwordModuleGameplayTestController : MonoBehaviour
             _player = FindAnyObjectByType<ControllerRecordingPlayer>();
         if (_sword == null)
             _sword = FindAnyObjectByType<SwordWeapon>();
+        if (_effectPlayer == null)
+            _effectPlayer = FindAnyObjectByType<SwordSlashEffectPlayer>();
+    }
+
+    private void OnEnable()
+    {
+        if (_player != null)
+            _player.FrameApplied += OnFrameApplied;
+    }
+
+    private void OnDisable()
+    {
+        if (_player != null)
+            _player.FrameApplied -= OnFrameApplied;
     }
 
     private void Start()
@@ -47,6 +73,7 @@ public sealed class SwordModuleGameplayTestController : MonoBehaviour
         if (_startGameOnPlay && GameManager.Instance != null && GameManager.Instance.Phase == GamePhase.Title)
             GameManager.Instance.RequestStartGame();
 
+        _ready = true;
         LogSnapshot("READY");
     }
 
@@ -80,6 +107,31 @@ public sealed class SwordModuleGameplayTestController : MonoBehaviour
 
         GameManager.Instance.RequestUpgrade(_upgrade);
         LogSnapshot("UPGRADE_APPLIED");
+    }
+
+    public void BeginSegmentObservation()
+    {
+        _effectObserved = false;
+        _effectFrameCount = 0;
+        _effectStartCount = 0;
+        _wasEffectPlaying = false;
+    }
+
+    private void OnFrameApplied(ControllerRecordingPlayer player)
+    {
+        if (_effectPlayer == null)
+            return;
+
+        bool playing = _effectPlayer.PlayingCount > 0;
+        if (playing)
+        {
+            _effectObserved = true;
+            _effectFrameCount++;
+            if (!_wasEffectPlaying)
+                _effectStartCount++;
+        }
+
+        _wasEffectPlaying = playing;
     }
 
     public void ResetTargets()
@@ -118,12 +170,28 @@ public sealed class SwordModuleGameplayTestController : MonoBehaviour
         builder.Append(" sceneObjects=").Append(sceneObjects);
         builder.Append(" runtimeDelta=").Append(sceneObjects - _initialSceneObjectCount);
         builder.Append(" hits=").Append(string.Join(",", HitCounts()));
+        builder.Append(" effectObserved=").Append(_effectObserved);
+        builder.Append(" effectStarts=").Append(_effectStartCount);
+        builder.Append(" effectFrames=").Append(_effectFrameCount);
         return builder.ToString();
     }
 
     public void LogSnapshot(string label = "SNAPSHOT")
     {
         Debug.Log($"[SwordModuleTemplate] {label} {Snapshot()}", this);
+    }
+
+    private void OnGUI()
+    {
+        if (!_ready)
+            return;
+
+        GUILayout.BeginArea(new Rect(16, 16, 760, 220), GUI.skin.box);
+        GUILayout.Label("SWORD MODULE GAMEPLAY / F1-F8: segment / Tab: TriggerHold/Swing / R: reset targets");
+        GUILayout.Label("[: previous ]: next Space: replay Enter: all L: loop Pause: pause Backspace: release");
+        GUILayout.Label("U: apply module / T: targets / G: sword / P: phase / F9: snapshot");
+        GUILayout.Label(Snapshot());
+        GUILayout.EndArea();
     }
 
     private bool AnyTargetActive()

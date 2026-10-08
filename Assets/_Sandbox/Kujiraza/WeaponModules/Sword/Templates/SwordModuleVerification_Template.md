@@ -7,11 +7,12 @@
 
 | ファイル | 役割 |
 |---|---|
-| `SwordModuleGameplayTest_Template.unity` | 本番 GameSystem / PlayerRig、録画再生器、固定標的6個 |
-| `SwordModuleGameplayTestController.cs` | U/R/T/G/P/F9 のキー操作、標的ごとの命中数、Snapshot |
+| `SwordModuleGameplayTest_Template.unity` | `SwordSlashEffectGameplayTest` と同じ GameSystem / PlayerRig、録画再生器、斬撃エフェクト、固定標的6個 |
+| `SwordModuleGameplayTestController.cs` | `SwordSlashEffectGameplayTest` と同じGUI・操作表示、U/R/T/G/P/F9 のキー操作、標的・エフェクトのSnapshot |
 | `Editor/SwordModuleVerificationTemplate.cs` | 全区間を2周再生し、区間ごとの命中数を記録する自動検証 |
 
-標的は録画の振りが最も速いフレームの刃（刃元から70%）の位置に置いてある。
+標的は `SwordSlashEffectGameplayTest` と同じ位置・向き・サイズで配置してある。
+Target 1〜5は敵扱い（`BuildsCombo=true`）、Target 6は障害物扱い（`BuildsCombo=false`）。
 HPは100000で、繰り返し当てても壊れない。
 
 | 標的 | 由来の区間 | 位置 |
@@ -23,12 +24,17 @@ HPは100000で、繰り返し当てても壊れない。
 | Target 5 | Swing#6 | (-0.50, 1.01, -0.97) |
 | Target 6 | Swing#21 | (1.12, 0.63, -0.02) |
 
+`HitCounts()` と `segment-hits.txt` の列順は、シーンの `_targets` 配列順
+（Target 4, Target 1, Target 2, Target 5, Target 3, Target 6）である。
+
 ## 新しいモジュール検証の作り方
 
 1. シーンをEditor上で複製し、モジュールのフォルダへ移して改名する（YAMLを手で編集しない）。
 2. `SwordModuleGameplayTestController` と `SwordModuleVerificationTemplate` を複製・改名する。
    Editor検証はモジュールフォルダの `Editor/` に置き、メニュー名とログの接頭辞も変える。
 3. シーンのコントローラーを複製したクラスへ差し替え、`_upgrade` に対象の UpgradeData を設定する。
+   `_effectPlayer` は通常斬撃の共有エフェクト確認用として残す。
+   コントローラーを改名した場合は、Editor検証クラスの `FindAnyObjectByType` の型も同じ名前へ変更する。
 4. 検証クラスの2箇所を書く。
    - `ApplyModule()`: モジュールを装着する（例: `_test.ApplyUpgrade()`）。
    - `Expect(segment, hits)`: 区間ごとの期待値を `Require` で書く。

@@ -280,7 +280,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ControllerRecordingPlaybackShortcuts
   _player: {fileID: 74741501}
   _kind: 0
-  _showOverlay: 1
+  _showOverlay: 0
 --- !u!114 &74741501
 MonoBehaviour:
   m_ObjectHideFlags: 0
