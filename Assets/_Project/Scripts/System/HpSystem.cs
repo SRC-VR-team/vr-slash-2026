@@ -98,6 +98,23 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
         ResetStage();
     }
 
+#if UNITY_EDITOR
+    /// <summary>
+    /// Sandboxの手動確認専用。被弾APIの無敵時間・フェーズ・死亡状態に左右されず、
+    /// 現在HPを決定的に変更する。本番ゲームの処理からは使用しない。
+    /// </summary>
+    public void SetHpForSandbox(float hp)
+    {
+        if (float.IsNaN(hp) || float.IsInfinity(hp))
+            return;
+
+        _dead = false;
+        _lastDamagedAt = float.NegativeInfinity;
+        Hp = Mathf.Clamp(hp, 0f, _maxHp);
+        OnHpChanged?.Invoke(Hp, _maxHp);
+    }
+#endif
+
     private void Awake()
     {
         Hp = _maxHp;
