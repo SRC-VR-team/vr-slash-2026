@@ -3,8 +3,14 @@ using UnityEngine;
 
 public sealed class LaserModule : MonoBehaviour, IWeaponModule
 {
+    private const float LaserDamage = 30f;
+    private const float LaserFireInterval = 0.5f;
+    private const float LaserRange = 20f;
+
     [SerializeField]
-    private int _pierceCount = 0;
+    [Tooltip("長押し中の1ダメージTickで命中させる対象数")]
+    [Min(1)]
+    private int _pierceCount = 3;
 
     public void OnFire(in FireContext ctx, List<ShotSpec> shots)
     {
@@ -14,9 +20,12 @@ public sealed class LaserModule : MonoBehaviour, IWeaponModule
                 Kind = ShotKind.Piercing,
                 Origin = ctx.Origin,
                 Direction = ctx.Direction,
-                Damage = ctx.BaseDamage,
-                PierceCount = _pierceCount,
+                Damage = LaserDamage,
+                FireInterval = LaserFireInterval,
+                Range = LaserRange,
+                PierceCount = Mathf.Max(1, _pierceCount),
                 ReplacesBasic = true,
+                UsesLaserEffect = true,
             }
         );
     }

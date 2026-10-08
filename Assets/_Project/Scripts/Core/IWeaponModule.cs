@@ -29,24 +29,52 @@ public struct ShotSpec
     public Vector3 Origin;
     public Vector3 Direction;
     public float Damage;
+    public bool ApplyDamageModifiers;
+
+    /// <summary>For replacement shots: interval in seconds. Zero uses the weapon fire rate.</summary>
+    public float FireInterval;
+
+    /// <summary>Maximum shot distance in meters. Zero uses the weapon range.</summary>
+    public float Range;
 
     /// <summary>Spread 用。1回の射撃で飛ぶペレット数。</summary>
     public int PelletCount;
 
-    /// <summary>Spread 用。拡散角（度）。</summary>
+    /// <summary>Spread 用。円錐全体の開き角（度）。</summary>
     public float SpreadAngle;
 
-    /// <summary>Piercing 用。貫通する体数。</summary>
+    /// <summary>Piercing 用。1回の射撃またはダメージTickで命中させる対象数。</summary>
     public int PierceCount;
 
     /// <summary>Explosive 用。着弾点を中心に巻き込む半径（m）。</summary>
     public float ExplosionRadius;
 
+    /// <summary>Explosive 用。直撃した対象へ与えるダメージ。</summary>
+    public float DirectDamage;
+
+    /// <summary>Explosive 用。範囲ダメージを半減する距離の閾値（m）。</summary>
+    public float ExplosionFalloffThreshold;
+
+    /// <summary>Explosive 用。弾の飛翔速度（m/s）。</summary>
+    public float ProjectileSpeed;
+
+    /// <summary>Explosive 用。何にも当たらない場合に爆発するまでの秒数。</summary>
+    public float ProjectileFuseSeconds;
+
     /// <summary>Lightning 用。最初に当たった相手から何体へ伝播するか。</summary>
     public int ChainCount;
 
+    /// <summary>Lightning 用。伝播の探索半径（m）。</summary>
+    public float ChainRadius;
+
+    /// <summary>Lightning 用。伝播先に付与する Shocked の持続秒数。</summary>
+    public float ShockDuration;
+
     /// <summary>Homing 用。飛ばす弾の Prefab（アセット参照）。</summary>
     public GameObject ProjectilePrefab;
+
+    /// <summary>Prefabを使わず、武器側でレーザー演出を生成・再利用する弾か。</summary>
+    public bool UsesLaserEffect;
 
     /// <summary>
     /// この弾が基本射撃の代わりになるか（#49）。
@@ -72,9 +100,16 @@ public struct ShotSpec
             SpreadAngle = 0f,
             PierceCount = 0,
             ExplosionRadius = 0,
+            DirectDamage = 0,
+            ExplosionFalloffThreshold = 0,
+            ProjectileSpeed = 0,
+            ProjectileFuseSeconds = 0,
             ChainCount = 0,
+            ChainRadius = 0,
+            ShockDuration = 0,
             ReplacesBasic = false,
             ProjectilePrefab = null,
+            UsesLaserEffect = false,
         };
     }
 }
@@ -94,7 +129,7 @@ public readonly struct FireContext
     }
 }
 
-/// <summary>命中1件ぶんの情報。爆発・伝播雷撃・ドレインはこれを見て発動する。</summary>
+/// <summary>命中1件ぶんの情報。武器と（銃の場合は）弾の種類、対象、ダメージを表す。</summary>
 public readonly struct HitContext
 {
     public readonly Vector3 Point;
@@ -105,13 +140,33 @@ public readonly struct HitContext
 
     public readonly float DealtDamage;
 
-    public HitContext(Vector3 point, Vector3 normal, IDamageable target, float dealtDamage)
+    /// <summary>命中を発生させた武器。</summary>
+    public readonly WeaponKind Weapon;
+
+    /// <summary>銃の命中で実行された弾種。剣の命中では意味を持たない。</summary>
+    public readonly ShotKind Shot;
+
+    public HitContext(
+        Vector3 point,
+        Vector3 normal,
+        IDamageable target,
+        float dealtDamage,
+        WeaponKind weapon,
+        ShotKind shot)
     {
         Point = point;
         Normal = normal;
         Target = target;
         DealtDamage = dealtDamage;
+        Weapon = weapon;
+        Shot = shot;
     }
+}
+
+/// <summary>銃の発射体から命中結果を受け取り、共通命中処理へ渡す。</summary>
+public interface IShotHitReceiver
+{
+    void ReportShotHit(in HitContext ctx);
 }
 
 /// <summary>モジュールを装着される武器。モジュールから武器へ問い合わせる口。</summary>
@@ -133,6 +188,12 @@ public interface IWeaponModule
     /// <summary>装着時に1回だけ呼ばれる。</summary>
     void OnAttach(IWeaponHost host) { }
 
+    /// <summary>同じ強化を再取得したときに呼ばれる。引数は取得後の累積スタック数。</summary>
+    void OnStack(int stackCount) { }
+
+    /// <summary>剣を振り始めた瞬間に1回だけ呼ばれる。</summary>
+    void OnSwing(in FireContext ctx) { }
+
     /// <summary>常時の補正（HP低下時攻撃アップ等）。</summary>
     void ModifyDamage(ref float damage) { }
 
@@ -141,4 +202,16 @@ public interface IWeaponModule
 
     /// <summary>命中時の追加効果（ドレイン等）。爆発・伝播雷撃は弾なのでここではない。</summary>
     void OnHit(in HitContext ctx) { }
+}
+
+/// <summary>射撃結果に合わせて再生するレーザー演出。</summary>
+public interface ILaserShotEffect
+{
+    /// <summary>長押し中の表示を開始する。表示は Stop まで継続する。</summary>
+    void Play(Vector3 origin, Vector3 direction, float length);
+
+    /// <summary>ダメージTickとは独立して、表示の姿勢・長さだけを更新する。</summary>
+    void Refresh(Vector3 origin, Vector3 direction, float length);
+
+    void Stop();
 }

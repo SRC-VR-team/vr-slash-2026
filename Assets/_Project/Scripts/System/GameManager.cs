@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -47,6 +49,12 @@ public sealed class GameManager : MonoBehaviour
 
     public int Level => _levelSystem != null ? _levelSystem.Level : 1;
 
+    /// <summary>
+    /// 次のレベルに必要な経験値（#53 のゲージ用）。
+    /// ★OnExpChanged は (exp, next) を渡してくるが、購読前の初期描画では pull が要る。
+    /// </summary>
+    public int NextExpThreshold => _levelSystem != null ? _levelSystem.NextThreshold : 0;
+
     /// <summary>未消費の強化選択回数。UI はこれが 0 になるまで選ばせる。</summary>
     public int PendingUpgradeChoices =>
         _levelSystem != null ? _levelSystem.PendingUpgradeChoices : 0;
@@ -58,10 +66,24 @@ public sealed class GameManager : MonoBehaviour
     /// <summary>現在の難易度（1〜7・#64）。</summary>
     public int Difficulty => _difficultySystem != null ? _difficultySystem.Difficulty : 1;
 
+    /// <summary>このセッションの撃破総数（スコアボード用・#191）。</summary>
+    public int SessionDefeatedCount =>
+        _difficultySystem != null ? _difficultySystem.SessionDefeatedCount : 0;
+
+    /// <summary>適用済みの強化の取得順（スコアボード用・#191）。読むだけ。</summary>
+    public IReadOnlyList<UpgradeData> AppliedUpgrades =>
+        _upgradeSystem != null ? _upgradeSystem.Applied : Array.Empty<UpgradeData>();
+
     public int Combo => _comboSystem != null ? _comboSystem.Combo : 0;
 
     /// <summary>コンボによる倍率（1.0 or 1.2）。</summary>
     public float ScoreMultiplier => _comboSystem != null ? _comboSystem.Multiplier : 1f;
+
+    /// <summary>
+    /// 倍率が発動する閾値（50）。★この値を「超える」と発動する（#58）。
+    /// UI が 50 を直書きすると、ComboSystem 側で調整したときに黙ってズレるのでここから取る。
+    /// </summary>
+    public int ComboThreshold => _comboSystem != null ? _comboSystem.Threshold : 0;
 
     public GamePhase Phase => _phaseManager != null ? _phaseManager.Phase : GamePhase.Title;
 
@@ -209,6 +231,18 @@ public sealed class GameManager : MonoBehaviour
         if (_hpSystem != null)
         {
             _hpSystem.Heal(amount);
+        }
+    }
+
+    /// <summary>
+    /// 船が経路の終端に着いて止まった（#40 → #47）。
+    /// 休息区間を終える条件のひとつ。進むかどうかを決めるのは PhaseManager。
+    /// </summary>
+    public void ReportShipStopped()
+    {
+        if (_phaseManager != null)
+        {
+            _phaseManager.ReportShipStopped();
         }
     }
 

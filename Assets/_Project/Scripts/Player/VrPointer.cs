@@ -41,6 +41,12 @@ public sealed class VrPointer : MonoBehaviour
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
         _beam.enabled = true;
+
+        // ★購読しただけでは「今どのフェーズか」が分からない。
+        //   Play 開始時は既に Title なので Title → Title の遷移は起きず、
+        //   HandlePhaseChanged は一度も呼ばれない。その結果 _active が Prefab に
+        //   保存された値のままになり、Dock でポインタが出ない。
+        SyncActive();
     }
 
     void OnDisable()
@@ -50,21 +56,29 @@ public sealed class VrPointer : MonoBehaviour
 
     void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        // Passthrough でも有効にする（#56）。現実が見えている間、「ゲームに戻る」ボタンだけは
-        // 押せる必要があるため。ここに含めないと Ray が飛ばず、Title へ戻れなくなる。
-        if (
-            next == GamePhase.Intermission
-            || next == GamePhase.Title
-            || next == GamePhase.GameOver
-            || next == GamePhase.Passthrough
-        )
-        {
-            _active = true;
-        }
-        else
-        {
-            _active = false;
-        }
+        _active = IsActiveIn(next);
+    }
+
+    /// <summary>今のフェーズを引いて状態を合わせる。</summary>
+    private void SyncActive()
+    {
+        GameManager gm = GameManager.Instance;
+
+        // GameSystem が無い Sandbox では有効にしておく（そこでしか確認できないため）。
+        _active = gm == null || IsActiveIn(gm.Phase);
+    }
+
+    /// <summary>
+    /// ポインタを出すフェーズ。
+    /// ★Passthrough でも有効にする（#56）。現実が見えている間、「ゲームに戻る」ボタンだけは
+    ///   押せる必要があるため。ここに含めないと Ray が飛ばず、Title へ戻れなくなる。
+    /// </summary>
+    private static bool IsActiveIn(GamePhase phase)
+    {
+        return phase == GamePhase.Title
+            || phase == GamePhase.Intermission
+            || phase == GamePhase.GameOver
+            || phase == GamePhase.Passthrough;
     }
 
     // TODO(4): Update。

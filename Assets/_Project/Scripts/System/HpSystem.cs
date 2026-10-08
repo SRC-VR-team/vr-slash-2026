@@ -83,20 +83,37 @@ public sealed class HpSystem : MonoBehaviour, IGameStateResettable
         OnHpChanged?.Invoke(Hp, _maxHp);
     }
 
-    /// <summary>ステージ開始時／（将来）コンティニュー時。HP は全回復する。</summary>
+    /// <summary>ステージ開始時／（将来）コンティニュー時。HP は回復しない。</summary>
     public void ResetStage()
     {
         _dead = false;
         _lastDamagedAt = float.NegativeInfinity;
-        Hp = _maxHp;
         OnHpChanged?.Invoke(Hp, _maxHp);
     }
 
     /// <summary>Title に戻るとき。ResetSession は必ず ResetStage を内側に含む。</summary>
     public void ResetSession()
     {
+        Hp = _maxHp;
         ResetStage();
     }
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// Sandboxの手動確認専用。被弾APIの無敵時間・フェーズ・死亡状態に左右されず、
+    /// 現在HPを決定的に変更する。本番ゲームの処理からは使用しない。
+    /// </summary>
+    public void SetHpForSandbox(float hp)
+    {
+        if (float.IsNaN(hp) || float.IsInfinity(hp))
+            return;
+
+        _dead = false;
+        _lastDamagedAt = float.NegativeInfinity;
+        Hp = Mathf.Clamp(hp, 0f, _maxHp);
+        OnHpChanged?.Invoke(Hp, _maxHp);
+    }
+#endif
 
     private void Awake()
     {

@@ -7,13 +7,13 @@ using UnityEngine;
 /// </summary>
 public sealed class PlayerInput : MonoBehaviour
 {
-    /// <summary>右トリガーを引き続けている（射撃）。</summary>
+    /// <summaryda>左トリガーを引き続けている（射撃）。</summary>
     public bool FireHeld { get; private set; }
 
-    /// <summary>右トリガーを押した瞬間（1フレームだけ true）。</summary>
+    /// <summary>左トリガーを押した瞬間（1フレームだけ true）。</summary>
     public bool FirePressed { get; private set; }
 
-    /// <summary>右グリップを握り続けている。</summary>
+    /// <summary>左グリップを握り続けている。</summary>
     public bool GripHeld { get; private set; }
 
     /// <summary>
@@ -30,12 +30,12 @@ public sealed class PlayerInput : MonoBehaviour
         // 右トリガー = Button.PrimaryIndexTrigger / 右グリップ = Button.PrimaryHandTrigger
         //
         // TODO: 4プロパティを埋める（ヒントの API を使う）
-        FireHeld = OVRInput.Get(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
+        FireHeld = OVRInput.Get(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.LTouch);
         FirePressed = OVRInput.GetDown(
             OVRInput.Button.PrimaryIndexTrigger,
-            OVRInput.Controller.RTouch
+            OVRInput.Controller.LTouch
         );
-        GripHeld = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch);
+        GripHeld = OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.LTouch);
         SelectPressed = FirePressed; // 物理は同じ。でもプロパティは分ける
 #if UNITY_EDITOR
         // ── エディタ用デバッグ入力 ──

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4729e12c4d156544bbbf0e02be4c0e1, type: 3}
+  m_Name: StagesData
+  m_EditorClassIdentifier: Assembly-CSharp::StageSequence
+  _order:
+  - {fileID: 6355712216071766911, guid: 1b9a6f008093f6243a1aa3630c3114b5, type: 3}
+  - {fileID: 302885730519095062, guid: 5fbdc7d3f4ab2564e8019785ff766854, type: 3}
+  - {fileID: 6777268116057964188, guid: c7e8455d13e616a4aa6a0a033bfe12f7, type: 3}

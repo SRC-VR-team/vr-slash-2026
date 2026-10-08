@@ -85,6 +85,19 @@ public sealed class PassthroughSwitcher : MonoBehaviour
     {
         ApplyCamera(on);
 
+        // 0. ★パススルー機能そのものの起動。これが無いとレイヤーを有効にしても映像が来ない。
+        //
+        //    OVRManager は毎フレームこのフラグを見て、パススルーの初期化と停止を切り替える
+        //    （OVRManager.UpdateInsightPassthrough）。だからここで立てるだけでよい。
+        //
+        //    ★Inspector のチェックボックスを ON で保存する手もあるが、そうすると
+        //      Passthrough 以外のフェーズでもパススルーが起動しっぱなしになる。
+        //      使うフェーズでだけ起動するほうが、電力にもフェーズ設計にも合う。
+        if (OVRManager.instance != null)
+        {
+            OVRManager.instance.isInsightPassthroughEnabled = on;
+        }
+
         // 3. パススルーレイヤーの有効化（placement = Underlay で OVRCameraRig に付ける）
         if (_passthroughLayer != null)
         {

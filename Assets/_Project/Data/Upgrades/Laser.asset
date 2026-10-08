@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a8d4e80d9eceee2e15b3c9224e69bb01, type: 3}
   m_Name: Laser
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
-  displayName: "\u30EC\u30FC\u30B6\u30FC\u30E2\u30B8\u30E5\u30FC\u30EB"
-  description: "\u76F4\u7DDA\u72B6\u306E\u6575\u3092\u5168\u54E1\u8CAB\u304F\u30EC\u30FC\u30B6\u30FC\u3092\u5C04\u51FA\u3002"
-  icon: {fileID: 0}
+  displayName: Laser
+  description: Penetraiting Laser
+  icon: {fileID: 21300000, guid: 85d35b7812a2baa459ea1792aa9c4635, type: 3}
   target: 1
   socketName: muzzle
   modulePrefab: {fileID: 4516354220290985675, guid: fd7dead979468084f92a817719b123cb, type: 3}

@@ -1,0 +1,6 @@
+HUD：HUD画面用アセット
+kyouka_gamen：強化画面用アセット
+
+HUD/setting_bg.png、kyouka_gamen/bg.pngは乗算で使用してほしいです
+
+※固定文字はラスタ画像として使うべきか、Unity内でテキストとして描画すべきかわからなかったので都合が悪ければ言ってください

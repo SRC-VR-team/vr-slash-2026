@@ -13,9 +13,11 @@ MonoBehaviour:
   m_Name: NormalEnemy
   m_EditorClassIdentifier: Assembly-CSharp::EnemyData
   Hp: 30
-  AttackPoint: 4
-  Speed: 2
+  Speed: 6
   Score: 30
-  Exp: 10
-  KeepDistance: 3
+  Exp: 20
+  KeepDistance: 1.5
+  AttackPoint: 4
+  Range: 4
+  AttackInterval: 2.5
   WaterlineOffset: 0.2

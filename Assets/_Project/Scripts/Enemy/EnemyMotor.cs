@@ -49,7 +49,7 @@ public sealed class EnemyMotor : MonoBehaviour
         // ★全員が同じ点を目指さない。素直にプレイヤーへ向かわせると船の後ろに縦一列に並ぶ。
         //   角度を π〜2π に限っているのは「後ろ半周にだけ取り付く」という設計判断
         //   （わざわざ回り込んで正面に出るのが不自然なため）。
-        float angle = Random.Range(Mathf.PI, Mathf.PI * 2f);
+        float angle = Random.Range(Mathf.PI / 6, Mathf.PI * 5 / 6);
         float keep = _data != null ? _data.KeepDistance : 1f;
         _localApproachOffset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * keep;
 
@@ -58,7 +58,7 @@ public sealed class EnemyMotor : MonoBehaviour
 
     private void Update()
     {
-        if (_state == EnemyBrain.EnemyState.Chase)
+        if (_state == EnemyBrain.EnemyState.Chase || _state == EnemyBrain.EnemyState.Attack)
         {
             Chase();
         }

@@ -43,6 +43,18 @@ public sealed class PhaseManager : MonoBehaviour
 
     private float _phaseEnteredAt;
 
+    [Header("休息区間：船が止まってから次のステージへ移るまでの余韻（秒）")]
+    [SerializeField]
+    private float _intermissionDwellSeconds = 2f;
+
+    [Header("船の停止報告が来なかったときに先へ進める上限（秒）")]
+    [Tooltip("経路が無い Sandbox などで Intermission に閉じ込められないための保険")]
+    [SerializeField]
+    private float _intermissionMaxWaitSeconds = 15f;
+
+    /// <summary>船が経路の終端に着いたか。フェーズが変わるたびに false に戻す。</summary>
+    private bool _shipStopped;
+
     /// <summary>Title → InStage(1)。</summary>
     public void RequestStartGame()
     {
@@ -70,6 +82,20 @@ public sealed class PhaseManager : MonoBehaviour
 
         StageId = stageId;
         SetPhase(isFinalStage ? GamePhase.Cleared : GamePhase.Intermission);
+
+        // ★ここでは判定しない。ゴール到達の時点で船はまだ休息区間に入る途中で、
+        //   減速も終わっていない。強化が0回のときに即座に次のステージへ飛ばされて
+        //   「ゴールした瞬間に次の入り口に連れて行かれる」のはこれが原因だった。
+        //   進むかどうかは「船が止まった」＋「余韻」＋「強化選択が終わった」で決める。
+    }
+
+    /// <summary>
+    /// 船が経路の終端に着いて止まった（#40 が報告する）。
+    /// ★窓口は事実を受け取るだけで、進むかどうかの判断はこのクラスが持つ。
+    /// </summary>
+    public void ReportShipStopped()
+    {
+        _shipStopped = true;
         TryFinishIntermission();
     }
 
@@ -124,6 +150,11 @@ public sealed class PhaseManager : MonoBehaviour
             ResetSession();
             SetPhase(GamePhase.Title);
         }
+        else if (Phase == GamePhase.Intermission)
+        {
+            // 余韻の経過はイベントでは伝わらないので、ここで見る。
+            TryFinishIntermission();
+        }
     }
 
     private void HandlePlayerDead()
@@ -141,6 +172,15 @@ public sealed class PhaseManager : MonoBehaviour
         TryFinishIntermission();
     }
 
+    /// <summary>
+    /// 休息区間を終えて次のステージへ進めるか。★3つ揃って初めて進む。
+    ///   ①強化の選択が済んでいる（残り 0）
+    ///   ②船が止まっている
+    ///   ③止まってから余韻の秒数が過ぎた
+    ///
+    /// 呼ばれるのは「強化回数が変わったとき」「船が止まったとき」「Update（余韻の経過）」の3経路。
+    /// 判定をここ1箇所に集めているので、どこから来ても同じ条件で決まる。
+    /// </summary>
     private void TryFinishIntermission()
     {
         if (Phase != GamePhase.Intermission)
@@ -149,6 +189,27 @@ public sealed class PhaseManager : MonoBehaviour
             return;
         if (_levelSystem.PendingUpgradeChoices > 0)
             return;
+
+        float waited = Time.time - _phaseEnteredAt;
+
+        // ★保険：経路が無い Sandbox などで船の停止報告が来なくても、いつかは進める。
+        //   これが無いと Intermission から抜けられなくなる。
+        if (waited >= _intermissionMaxWaitSeconds)
+        {
+            Debug.LogWarning(
+                "[PhaseManager] 船の停止報告が来ないまま上限に達したので次へ進みます。"
+                    + " ShipPath が登録されているか確認してください。",
+                this
+            );
+            NotifyUpgradeSelectionFinished();
+            return;
+        }
+
+        if (!_shipStopped)
+            return;
+        if (waited < _intermissionDwellSeconds)
+            return;
+
         NotifyUpgradeSelectionFinished();
     }
 
@@ -162,6 +223,11 @@ public sealed class PhaseManager : MonoBehaviour
         GamePhase prev = Phase;
         Phase = next;
         _phaseEnteredAt = Time.time;
+
+        // ★フェーズが変わったら「船が止まっている」は必ず作り直す。
+        //   前のステージの停止報告を持ち越すと、次の休息区間が余韻だけで抜けてしまう。
+        _shipStopped = false;
+
         OnPhaseChanged?.Invoke(prev, next);
     }
 

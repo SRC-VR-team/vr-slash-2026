@@ -14,10 +14,22 @@ public readonly struct DamageInfo
 {
     public readonly float Amount;
 
-    /// <summary>ヒット位置（エフェクト・斬断平面の材料）。</summary>
+    /// <summary>ヒット位置。斬断平面が通る点になる。</summary>
     public readonly Vector3 Point;
 
-    /// <summary>ヒット法線（エフェクト・斬断平面の材料）。</summary>
+    /// <summary>
+    /// <b>この一撃で割れる面の法線</b>（Point とあわせて斬断平面になる・#57）。
+    ///
+    /// ★2026-09-04 に規約を確定させた。以前は「(攻撃者の位置 − 接触点).normalized」と
+    ///   書かれていたが、それだと剣で薙いでも輪切りになり、斬った軌跡と一致しない。
+    ///   読んでいる場所が1つも無かったので、意味のあるほうへ寄せた。
+    ///
+    ///   剣（#39）  … 刃が薙いだ面の法線。SwordWeapon.CutPlane から取る
+    ///   銃（#38）  … 着弾面の法線（RaycastHit.normal）。弾が当たった面で割れる
+    ///   その他     … 進行方向に垂直な面でよい。切断しないなら何を入れても構わない
+    ///
+    /// ★必ず単位ベクトルにする（長さが混ざると Plane も Dot の閾値も壊れる）。
+    /// </summary>
     public readonly Vector3 Normal;
 
     public readonly DamageType Type;
