@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Revenge
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: "\u30EA\u30D9\u30F3\u30B8\u30E2\u30B8\u30E5\u30FC\u30EB"
-  description: "Hp\u304C\u4E00\u5B9A\u4EE5\u4E0B\u306B\u306A\u308B\u3068\u5263\u306E\u653B\u6483\u529B\u304C1.4\u500D\u306B\u306A\u308B\u30E2\u30B8\u30E5\u30FC\u30EB\u3002"
+  description: "HP\u304C\u6700\u5927HP\u306E30%\u4EE5\u4E0B\u306E\u3068\u304D\u3001\u5263\u306E\u653B\u6483\u529B\u304C1.5\u500D\u306B\u306A\u308B\u30E2\u30B8\u30E5\u30FC\u30EB\u3002"
   icon: {fileID: 0}
   target: 0
   socketName: grip
-  modulePrefab: {fileID: 0}
+  modulePrefab: {fileID: 6950055495628221624, guid: 7b8b2e529fe88a44b857bc552ec770a5, type: 3}

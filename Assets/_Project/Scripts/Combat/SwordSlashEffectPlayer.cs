@@ -23,6 +23,9 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
     [SerializeField]
     private NormalSlashEffect _slashEffectPrefab;
 
+    [SerializeField]
+    private EnhancedSlashEffect _enhancedSlashEffectPrefab;
+
     [Tooltip("同時に持つインスタンス数。順番に使い回す")]
     [SerializeField, Min(1)]
     private int _instanceCount = 3;
@@ -40,11 +43,17 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
     private SwordSwingDetector _swingDetector;
 
     private NormalSlashEffect[] _instances;
+    private EnhancedSlashEffect[] _enhancedInstances;
     private int _nextIndex;
+    private int _nextEnhancedIndex;
     private Transform _instancesParent;
+    private bool _loggedMissingEnhancedPrefab;
 
     /// <summary>作ったインスタンス数。増えていないことの確認に使う。</summary>
     public int InstanceCount => _instances != null ? _instances.Length : 0;
+
+    /// <summary>E-2の生成済みインスタンス数。</summary>
+    public int EnhancedInstanceCount => _enhancedInstances != null ? _enhancedInstances.Length : 0;
 
     /// <summary>命中した標的へエフェクトを配置した直後に通知する（Sandbox検証でも使用）。</summary>
     public event Action<SwordHit, NormalSlashEffect> EffectPlayed;
@@ -54,13 +63,39 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
     {
         get
         {
-            if (_instances == null)
+            int count = 0;
+            if (_instances != null)
+            {
+                for (int i = 0; i < _instances.Length; i++)
+                {
+                    if (_instances[i] != null && _instances[i].IsPlaying)
+                        count++;
+                }
+            }
+            if (_enhancedInstances != null)
+            {
+                for (int i = 0; i < _enhancedInstances.Length; i++)
+                {
+                    if (_enhancedInstances[i] != null && _enhancedInstances[i].IsPlaying)
+                        count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    /// <summary>E-2のいま再生中のインスタンス数。</summary>
+    public int EnhancedPlayingCount
+    {
+        get
+        {
+            if (_enhancedInstances == null)
                 return 0;
 
             int count = 0;
-            for (int i = 0; i < _instances.Length; i++)
+            for (int i = 0; i < _enhancedInstances.Length; i++)
             {
-                if (_instances[i] != null && _instances[i].IsPlaying)
+                if (_enhancedInstances[i] != null && _enhancedInstances[i].IsPlaying)
                     count++;
             }
             return count;
@@ -111,7 +146,21 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
                     DestroyImmediate(_instances[i].gameObject);
             }
         }
+        if (_enhancedInstances != null)
+        {
+            for (int i = 0; i < _enhancedInstances.Length; i++)
+            {
+                if (_enhancedInstances[i] == null)
+                    continue;
+
+                if (Application.isPlaying)
+                    Destroy(_enhancedInstances[i].gameObject);
+                else
+                    DestroyImmediate(_enhancedInstances[i].gameObject);
+            }
+        }
         _instances = null;
+        _enhancedInstances = null;
     }
 
     private void CreateInstances()
@@ -136,6 +185,22 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
             instance.SetArcDegrees(_arcDegrees);
             instance.Stop();
             _instances[i] = instance;
+        }
+
+        if (_enhancedSlashEffectPrefab == null)
+            return;
+
+        _enhancedInstances = new EnhancedSlashEffect[count];
+        for (int i = 0; i < count; i++)
+        {
+            EnhancedSlashEffect instance = Instantiate(
+                _enhancedSlashEffectPrefab,
+                transform.position,
+                transform.rotation);
+            instance.name = _enhancedSlashEffectPrefab.name + " (Sword " + i + ")";
+            instance.SetArcDegrees(_arcDegrees);
+            instance.Stop();
+            _enhancedInstances[i] = instance;
         }
     }
 
@@ -184,13 +249,38 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
         // エフェクトは自分の _size で層の大きさを決めるため、ルート側の倍率で刃の長さに合わせる。
         // 親がスケールを持つ場合があるので、ワールドの倍率が刃の長さになるよう割る。
         Vector3 parentScale = _instancesParent != null ? _instancesParent.lossyScale : Vector3.one;
-        instance.transform.localScale = new Vector3(
-            worldScale / SafeScale(parentScale.x),
-            worldScale / SafeScale(parentScale.y),
-            worldScale / SafeScale(parentScale.z));
+        if (UsesEnhancedSlash())
+        {
+            if (_enhancedInstances == null || _enhancedInstances.Length == 0)
+            {
+                if (!_loggedMissingEnhancedPrefab)
+                {
+                    _loggedMissingEnhancedPrefab = true;
+                    Debug.LogWarning(
+                        "[SwordSlashEffectPlayer] E-2斬撃エフェクトのPrefabが未設定です。通常斬撃へフォールバックします。",
+                        this);
+                }
+                instance.transform.localScale = ScaleFor(worldScale, parentScale);
+                instance.Play();
+                EffectPlayed?.Invoke(hit, instance);
+                return;
+            }
+
+            EnhancedSlashEffect enhanced = TakeEnhancedInstance();
+            enhanced.transform.SetPositionAndRotation(swing.RootPosition, rotation);
+            enhanced.transform.localScale = ScaleFor(worldScale, parentScale);
+            enhanced.Play();
+            EnhancedEffectPlayed?.Invoke(hit, enhanced);
+            return;
+        }
+
+        instance.transform.localScale = ScaleFor(worldScale, parentScale);
         instance.Play();
         EffectPlayed?.Invoke(hit, instance);
     }
+
+    /// <summary>命中した標的へE-2を配置した直後に通知する。</summary>
+    public event Action<SwordHit, EnhancedSlashEffect> EnhancedEffectPlayed;
 
     /// <summary>親（船側）の子にして、船が進んでも弧が取り残されないようにする。</summary>
     private void EnsureInstancesParented()
@@ -207,7 +297,37 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
             if (_instances[i] != null)
                 _instances[i].transform.SetParent(reference, true);
         }
+        if (_enhancedInstances != null)
+        {
+            for (int i = 0; i < _enhancedInstances.Length; i++)
+            {
+                if (_enhancedInstances[i] != null)
+                    _enhancedInstances[i].transform.SetParent(reference, true);
+            }
+        }
         _instancesParent = reference;
+    }
+
+    private bool UsesEnhancedSlash()
+    {
+        if (_swordWeapon == null || _swordWeapon.Modules == null)
+            return false;
+
+        for (int i = 0; i < _swordWeapon.Modules.Count; i++)
+        {
+            if (_swordWeapon.Modules[i] is IEnhancedSlashSource source
+                && source.UsesEnhancedSlash)
+                return true;
+        }
+        return false;
+    }
+
+    private static Vector3 ScaleFor(float worldScale, Vector3 parentScale)
+    {
+        return new Vector3(
+            worldScale / SafeScale(parentScale.x),
+            worldScale / SafeScale(parentScale.y),
+            worldScale / SafeScale(parentScale.z));
     }
 
     private static float SafeScale(float value)
@@ -225,6 +345,16 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
         return instance;
     }
 
+    private EnhancedSlashEffect TakeEnhancedInstance()
+    {
+        if (_nextEnhancedIndex >= _enhancedInstances.Length)
+            _nextEnhancedIndex = 0;
+
+        EnhancedSlashEffect instance = _enhancedInstances[_nextEnhancedIndex];
+        _nextEnhancedIndex = (_nextEnhancedIndex + 1) % _enhancedInstances.Length;
+        return instance;
+    }
+
     private void StopAll()
     {
         if (_instances == null)
@@ -234,6 +364,14 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
         {
             if (_instances[i] != null)
                 _instances[i].Stop();
+        }
+        if (_enhancedInstances == null)
+            return;
+
+        for (int i = 0; i < _enhancedInstances.Length; i++)
+        {
+            if (_enhancedInstances[i] != null)
+                _enhancedInstances[i].Stop();
         }
     }
 }

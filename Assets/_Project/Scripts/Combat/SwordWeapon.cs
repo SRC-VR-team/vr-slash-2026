@@ -95,7 +95,7 @@ public sealed class SwordWeapon : MonoBehaviour
     private bool _loggedMissingDetector;
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
-    private IReadOnlyList<IWeaponModule> Modules =>
+    public IReadOnlyList<IWeaponModule> Modules =>
         _host != null ? _host.Modules : _noModules;
 
     /// <summary>同じ振りで新しく命中した標的ごとに1回。</summary>

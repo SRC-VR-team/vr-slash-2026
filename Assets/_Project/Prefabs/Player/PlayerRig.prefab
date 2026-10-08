@@ -2050,6 +2050,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordSlashEffectPlayer
   _slashEffectPrefab: {fileID: 2711254982202437118, guid: a64ddba28da862a4fb42a8ed015dfc05, type: 3}
+  _enhancedSlashEffectPrefab: {fileID: 5004113685865157900, guid: 5c5b660c2f844162a8f1174394de8955, type: 3}
   _instanceCount: 3
   _arcDegrees: 140
   _swordWeapon: {fileID: 8495524297710224760}

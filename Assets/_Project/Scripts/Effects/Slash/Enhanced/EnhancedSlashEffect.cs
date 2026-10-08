@@ -11,6 +11,7 @@ public sealed class EnhancedSlashEffect : MonoBehaviour, IPlayableEffect
     [SerializeField, FormerlySerializedAs("slashShader")] private Shader _shader;
     [SerializeField, Min(0.01f), FormerlySerializedAs("duration")] private float _duration = 0.38f;
     [SerializeField, Min(0.01f), FormerlySerializedAs("radius")] private float _size = 1.15f;
+    [SerializeField, Range(1f, 360f)] private float _arcDegrees = 318f;
     [SerializeField, FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(1f, 0.12f, 0.015f, 0.65f);
     [SerializeField, FormerlySerializedAs("slashColor")] private Color _slashColor = new Color(1f, 0.38f, 0.045f, 1f);
     [SerializeField, FormerlySerializedAs("coreColor")] private Color _coreColor = new Color(1f, 0.88f, 0.55f, 1f);
@@ -25,6 +26,21 @@ public sealed class EnhancedSlashEffect : MonoBehaviour, IPlayableEffect
     bool loggedMissingReferenceError;
 
     public bool IsPlaying => isPlaying;
+
+    /// <summary>呼び出し側が剣の振り幅に合わせて弧の角度を決める。</summary>
+    public void SetArcDegrees(float degrees)
+    {
+        float clamped = Mathf.Clamp(degrees, 1f, 360f);
+        if (Mathf.Approximately(_arcDegrees, clamped))
+            return;
+
+        _arcDegrees = clamped;
+        if (HasCreatedLayers())
+        {
+            ClearGeneratedLayers();
+            EnsureCreated();
+        }
+    }
 
     void Awake() => EnsureCreated();
 
@@ -134,12 +150,12 @@ public sealed class EnhancedSlashEffect : MonoBehaviour, IPlayableEffect
 
         ClearGeneratedLayers();
         propertyBlock = new MaterialPropertyBlock();
-        renderers.Add(CreateLayer("WideGlow", CreateRibbonMesh("WideGlow", 0.935f, 0.23f, 320f, 96), -0.015f, 0));
-        renderers.Add(CreateLayer("MainSlash", CreateRibbonMesh("MainSlash", 0.72f, 0.58f, 318f, 96), 0f, 1));
-        renderers.Add(CreateLayer("WhiteCore", CreateRibbonMesh("WhiteCore", 0.962f, 0.06f, 318f, 96), -0.005f, 2));
-        renderers.Add(CreateLayer("InnerTrail", CreateRibbonMesh("InnerTrail", 0.7f, 0.045f, 210f, 80), 0.01f, 3, -32f));
-        renderers.Add(CreateLayer("OuterTrail", CreateRibbonMesh("OuterTrail", 1.015f, 0.012f, 255f, 80), 0.015f, 3, 8f));
-        renderers.Add(CreateLayer("Sparks", CreateSparkMesh(), 0.02f, 4));
+        renderers.Add(CreateLayer("WideGlow", CreateRibbonMesh("WideGlow", 0.935f, 0.23f, _arcDegrees * 1.0063f, 96), -0.015f, 0));
+        renderers.Add(CreateLayer("MainSlash", CreateRibbonMesh("MainSlash", 0.72f, 0.58f, _arcDegrees, 96), 0f, 1));
+        renderers.Add(CreateLayer("WhiteCore", CreateRibbonMesh("WhiteCore", 0.962f, 0.06f, _arcDegrees, 96), -0.005f, 2));
+        renderers.Add(CreateLayer("InnerTrail", CreateRibbonMesh("InnerTrail", 0.7f, 0.045f, _arcDegrees * 0.6604f, 80), 0.01f, 3, -32f));
+        renderers.Add(CreateLayer("OuterTrail", CreateRibbonMesh("OuterTrail", 1.015f, 0.012f, _arcDegrees * 0.8019f, 80), 0.015f, 3, 8f));
+        renderers.Add(CreateLayer("Sparks", CreateSparkMesh(_arcDegrees), 0.02f, 4));
     }
 
     bool HasCreatedLayers()
@@ -257,7 +273,7 @@ public sealed class EnhancedSlashEffect : MonoBehaviour, IPlayableEffect
         return mesh;
     }
 
-    static Mesh CreateSparkMesh()
+    static Mesh CreateSparkMesh(float arcDegrees)
     {
         const int sparkCount = 28;
         var mesh = new Mesh { name = "SlashSparks" };
@@ -270,7 +286,7 @@ public sealed class EnhancedSlashEffect : MonoBehaviour, IPlayableEffect
         {
             float seed = i * 2.39996f;
             float t = (i + 0.35f) / sparkCount;
-            float angle = Mathf.Lerp(-159f, 159f, t) * Mathf.Deg2Rad;
+            float angle = Mathf.Lerp(-arcDegrees * 0.5f, arcDegrees * 0.5f, t) * Mathf.Deg2Rad;
             float length = 0.025f + 0.045f * Mathf.Abs(Mathf.Sin(seed));
             float width = 0.002f + 0.003f * Mathf.Abs(Mathf.Cos(seed));
             Vector3 radial = new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f);
