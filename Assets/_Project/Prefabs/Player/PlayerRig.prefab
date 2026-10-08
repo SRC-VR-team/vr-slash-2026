@@ -1241,6 +1241,7 @@ GameObject:
   - component: {fileID: 1824266190023616810}
   - component: {fileID: 8296494257466059997}
   - component: {fileID: 3258374086893957463}
+  - component: {fileID: 1580593208203909409}
   m_Layer: 8
   m_Name: PlayerRig
   m_TagString: Player
@@ -1352,6 +1353,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DrainEffectPlayer
   _drainEffectPrefab: {fileID: 4401562190070882924, guid: 59932372b6f425c45bb8f78b766ceed2, type: 3}
   _localOffset: {x: 0, y: -0.25, z: 0}
+--- !u!114 &1580593208203909409
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c08256255074a3a49b2f414497d160b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PhaseVisibility
+  _target: {fileID: 6462256377361786285}
+  _hideIn: 05000000
 --- !u!1 &8559628193823139521
 GameObject:
   m_ObjectHideFlags: 0
