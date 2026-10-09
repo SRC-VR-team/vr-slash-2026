@@ -189,7 +189,7 @@ GameObject:
   - component: {fileID: 1987116909}
   - component: {fileID: 1987116912}
   m_Layer: 0
-  m_Name: Main Camera
+  m_Name: EffectPreviewReplayButton
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -278,15 +278,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1987116908}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e7c362b266584542a809247c7e3f5c75, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::E6ReplayButton
-  effect: {fileID: 811852467}
---- !u!114 &811852467 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 11400000, guid: c183f7f29ce44350adffb885bbef4a28, type: 3}
-  m_PrefabInstance: {fileID: 811852466}
-  m_PrefabAsset: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 8453b52c30ee4d968f573820250431e8, type: 3}
+  m_Name: EffectPreviewReplayButton
+  m_EditorClassIdentifier: Assembly-CSharp::EffectPreviewReplayButton
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -19,11 +19,24 @@ public readonly struct StatusInfo
     /// <summary>持続秒数。</summary>
     public readonly float Duration;
 
+    /// <summary>効果を発生させる間隔。Shocked など間隔を持たない状態は0でよい。</summary>
+    public readonly float TickInterval;
+
     public StatusInfo(StatusKind kind, float amountPerSecond, float duration)
+        : this(kind, amountPerSecond, duration, 0f)
+    {
+    }
+
+    public StatusInfo(
+        StatusKind kind,
+        float amountPerSecond,
+        float duration,
+        float tickInterval)
     {
         Kind = kind;
         AmountPerSecond = amountPerSecond;
         Duration = duration;
+        TickInterval = tickInterval;
     }
 }
 
@@ -34,4 +47,14 @@ public readonly struct StatusInfo
 public interface IStatusReceiver
 {
     void ApplyStatus(in StatusInfo info);
+}
+
+/// <summary>
+/// 状態異常を今受け付けられるかを事前に答えられる受け手。
+/// 付与の成否で演出を切り替える側（裂傷のE-6置き換えなど）が、撃破済みや障害物への空振りを避けるために使う。
+/// 実装していない受け手は常に受け付けるものとして扱う。
+/// </summary>
+public interface IStatusAcceptor
+{
+    bool CanReceiveStatus(StatusKind kind);
 }

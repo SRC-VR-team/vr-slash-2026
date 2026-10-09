@@ -1242,6 +1242,7 @@ GameObject:
   - component: {fileID: 8296494257466059997}
   - component: {fileID: 3258374086893957463}
   - component: {fileID: 1580593208203909409}
+  - component: {fileID: 5878606102797349982}
   m_Layer: 8
   m_Name: PlayerRig
   m_TagString: Player
@@ -1367,6 +1368,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhaseVisibility
   _target: {fileID: 6462256377361786285}
   _hideIn: 05000000
+--- !u!114 &5878606102797349982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f6904f313dce43409c92458302e87e9, type: 3}
+  m_Name: LacerationEffectPlayer
+  m_EditorClassIdentifier: Assembly-CSharp::LacerationEffectPlayer
+  _lacerationEffectPrefab: {fileID: 11400000, guid: c183f7f29ce44350adffb885bbef4a28, type: 3}
+  _instanceCount: 4
 --- !u!1 &8559628193823139521
 GameObject:
   m_ObjectHideFlags: 0

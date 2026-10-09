@@ -1,13 +1,18 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Serialization;
 
+/// <summary>E-6 裂傷エフェクト。</summary>
 [DisallowMultipleComponent]
-public sealed class E6LacerationEffect : MonoBehaviour
+public sealed class LacerationEffect : MonoBehaviour, IPlayableEffect
 {
-    const float Duration = 0.8f;
+    const float DefaultDuration = 0.8f;
     const int Segments = 96;
     const int LayerCount = 5;
-    [SerializeField] Shader slashShader;
+    [FormerlySerializedAs("slashShader")]
+    [SerializeField] private Shader _shader;
+    [SerializeField, Min(0.05f)] private float _duration = DefaultDuration;
+    [SerializeField, Min(0.01f)] private float _size = 1f;
 
     static readonly int LayerId = Shader.PropertyToID("_Layer");
     static readonly int AgeId = Shader.PropertyToID("_Age");
@@ -16,12 +21,14 @@ public sealed class E6LacerationEffect : MonoBehaviour
     Material material;
     MaterialPropertyBlock properties;
     float elapsed;
+    bool _loggedMissingReferenceError;
 
     public bool IsPlaying { get; private set; }
 
     void OnEnable()
     {
-        if (Application.isPlaying) Play();
+        if (Application.isPlaying)
+            EnsureCreated();
     }
 
     void Update()
@@ -33,15 +40,22 @@ public sealed class E6LacerationEffect : MonoBehaviour
     void Advance(float deltaTime)
     {
         elapsed += deltaTime;
-        if (elapsed >= Duration) { Stop(); return; }
-        ApplyFrame(elapsed / Duration);
+        float duration = Mathf.Max(0.05f, _duration);
+        if (elapsed >= duration) { Stop(); return; }
+        ApplyFrame(elapsed / duration);
     }
 
     public void Play()
     {
+        if (!gameObject.activeSelf)
+            gameObject.SetActive(true);
+
         EnsureCreated();
+        if (material == null)
+            return;
+
         elapsed = 0f;
-        IsPlaying = material != null;
+        IsPlaying = true;
         ApplyFrame(0f);
     }
 
@@ -51,9 +65,26 @@ public sealed class E6LacerationEffect : MonoBehaviour
         elapsed = 0f;
         foreach (var renderer in renderers)
             if (renderer != null) renderer.enabled = false;
+        if (gameObject.activeSelf)
+            gameObject.SetActive(false);
     }
 
-    void OnDisable() => Stop();
+    internal void ApplyEditorPreview(float progress)
+    {
+        if (Application.isPlaying)
+            return;
+
+        EnsureCreated();
+        ApplyFrame(Mathf.Clamp01(progress));
+    }
+
+    void OnDisable()
+    {
+        IsPlaying = false;
+        elapsed = 0f;
+        foreach (var renderer in renderers)
+            if (renderer != null) renderer.enabled = false;
+    }
 
     void OnDestroy()
     {
@@ -77,8 +108,18 @@ public sealed class E6LacerationEffect : MonoBehaviour
 
     void EnsureCreated()
     {
-        if (material != null || slashShader == null || !gameObject.scene.IsValid()) return;
-        material = new Material(slashShader) { hideFlags = HideFlags.HideAndDontSave };
+        if (material != null || !gameObject.scene.IsValid()) return;
+        if (_shader == null)
+        {
+            if (!_loggedMissingReferenceError)
+            {
+                _loggedMissingReferenceError = true;
+                Debug.LogError("[LacerationEffect] Shader参照が未設定のため生成しません。", this);
+            }
+            return;
+        }
+
+        material = new Material(_shader) { hideFlags = HideFlags.HideAndDontSave };
         properties = new MaterialPropertyBlock();
         for (int i = 0; i < LayerCount; i++)
         {
@@ -106,8 +147,8 @@ public sealed class E6LacerationEffect : MonoBehaviour
         for (int i = 0; i < LayerCount; i++)
         {
             var renderer = renderers[i];
-            renderer.enabled = IsPlaying;
-            if (!IsPlaying) continue;
+            renderer.transform.localScale = Vector3.one * Mathf.Max(0.01f, _size);
+            renderer.enabled = true;
             properties.Clear();
             properties.SetFloat(LayerId, i);
             properties.SetFloat(AgeId, age);

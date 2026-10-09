@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -11,8 +12,10 @@ using UnityEngine;
 ///   Die()              … プレイヤーが倒した。ReportEnemyDefeated を呼ぶ
 ///   DespawnSilently()  … 倒していない敵の掃除（#43 の DespawnAll）。加点しない
 /// </summary>
-public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusReceiver
+public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusReceiver, IStatusAcceptor
 {
+    public static event Action<EnemyHealth, Vector3, Vector3> DamageOverTimeApplied;
+
     [Header("この敵の数値（HP / スコア / Exp など）")]
     [SerializeField]
     private EnemyData _data;
@@ -68,6 +71,15 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     // Shocked の終了時刻。再付与時は現在時刻から Duration を作り直す。
     private float _shockUntil;
 
+    // DoT は敵側で持続させる。武器やモジュールは敵への参照を保持しない。
+    private bool _dotActive;
+    private float _dotUntil;
+    private float _dotNextTick;
+    private float _dotDamagePerTick;
+    private float _dotInterval;
+    private Vector3 _dotLocalPoint;
+    private Vector3 _dotLocalNormal;
+
     private void Awake()
     {
         _spawnedAt = Time.time;
@@ -101,11 +113,13 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     {
         // 無効化・再有効化や再利用時に、前の敵へ付与した状態を引き継がない。
         _shockUntil = 0f;
+        ResetDamageOverTime();
     }
 
     private void OnDisable()
     {
         _shockUntil = 0f;
+        ResetDamageOverTime();
     }
 
     private void OnDestroy()
@@ -116,6 +130,55 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     private void Start()
     {
         _hp = _data != null ? _data.Hp : 0f;
+    }
+
+    private void Update()
+    {
+        if (!_dotActive || !_isAlive)
+        {
+            return;
+        }
+
+        if (_dotInterval <= 0f ||
+            float.IsNaN(_dotInterval) ||
+            float.IsInfinity(_dotInterval) ||
+            _dotDamagePerTick <= 0f ||
+            float.IsNaN(_dotDamagePerTick) ||
+            float.IsInfinity(_dotDamagePerTick))
+        {
+            ResetDamageOverTime();
+            return;
+        }
+
+        float now = Time.time;
+        const float boundaryEpsilon = 0.0001f;
+        while (_dotActive &&
+               _isAlive &&
+               now >= _dotNextTick &&
+               _dotNextTick <= _dotUntil + boundaryEpsilon)
+        {
+            TakeDamage(
+                new DamageInfo(
+                    _dotDamagePerTick,
+                    transform.TransformPoint(_dotLocalPoint),
+                    transform.TransformDirection(_dotLocalNormal).normalized,
+                    DamageType.Sword
+                )
+            );
+
+            // SwordWeapon と同じく、実際に敵へ入った DoT Tick だけをコンボに数える。
+            if (BuildsCombo)
+            {
+                GameManager.Instance?.ReportHitLanded(DamageType.Sword);
+            }
+
+            _dotNextTick += _dotInterval;
+        }
+
+        if (!_isAlive || now >= _dotUntil + boundaryEpsilon)
+        {
+            ResetDamageOverTime();
+        }
     }
 
     public void TakeDamage(in DamageInfo info)
@@ -147,9 +210,20 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
         }
     }
 
+    /// <summary>撃破済みの敵は状態異常を受け付けない（ApplyDamageOverTime の拒否条件と合わせる）。</summary>
+    public bool CanReceiveStatus(StatusKind kind)
+    {
+        return _isAlive;
+    }
+
     public void ApplyStatus(in StatusInfo info)
     {
-        // DoT (#165) はこの実装では扱わない。
+        if (info.Kind == StatusKind.DamageOverTime)
+        {
+            ApplyDamageOverTime(info);
+            return;
+        }
+
         if (info.Kind != StatusKind.Shocked)
         {
             return;
@@ -159,8 +233,76 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
         _shockUntil = Time.time + Mathf.Max(0f, info.Duration);
     }
 
+    private void ApplyDamageOverTime(in StatusInfo info)
+    {
+        if (!_isAlive ||
+            info.TickInterval <= 0f ||
+            info.Duration <= 0f ||
+            float.IsNaN(info.TickInterval) ||
+            float.IsInfinity(info.TickInterval) ||
+            float.IsNaN(info.Duration) ||
+            float.IsInfinity(info.Duration) ||
+            info.AmountPerSecond <= 0f ||
+            float.IsNaN(info.AmountPerSecond) ||
+            float.IsInfinity(info.AmountPerSecond))
+        {
+            return;
+        }
+
+        float damagePerTick = info.AmountPerSecond * info.TickInterval;
+        if (damagePerTick <= 0f ||
+            float.IsNaN(damagePerTick) ||
+            float.IsInfinity(damagePerTick))
+        {
+            return;
+        }
+
+        float now = Time.time;
+        bool wasActive = _dotActive;
+        _dotActive = true;
+        _dotUntil = now + info.Duration;
+        _dotDamagePerTick = damagePerTick;
+        _dotInterval = info.TickInterval;
+
+        // 再付与では周期をリセットせず、現在のTick予定を維持する。
+        if (!wasActive)
+        {
+            _dotNextTick = now + _dotInterval;
+        }
+
+        // DoT死亡時の切断面は、敵の移動に追従するようローカル座標で保持する。
+        Vector3 point = _hasLastHit ? _lastHit.Point : transform.position;
+        Vector3 normal = _hasLastHit && _lastHit.Normal.sqrMagnitude > 0.000001f
+            ? _lastHit.Normal.normalized
+            : Vector3.up;
+        _dotLocalPoint = transform.InverseTransformPoint(point);
+        _dotLocalNormal = transform.InverseTransformDirection(normal).normalized;
+        DamageOverTimeApplied?.Invoke(this, point, normal);
+    }
+
+    private void ResetDamageOverTime()
+    {
+        _dotActive = false;
+        _dotUntil = 0f;
+        _dotNextTick = 0f;
+        _dotDamagePerTick = 0f;
+        _dotInterval = 0f;
+        _dotLocalPoint = default;
+        _dotLocalNormal = default;
+    }
+
     /// <summary>Shocked 状態の敵か。</summary>
     public bool IsShocked => Time.time < _shockUntil;
+
+    /// <summary>現在のHP。Sandbox検証の読み取り用。</summary>
+    public float CurrentHp => _hp;
+
+    /// <summary>DoTが有効か。Sandbox検証の読み取り用。</summary>
+    public bool IsDamageOverTimeActive => _dotActive;
+
+    /// <summary>DoTの残り時間。Sandbox検証の読み取り用。</summary>
+    public float DamageOverTimeRemaining =>
+        _dotActive ? Mathf.Max(0f, _dotUntil - Time.time) : 0f;
 
     /// <summary>敵はコンボに数える（障害物 #59 とプレイヤー #41 は false）。</summary>
     public bool BuildsCombo => true;
@@ -174,6 +316,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     private void Die(in DamageInfo info)
     {
         _isAlive = false;
+        ResetDamageOverTime();
 
         int score = _data != null ? _data.Score : 0;
         int exp = _data != null ? _data.Exp : 0;
@@ -254,6 +397,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     public void DespawnSilently()
     {
         _isAlive = false;
+        ResetDamageOverTime();
         Destroy(gameObject);
     }
 

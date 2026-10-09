@@ -1,4 +1,4 @@
-Shader "Sandbox/E6Laceration"
+Shader "VR2026/Effects/Laceration"
 {
     Properties
     {
