@@ -11,7 +11,8 @@ using Object = UnityEngine.Object;
 /// <summary>
 /// #150 フェーズ4 の検証。SwordSlashGameplayTest を開いて Play Mode に入ってから実行する。
 /// 6種類の振りで「振り始めの回数・当たり・エフェクトの数」を記録し、
-/// 振っている最中のフレームを RenderTexture に描いて PNG に残す。
+/// 命中直後のフレームを RenderTexture に描いて PNG に残す。
+/// エフェクトは命中時だけ出る（bfa2a5b 以降の仕様）。配置は EffectPlayed の瞬間に数値で確かめる。
 /// 実行方法: メニュー Tools/Weapon Modules/Verify Sword Slash (Play Mode)
 /// </summary>
 public static class SwordSlashVerification
@@ -27,6 +28,10 @@ public static class SwordSlashVerification
     private static string _outputDirectory;
     private static string _imageDirectory;
     private static int _failures;
+    private static int _placements;
+    private static Vector3 _lastPlacedRoot;
+    private static float _lastPlacedTime;
+    private static NormalSlashEffect _lastPlacedEffect;
     private static bool _previousRunInBackground;
 
     public static string Result { get; private set; } = "Not run";
@@ -64,6 +69,8 @@ public static class SwordSlashVerification
         Evidence.Clear();
         _failures = 0;
         Result = "Running";
+        _placements = 0;
+        _effectPlayer.EffectPlayed += HandleEffectPlayed;
 
         Steps.Push(Verify());
         EditorApplication.update += Tick;
@@ -98,6 +105,8 @@ public static class SwordSlashVerification
     {
         EditorApplication.update -= Tick;
         Steps.Clear();
+        if (_effectPlayer != null)
+            _effectPlayer.EffectPlayed -= HandleEffectPlayed;
         Time.timeScale = 1f;
         Application.runInBackground = _previousRunInBackground;
         Result = result;
@@ -113,13 +122,14 @@ public static class SwordSlashVerification
             _effectPlayer.InstanceCount == 3,
             "エフェクトのインスタンスが3個で始まる (actual=" + _effectPlayer.InstanceCount + ")");
         Evidence.Add(
-            "axis note: Tip.forward = 剣ローカル -Z（刃の幅＝切れ味の出る向き）。"
-            + "両方向とも振りとして数える（B2）。速度は船（MotionReference）に対する相対速度（A1）。");
+            "axis note: 刃筋（峰→刃）の向きへ振ったときだけ振りとして数える（逆向きは数えない）。"
+            + "速度は船（MotionReference）に対する相対速度（A1）。");
 
         yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Vertical, true);
         yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Horizontal, true);
         yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Diagonal, true);
-        yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Reverse, true);
+        // 峰側から振る逆向きは、刃筋判定で振りにならない。
+        yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Reverse, false);
         yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Slow, false);
         yield return MeasurePattern(SwordSwingTestDriver.SwingPattern.Static, false);
 
@@ -144,6 +154,7 @@ public static class SwordSlashVerification
         Capture("rest_" + pattern);
 
         int startsBefore = _test.SwingStartCount;
+        int placementsBefore = _placements;
         _test.SwingNow();
 
         float deadline = Time.time + 2.5f;
@@ -159,13 +170,15 @@ public static class SwordSlashVerification
 
         if (started)
         {
-            yield return CaptureSwingFrame(pattern.ToString(), false);
+            yield return CaptureSwingFrame(pattern.ToString(), placementsBefore, false);
         }
 
         yield return Wait(1.2f);
 
         int hits = TotalHits();
+        int placements = _placements - placementsBefore;
         Evidence.Add("  after: " + _test.BuildReport().Replace('\n', ' '));
+        Check(placements == hits, pattern + ": エフェクトは命中ごとに1回 (effects=" + placements + " hits=" + hits + ")");
         if (expectedSwing)
         {
             Check(hits >= 1, pattern + ": 的のどれかに1回以上当たる (hits=" + hits + ")");
@@ -189,17 +202,24 @@ public static class SwordSlashVerification
         }
     }
 
-    /// <summary>振っている最中のフレームを1枚撮る。その瞬間に合わせて姿勢の確認もする。</summary>
-    private static IEnumerator CaptureSwingFrame(string label, bool checkEffectFollowsShip)
+    /// <summary>命中でエフェクトが置かれるのを待ち、少し進めてから1枚撮る。</summary>
+    private static IEnumerator CaptureSwingFrame(string label, int placementsBefore, bool checkEffectFollowsShip)
     {
-        float startedAt = Time.time;
-        while (Time.time - startedAt < 0.1f)
+        float deadline = Time.time + 1.5f;
+        while (_placements == placementsBefore && Time.time < deadline)
+            yield return null;
+        if (_placements == placementsBefore)
+        {
+            Check(false, label + ": 命中でエフェクトが置かれる");
+            yield break;
+        }
+
+        float placedAt = Time.time;
+        while (Time.time - placedAt < 0.1f)
             yield return null;
 
         float previousScale = Time.timeScale;
         Time.timeScale = 0f;
-        // 船が動いているときは、置いた場所から離れているのが正しいので位置の判定は別で行う。
-        CheckEffectAlignment(label, checkEffectFollowsShip);
         if (checkEffectFollowsShip)
             CheckEffectFollowsShip();
         Capture("slash_" + label);
@@ -307,6 +327,7 @@ public static class SwordSlashVerification
         _test.ResetCounters();
         _test.ResetTargets();
         _test.AlignRange();
+        int placementsBefore = _placements;
         _test.SwingNow();
         float deadline = Time.time + 2.5f;
         while (_test.SwingStartCount == 0 && Time.time < deadline)
@@ -314,7 +335,7 @@ public static class SwordSlashVerification
         bool started = _test.SwingStartCount > 0;
         Check(started, "移動中でも速く振れば検出する");
         if (started)
-            yield return CaptureSwingFrame("moving", true);
+            yield return CaptureSwingFrame("moving", placementsBefore, true);
 
         yield return Wait(1.2f);
         Evidence.Add("  移動中に振り: " + _test.BuildReport().Replace('\n', ' '));
@@ -379,18 +400,18 @@ public static class SwordSlashVerification
     /// <summary>船が動いているとき、エフェクトが船についてきているか（置き去りになっていないか）。</summary>
     private static void CheckEffectFollowsShip()
     {
-        NormalSlashEffect playing = FindPlayingEffect();
-        if (playing == null)
+        // 1回の振りで複数の的に当たると後から置かれる分もあるので、最後に置いたものを見る。
+        NormalSlashEffect playing = _lastPlacedEffect;
+        if (playing == null || !playing.IsPlaying)
         {
             Check(false, "船の移動中: 再生中のエフェクトがある");
             return;
         }
 
-        SwordSwing swing = _test.LastSwing;
         Transform effect = playing.transform;
-        float movedWithShip = Vector3.Distance(effect.position, swing.RootPosition);
+        float movedWithShip = Vector3.Distance(effect.position, _lastPlacedRoot);
         float distanceFromBlade = Vector3.Distance(effect.position, _test.BladeRoot.position);
-        float expectedTravel = Mathf.Abs(_test.ShipSpeed) * 0.1f;
+        float expectedTravel = Mathf.Abs(_test.ShipSpeed) * (Time.time - _lastPlacedTime);
         Evidence.Add(string.Format(
             CultureInfo.InvariantCulture,
             "  moving effect: parent={0} |effect-置いた位置|={1:F3} |effect-いまの刃元|={2:F3} 船の移動見込み={3:F3}",
@@ -435,54 +456,58 @@ public static class SwordSlashVerification
     }
 
     /// <summary>
-    /// 再生中のエフェクトが設計どおりの姿勢で置かれているかを数値で確かめる。
-    /// 見た目の良し悪しは人が見るしかないが、「弧の +Y = 刃の向き」「+X = 振り抜く向き」
-    /// 「位置 = 刃元」「大きさ = 刃の長さ」はここで判定できる。
-    /// 比べる相手は「振り始めの刃」なので、いまの刃ではなく SwordSwing を使う
-    /// （エフェクトは振り始めの姿勢で1回だけ置かれ、そのあと刃だけが進む）。
+    /// 命中でエフェクトが置かれた瞬間に、SwordSlashEffectPlayer の仕様どおりの姿勢かを数値で確かめる。
+    /// b = 刃先 − 刃元、v = 命中フレームの刃先速度、n = b × v。
+    /// ローカル +Y = 刃元→標的中心を振りの面へ射影した向き、+Z = 面の法線、+X は振り抜く側。
+    /// 位置 = 刃元、倍率 = 刃元→手前側表面（面へ射影）/ WhiteCore の外縁比。
     /// </summary>
-    private static void CheckEffectAlignment(string label, bool skipPositionCheck = false)
+    private static void HandleEffectPlayed(SwordHit hit, NormalSlashEffect playing)
     {
-        SwordSwing swing = _test.LastSwing;
+        _placements++;
+        SwordSwing swing = hit.Swing;
+        _lastPlacedRoot = swing.RootPosition;
+        _lastPlacedTime = Time.time;
+        _lastPlacedEffect = playing;
+        string label = "effect#" + _placements;
         Vector3 blade = swing.BladeDirection;
-        float bladeLength = blade.magnitude;
-        if (bladeLength <= 0.0001f || swing.TipVelocity.sqrMagnitude <= 0.0001f)
+        Vector3 velocity = swing.TipVelocity;
+        Vector3 normal = Vector3.Cross(blade, velocity);
+        if (normal.sqrMagnitude <= 0.000001f)
         {
-            Check(false, label + ": 振り始めの刃と刃先速度がある");
+            Check(false, label + ": 命中時の刃と刃先速度がある");
             return;
         }
+        normal.Normalize();
 
-        NormalSlashEffect playing = FindPlayingEffect();
-        if (playing == null)
-        {
-            Check(false, label + ": 再生中のエフェクトがある");
-            return;
-        }
+        Vector3 expectedUp = Vector3.ProjectOnPlane(hit.TargetCenter - swing.RootPosition, normal);
+        if (expectedUp.sqrMagnitude <= 0.000001f)
+            expectedUp = Vector3.ProjectOnPlane(blade, normal);
+        expectedUp.Normalize();
+        float projectedSurface = Vector3.ProjectOnPlane(hit.NearSurfacePoint - swing.RootPosition, normal).magnitude;
+        float expectedScale = Mathf.Max(0.1f, projectedSurface / NormalSlashEffect.WhiteCoreOuterRadiusRatio);
 
-        Vector3 bladeDirection = blade.normalized;
-        Vector3 velocityDirection = swing.TipVelocity.normalized;
-        Vector3 expectedNormal = Vector3.Cross(bladeDirection, velocityDirection).normalized;
         Transform effect = playing.transform;
-        float upDot = Vector3.Dot(effect.up, bladeDirection);
-        float rightDot = Vector3.Dot(effect.right, velocityDirection);
-        float normalDot = Mathf.Abs(Vector3.Dot(effect.forward, expectedNormal));
+        float upDot = Vector3.Dot(effect.up, expectedUp);
+        float rightDot = Vector3.Dot(effect.right, velocity.normalized);
+        float normalDot = Mathf.Abs(Vector3.Dot(effect.forward, normal));
         float positionError = Vector3.Distance(effect.position, swing.RootPosition);
-        float scaleError = Mathf.Abs(effect.localScale.x - bladeLength);
+        float scaleError = Mathf.Abs(effect.lossyScale.x - expectedScale);
 
         Evidence.Add(string.Format(
             CultureInfo.InvariantCulture,
-            "  effect up·b={0:F3} right·v={1:F3} |forward·n|={2:F3} posErr={3:F4} scaleErr={4:F4}",
+            "  {0} up·target={1:F3} right·v={2:F3} |forward·n|={3:F3} posErr={4:F4} scale={5:F3} expected={6:F3}",
+            label,
             upDot,
             rightDot,
             normalDot,
             positionError,
-            scaleError));
-        Check(upDot > 0.99f, label + ": 弧のローカル+Y が刃の向きと一致");
-        Check(rightDot > 0.99f, label + ": 弧のローカル+X が振り抜く向きと一致");
+            effect.lossyScale.x,
+            expectedScale));
+        Check(upDot > 0.99f, label + ": 弧のローカル+Y が刃元→標的の向き（振りの面上）");
+        Check(rightDot > 0f, label + ": 弧のローカル+X が振り抜く側");
         Check(normalDot > 0.99f, label + ": 弧のローカル+Z が面の法線と一致");
-        if (!skipPositionCheck)
-            Check(positionError < 0.02f, label + ": 弧の位置が刃元");
-        Check(scaleError < 0.02f, label + ": 弧の大きさが刃の長さ");
+        Check(positionError < 0.02f, label + ": 弧の位置が刃元");
+        Check(scaleError < 0.02f, label + ": 弧の大きさが刃元→手前側表面の距離");
     }
 
     private static int BrightPixelCount(Texture2D texture)
@@ -518,17 +543,6 @@ public static class SwordSlashVerification
                 total += targets[i].HitCount;
         }
         return total;
-    }
-
-    private static NormalSlashEffect FindPlayingEffect()
-    {
-        NormalSlashEffect[] instances = Object.FindObjectsByType<NormalSlashEffect>();
-        for (int i = 0; i < instances.Length; i++)
-        {
-            if (instances[i] != null && instances[i].IsPlaying)
-                return instances[i];
-        }
-        return null;
     }
 
     private static bool NoTargetHitTwice()

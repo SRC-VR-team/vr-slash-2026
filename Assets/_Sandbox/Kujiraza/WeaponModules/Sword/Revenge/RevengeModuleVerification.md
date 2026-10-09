@@ -33,7 +33,7 @@
 
 - Target 1〜5: 敵扱い（`BuildsCombo=true`）
 - Target 6: 障害物扱い（`BuildsCombo=false`）
-- 剣の振り: 録画済み `Swing#4`
+- 剣の振り: 録画済み `Swing#9`（1回の振りで Target 2・3 の2体に当たる。剣モデルの大きさ変更 e69c044 後に `Swing#4` から変更）
 - 斬撃エフェクト: E-1 / E-2 の実行時プール
 
 ### 操作

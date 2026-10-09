@@ -24,8 +24,7 @@ public static class SwordMotionFoundationVerification
     private static readonly List<string> Evidence = new List<string>();
     private static SwordMotionFoundationController _test;
     private static ControllerRecordingPlayer _player;
-    private static Transform _tip;
-    private static float _swingThreshold;
+    private static SwordSwingDetector _detector;
     private static string _outputDirectory;
     private static float _previousCaptureDeltaTime;
     private static bool _previousRunInBackground;
@@ -45,8 +44,9 @@ public static class SwordMotionFoundationVerification
             throw new InvalidOperationException("Sword motion foundation is not loaded.");
         _player = _test.Player;
         var sword = new SerializedObject(_test.Sword);
-        _tip = (Transform)sword.FindProperty("_bladeTip").objectReferenceValue;
-        _swingThreshold = sword.FindProperty("_swingSpeedThreshold").floatValue;
+        _detector = (SwordSwingDetector)sword.FindProperty("_swingDetector").objectReferenceValue;
+        if (_detector == null)
+            throw new InvalidOperationException("SwordWeapon has no SwordSwingDetector.");
         _originalRigPosition = _player.ReferenceFrame.position;
         _originalRigRotation = _player.ReferenceFrame.rotation;
         _previousCaptureDeltaTime = Time.captureDeltaTime;
@@ -59,6 +59,7 @@ public static class SwordMotionFoundationVerification
         Result = "Running";
         _probe = null;
         _player.FrameApplied += OnFrameApplied;
+        _detector.OnSwingStarted += OnSwingStarted;
         Steps.Push(Verify());
         EditorApplication.update += Tick;
     }
@@ -94,6 +95,8 @@ public static class SwordMotionFoundationVerification
         Time.captureDeltaTime = _previousCaptureDeltaTime;
         Application.runInBackground = _previousRunInBackground;
         _probe = null;
+        if (_detector != null)
+            _detector.OnSwingStarted -= OnSwingStarted;
         if (_player != null)
         {
             _player.FrameApplied -= OnFrameApplied;
@@ -161,10 +164,9 @@ public static class SwordMotionFoundationVerification
         public int LastIndex = -1;
         public int PlayingFrames;
         public int ApproachFrames;
-        public float ApproachPeakSwing;
+        public int ApproachSwingStarts;
         public int Rises;
         public bool PreviousHeld;
-        public Vector3 PreviousTip;
         public float PreviousTime;
         public int CaptureAtFrame = -1;
         public string CapturePath;
@@ -178,7 +180,6 @@ public static class SwordMotionFoundationVerification
         {
             Label = label,
             CheckInput = _player.IsInputAvailable("RightTriggerHeld"),
-            PreviousTip = _tip.position,
         };
         return _probe;
     }
@@ -201,17 +202,11 @@ public static class SwordMotionFoundationVerification
 
     private static void ObserveFrame(Probe probe, ControllerRecordingPlayer player)
     {
-        Vector3 tip = _tip.position;
-        Vector3 direction = tip - probe.PreviousTip;
-        probe.PreviousTip = tip;
-
         switch (player.State)
         {
             case ControllerRecordingPlayer.PlaybackState.Approaching:
-                // SwordWeapon と同じ speed·dot(dir, tip.forward)。寄せで振り判定が出ないこと。
-                float swing = direction.magnitude / Time.deltaTime * Vector3.Dot(direction.normalized, _tip.forward);
+                // 寄せで振り判定が出ないことは OnSwingStarted で見る。
                 probe.ApproachFrames++;
-                probe.ApproachPeakSwing = Mathf.Max(probe.ApproachPeakSwing, swing);
                 if (probe.CheckInput)
                     Require(!ReadInput("RightTriggerHeld"), $"{probe.Label} trigger off while approaching");
                 break;
@@ -259,12 +254,19 @@ public static class SwordMotionFoundationVerification
         }
     }
 
+    // 振り判定は SwordSwingDetector の結果をそのまま使う（判定式を複製しない）。
+    private static void OnSwingStarted(SwordSwing swing)
+    {
+        if (_probe != null && _player.State == ControllerRecordingPlayer.PlaybackState.Approaching)
+            _probe.ApproachSwingStarts++;
+    }
+
     private static void RequireProbe(Probe probe)
     {
         Require(probe.Failure == null, probe.Failure ?? string.Empty);
         Require(
-            probe.ApproachPeakSwing < _swingThreshold,
-            $"{probe.Label} approach swing {probe.ApproachPeakSwing:F2} >= {_swingThreshold}"
+            probe.ApproachSwingStarts == 0,
+            $"{probe.Label} swing started {probe.ApproachSwingStarts} time(s) while approaching"
         );
     }
 
@@ -343,7 +345,7 @@ public static class SwordMotionFoundationVerification
                 Require(probe.Rises >= 1, segment.Label + " trigger rise");
             Record(
                 $"{segment.Label} samples={probe.FirstIndex}..{probe.LastIndex} frames={probe.PlayingFrames} "
-                    + $"approach={probe.ApproachFrames}f peakSwing={probe.ApproachPeakSwing:F2} rises={probe.Rises}"
+                    + $"approach={probe.ApproachFrames}f approachSwings={probe.ApproachSwingStarts} rises={probe.Rises}"
             );
         }
 
@@ -368,7 +370,7 @@ public static class SwordMotionFoundationVerification
         _player.Release();
         yield return NextFrame();
         _player.ReferenceFrame.SetPositionAndRotation(_originalRigPosition, _originalRigRotation);
-        Record($"moved rig follow frames={moved.PlayingFrames} approach={moved.ApproachFrames}f peakSwing={moved.ApproachPeakSwing:F2}");
+        Record($"moved rig follow frames={moved.PlayingFrames} approach={moved.ApproachFrames}f approachSwings={moved.ApproachSwingStarts}");
 
         // 4. 再生 / 解除 / 無効化・再有効化 / ループ を繰り返しても増殖しない
         _player.PlaybackSpeed = 4f;

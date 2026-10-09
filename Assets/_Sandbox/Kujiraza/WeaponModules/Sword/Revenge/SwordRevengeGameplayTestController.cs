@@ -14,6 +14,9 @@ using UnityEngine;
 /// </summary>
 public sealed class SwordRevengeGameplayTestController : MonoBehaviour
 {
+    // 1回の振りで敵2体に当たる録画区間（Swing#9: Target 2, 3）。同じ振りでの回復後命中の確認に必要。
+    private const int VerificationSwingIndex = 8;
+
     [SerializeField] private UpgradeData _upgrade;
     [SerializeField] private UpgradeData _drain;
     [SerializeField] private UpgradeCatalog _catalog;
@@ -469,8 +472,9 @@ public sealed class SwordRevengeGameplayTestController : MonoBehaviour
         _player.Release();
         ResetTargets();
         yield return new WaitForSeconds(0.3f);
-        Require(_player.SwingSegments.Count >= 4, "recorded Swing#4 available");
-        _player.PlaySegment(RecordingSegmentKind.Swing, 3);
+        Require(_player.SwingSegments.Count > VerificationSwingIndex,
+            $"recorded Swing#{VerificationSwingIndex + 1} available");
+        _player.PlaySegment(RecordingSegmentKind.Swing, VerificationSwingIndex);
         float deadline = Time.realtimeSinceStartup + 30f;
         while (_player.State != ControllerRecordingPlayer.PlaybackState.Holding)
         {
