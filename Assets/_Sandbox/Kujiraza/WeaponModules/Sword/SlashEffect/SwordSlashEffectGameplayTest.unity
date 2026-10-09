@@ -1025,6 +1025,7 @@ MonoBehaviour:
   _targetName: Target 4
   _maxHp: 100000
   _buildsCombo: 1
+  _isObstacle: 0
   _renderer: {fileID: 1056445231}
   _statusText: {fileID: 2061189377}
 --- !u!65 &616097109
@@ -1098,6 +1099,7 @@ MonoBehaviour:
   _targetName: Target 1
   _maxHp: 100000
   _buildsCombo: 1
+  _isObstacle: 0
   _renderer: {fileID: 316791439}
   _statusText: {fileID: 478024257}
 --- !u!65 &636407266
@@ -1531,6 +1533,7 @@ MonoBehaviour:
   _targetName: Target 5
   _maxHp: 100000
   _buildsCombo: 1
+  _isObstacle: 0
   _renderer: {fileID: 768009117}
   _statusText: {fileID: 364526500}
 --- !u!65 &853724491
@@ -1798,6 +1801,7 @@ MonoBehaviour:
   _targetName: Target 3
   _maxHp: 100000
   _buildsCombo: 1
+  _isObstacle: 0
   _renderer: {fileID: 552108103}
   _statusText: {fileID: 1369090}
 --- !u!65 &1593286161
@@ -1871,6 +1875,7 @@ MonoBehaviour:
   _targetName: Target 6 (Obstacle)
   _maxHp: 100000
   _buildsCombo: 0
+  _isObstacle: 1
   _renderer: {fileID: 2038225133}
   _statusText: {fileID: 473206274}
 --- !u!65 &1734734484
@@ -2333,6 +2338,7 @@ MonoBehaviour:
   _targetName: Target 2
   _maxHp: 100000
   _buildsCombo: 1
+  _isObstacle: 0
   _renderer: {fileID: 437630373}
   _statusText: {fileID: 1032221433}
 --- !u!65 &2124149775
