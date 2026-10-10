@@ -42,6 +42,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0953fc45f062466b961431faef91e8e0, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::E6LacerationEffect
-  slashShader: {fileID: 4800000, guid: 3218869676f34a70ae98c1649e9e831b, type: 3}
+  _shader: {fileID: 4800000, guid: 3218869676f34a70ae98c1649e9e831b, type: 3}
+  _duration: 0.8
+  _size: 0.7
