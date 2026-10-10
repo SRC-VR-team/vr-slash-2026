@@ -122,6 +122,7 @@ public static class RevengeModuleSceneBuilder
                 data.FindProperty("_targetName").stringValue = sourceData.FindProperty("_targetName").stringValue;
                 data.FindProperty("_maxHp").floatValue = sourceData.FindProperty("_maxHp").floatValue;
                 data.FindProperty("_buildsCombo").boolValue = sourceData.FindProperty("_buildsCombo").boolValue;
+                data.FindProperty("_isObstacle").boolValue = sourceData.FindProperty("_isObstacle").boolValue;
                 data.ApplyModifiedProperties();
             }
             Camera camera = scene.GetRootGameObjects()

@@ -206,6 +206,13 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
 
     private void HandleHitLanded(SwordHit hit)
     {
+        // 裂傷の成功など、モジュール側の演出に置き換わる命中では E-1/E-2 を出さない。
+        if (ReplacedByModule(hit.Target))
+        {
+            EffectReplaced?.Invoke(hit);
+            return;
+        }
+
         if (_instances == null || _instances.Length == 0)
             return;
 
@@ -281,6 +288,24 @@ public sealed class SwordSlashEffectPlayer : MonoBehaviour
 
     /// <summary>命中した標的へE-2を配置した直後に通知する。</summary>
     public event Action<SwordHit, EnhancedSlashEffect> EnhancedEffectPlayed;
+
+    /// <summary>モジュール側の演出に置き換えたため、斬撃エフェクトを出さなかった命中を通知する。</summary>
+    public event Action<SwordHit> EffectReplaced;
+
+    private bool ReplacedByModule(IDamageable target)
+    {
+        if (_swordWeapon == null || _swordWeapon.Modules == null)
+            return false;
+
+        for (int i = 0; i < _swordWeapon.Modules.Count; i++)
+        {
+            if (_swordWeapon.Modules[i] is ISlashEffectReplacer replacer
+                && replacer.ReplacesSlashEffect(target))
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>親（船側）の子にして、船が進んでも弧が取り残されないようにする。</summary>
     private void EnsureInstancesParented()
