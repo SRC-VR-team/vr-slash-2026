@@ -7,6 +7,7 @@ public enum DamageType
     Sword,
     EnemyMelee,
     Obstacle,
+    Explosion,
 }
 
 /// <summary>1回の被ダメージを表す値。使うときに new する。</summary>
