@@ -55,7 +55,8 @@ public sealed class EnemySpawner : MonoBehaviour
 
     private void HandleChangePhase(GamePhase prev, GamePhase next)
     {
-        if (next != GamePhase.InStage)
+        // ★GameOver の間は敵を残して動かし続ける。ノイズが視界を覆い尽くした後の Title で消す（#188）。
+        if (next != GamePhase.InStage && next != GamePhase.GameOver)
         {
             DespawnAll();
         }

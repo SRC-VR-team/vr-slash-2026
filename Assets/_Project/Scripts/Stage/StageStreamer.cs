@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -60,21 +61,33 @@ public sealed class StageStreamer : MonoBehaviour
     /// </summary>
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        // 走行が終わった時点で破棄する。この2つは仮想世界が隠れているフェーズなので、
-        // 消えるところがプレイヤーに見えない。
-        //   Passthrough … 現実が見えている（#56）
-        //   GameOver    … 暗転演出の裏（#47 の ScreenFader）
-        if (next == GamePhase.Passthrough || next == GamePhase.GameOver)
+        // Passthrough は現実が見えている（#56）ので、入った時点で破棄しても見えない。
+        if (next == GamePhase.Passthrough)
         {
             Clear();
             return;
         }
 
-        // Title で組み直す。Dock に居る間もステージが見えている状態になる。
         if (next == GamePhase.Title)
         {
+            // ★GameOver の間はノイズが視界を覆っていく途中なので、ステージを残しておく（#188）。
+            //   覆い尽くした後の Title で破棄し、★作り直しは次のフレームに回す（上の理由）。
+            if (prev == GamePhase.GameOver)
+            {
+                Clear();
+                StartCoroutine(BuildInitialNextFrame());
+                return;
+            }
+
+            // Title で組み直す。Dock に居る間もステージが見えている状態になる。
             BuildInitial();
         }
+    }
+
+    private IEnumerator BuildInitialNextFrame()
+    {
+        yield return null;
+        BuildInitial();
     }
 
     /// <summary>
