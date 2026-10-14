@@ -204,6 +204,11 @@ public interface IWeaponModule
     void OnHit(in HitContext ctx) { }
 }
 
+public interface IWeaponBaseDamageOverride
+{
+    void OverrideBaseDamage(ref float damage);
+}
+
 /// <summary>射撃結果に合わせて再生するレーザー演出。</summary>
 public interface ILaserShotEffect
 {
