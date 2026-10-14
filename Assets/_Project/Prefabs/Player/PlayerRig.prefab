@@ -1243,6 +1243,7 @@ GameObject:
   - component: {fileID: 3258374086893957463}
   - component: {fileID: 1580593208203909409}
   - component: {fileID: 5878606102797349982}
+  - component: {fileID: 6188120457231940217}
   m_Layer: 8
   m_Name: PlayerRig
   m_TagString: Player
@@ -2291,3 +2292,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OverHeatUIFollower
   _muzzle: {fileID: 5639410068302564564}
   _trigger: {fileID: 6816438206700648577}
+--- !u!114 &6188120457231940217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e728acf01a5848eb93778709632c4a7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenNoiseEffect
+  _shader: {fileID: 4800000, guid: 82b3571acda84a488ec59825f12b7fa7, type: 3}
+  _camera: {fileID: 0}
+  _distance: 0.5
+  _size: 4
+  _hitIntensityAtFullHp: 0.15
+  _hitIntensityAtLowHp: 0.6
+  _hitSecondsAtFullHp: 0.3
+  _hitSecondsAtLowHp: 0.6
+  _gameOverRampSeconds: 2.5
+  _monochrome: 1
+  _returnHoldSeconds: 0.3
+  _returnFadeSeconds: 0.8
