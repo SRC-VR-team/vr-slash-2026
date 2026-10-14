@@ -143,6 +143,13 @@ public sealed class SwordWeapon : MonoBehaviour
         _swingDamage = _damage;
         foreach (IWeaponModule module in Modules)
         {
+            if (module is IWeaponBaseDamageOverride damageOverride)
+            {
+                damageOverride.OverrideBaseDamage(ref _swingDamage);
+            }
+        }
+        foreach (IWeaponModule module in Modules)
+        {
             module.ModifyDamage(ref _swingDamage);
         }
 

@@ -1243,6 +1243,7 @@ GameObject:
   - component: {fileID: 3258374086893957463}
   - component: {fileID: 1580593208203909409}
   - component: {fileID: 5878606102797349982}
+  - component: {fileID: 5616772000395828467}
   m_Layer: 8
   m_Name: PlayerRig
   m_TagString: Player
@@ -1382,6 +1383,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LacerationEffectPlayer
   _lacerationEffectPrefab: {fileID: 11400000, guid: c183f7f29ce44350adffb885bbef4a28, type: 3}
   _instanceCount: 4
+--- !u!114 &5616772000395828467
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9271628b17e36844b183ced2f8869e9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SwordExplosionEffectPlayer
+  _explosionEffectPrefab: {fileID: 3780317853379114863, guid: e5e50000000000000000000000000013, type: 3}
 --- !u!1 &8559628193823139521
 GameObject:
   m_ObjectHideFlags: 0
