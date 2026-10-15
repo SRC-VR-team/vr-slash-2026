@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 733633055293153047}
   - component: {fileID: 4823019573648120931}
+  - component: {fileID: 7391845203316420017}
+  - component: {fileID: 2958410736519833664}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -52,3 +54,31 @@ MonoBehaviour:
   _openCutoff: 20000
   _stepSeconds: 0.5
   _scheduleLeadSeconds: 0.1
+--- !u!114 &7391845203316420017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256922370188649644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 783527e110a44c6f9e99c0f0a1965910, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SePlayer
+  _catalog: []
+  _output: {fileID: 0}
+  _voiceCount: 20
+--- !u!114 &2958410736519833664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256922370188649644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62ca0911d2f145b390933405bc576131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeEventBridge
+  _player: {fileID: 7391845203316420017}

@@ -105,6 +105,9 @@ public sealed class VrPointer : MonoBehaviour
                     if (IsAlive(_pointed))
                     {
                         _pointed.OnPointerSelect();
+
+                        // ★全部のボタンがここを通るので、決定音はここ1か所で鳴らす。
+                        GameManager.Instance?.RequestSe(SeId.UiSelect);
                     }
                 }
                 DrawBeam(hit.point);
@@ -135,6 +138,9 @@ public sealed class VrPointer : MonoBehaviour
         if (IsAlive(target))
         {
             _pointed.OnPointerEnter();
+
+            // 別のボタンに乗った瞬間だけ鳴る（同じボタンの上では _pointed == target で上に抜ける）。
+            GameManager.Instance?.RequestSe(SeId.UiHover);
         }
     }
 

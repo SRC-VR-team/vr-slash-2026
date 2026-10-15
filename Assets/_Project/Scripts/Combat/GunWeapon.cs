@@ -577,6 +577,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         // 見た目は着弾した弾だけに流す。ミスや実体なし（IDamageable が無い）では何も再生しない。
         PlayChainSegment(s.Origin, firstHit.point);
+        GameManager.Instance?.RequestSe(SeId.Lightning, firstHit.point);
 
         int chainCount = Mathf.Max(0, s.ChainCount);
         if (chainCount == 0)
@@ -750,6 +751,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _activeHomingProjectiles.Add(projectile);
         projectile.gameObject.SetActive(true);
         PlayHomingLaserEffect(projectile);
+        GameManager.Instance?.RequestSe(SeId.HomingLaunch, s.Origin);
     }
 
     /// <summary>ホーミング弾に軌跡エフェクトを付けて再生する。先端は弾の位置に追従する。</summary>
@@ -990,6 +992,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         Vector3 impactNormal = normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up;
 
         PlayExplosionEffect(point, spec.ExplosionRadius);
+        GameManager.Instance?.RequestSe(SeId.Explosion, point);
         _explosionTargets.Clear();
         _explosionTargetHits.Clear();
         if (directTarget != null)
@@ -1156,6 +1159,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         {
             _shotEffect.Play(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
             _shotEffectPlaying = true;
+
+            // レーザーは撃っている間ずっと鳴らす。止めるのは StopShotEffect。
+            GameManager.Instance?.RequestSeLoop(SeId.Laser, this, _muzzle);
         }
         else
         {
@@ -1276,6 +1282,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void StopShotEffect()
     {
+        // ★毎フレーム呼ばれるので、鳴らしていたときだけ止める依頼を出す。
+        if (_shotEffectPlaying)
+        {
+            GameManager.Instance?.StopSeLoop(SeId.Laser, this);
+        }
+
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
     }
@@ -1499,6 +1511,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (target.BuildsCombo && UsesHitEffect(shotKind))
         {
             SpawnHitEffect((target as Component)?.transform, point, normal);
+            GameManager.Instance?.RequestSe(SeId.GunHit, point);
         }
     }
 
