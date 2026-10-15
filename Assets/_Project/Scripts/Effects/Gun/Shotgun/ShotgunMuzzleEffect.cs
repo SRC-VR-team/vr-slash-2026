@@ -101,7 +101,9 @@ public sealed class ShotgunMuzzleEffect : MonoBehaviour, IPlayableEffect
 
         for (int i = 0; i < renderers.Count; i++)
         {
-            renderers[i].transform.localScale = Vector3.one * _size;
+            // 火花は少し小さくし、遠くへ広がる前に消す。
+            float fadeProgress = i == 3 ? Mathf.Clamp01(progress * 3.6f) : progress;
+            renderers[i].transform.localScale = Vector3.one * (_size * (i == 3 ? 0.7f : 1f));
             renderers[i].transform.localRotation = Quaternion.AngleAxis(shotIndex * 137.508f, Vector3.forward);
             Color color = i switch
             {
@@ -112,7 +114,7 @@ public sealed class ShotgunMuzzleEffect : MonoBehaviour, IPlayableEffect
             };
             float end = i switch { 0 => 0.65f, 1 => 0.3f, 2 => 0.8f, _ => 1f };
             float decay = i == 3 ? 0.3f : 0.06f;
-            color.a *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(decay, end, progress));
+            color.a *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(decay, end, fadeProgress));
             if (i == 0) color.a *= 0.42f;
             if (i == 1) color.a *= 0.72f;
             propertyBlock.SetColor(BaseColorId, color);
