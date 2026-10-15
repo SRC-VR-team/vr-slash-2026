@@ -6,8 +6,15 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
 {
     private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
     private RaycastHit[] _hitBuffer = new RaycastHit[16];
+
     [SerializeField]
     private ChargeSlashEffect _slashEffect;
+
+    [Tooltip(
+        "当たり判定の、面の法線方向の厚み（振りの面での広がりに対する割合）。\n三日月は振った面に沿って薄いので、判定も同じ向きに薄くする"
+    )]
+    [SerializeField, Range(0.01f, 1f)]
+    private float _thicknessRatio = 0.2f;
 
     private Vector3 _direction;
     private Vector3 _damageNormal;
@@ -27,14 +34,12 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
         float distance,
         float speed,
         float radius,
-        LayerMask damageableMask)
+        LayerMask damageableMask
+    )
     {
-        _direction = direction.sqrMagnitude > 0.000001f
-            ? direction.normalized
-            : transform.forward;
-        _damageNormal = cutPlaneNormal.sqrMagnitude > 0.000001f
-            ? cutPlaneNormal.normalized
-            : -_direction;
+        _direction = direction.sqrMagnitude > 0.000001f ? direction.normalized : transform.forward;
+        _damageNormal =
+            cutPlaneNormal.sqrMagnitude > 0.000001f ? cutPlaneNormal.normalized : -_direction;
         _damage = Mathf.Max(0f, damage);
         _distance = Mathf.Max(0f, distance);
         _speed = Mathf.Max(0f, speed);
@@ -68,19 +73,27 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
             Finish();
     }
 
+    /// <summary>
+    /// 進んだぶんだけ判定する。判定は三日月と同じ向きの薄い板：
+    /// 振りの面（ローカル X・Y。+Y が飛ぶ方向）には半径ぶん広げ、面の法線（ローカル Z）には薄くする。
+    /// ★向きは Launch の SlashRotation で決めた transform.rotation をそのまま使う。
+    /// </summary>
     private void HitAlongPath(float step)
     {
+        Vector3 halfExtents = new Vector3(_radius, _radius, _radius * _thicknessRatio);
         int count;
         while (true)
         {
-            count = Physics.SphereCastNonAlloc(
+            count = Physics.BoxCastNonAlloc(
                 transform.position,
-                _radius,
+                halfExtents,
                 _direction,
                 _hitBuffer,
+                transform.rotation,
                 step,
                 _damageableMask,
-                QueryTriggerInteraction.Collide);
+                QueryTriggerInteraction.Collide
+            );
             if (count < _hitBuffer.Length)
                 break;
 
@@ -98,11 +111,7 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
                 continue;
 
             Vector3 point = collider.ClosestPoint(transform.position);
-            target.TakeDamage(new DamageInfo(
-                _damage,
-                point,
-                _damageNormal,
-                DamageType.Sword));
+            target.TakeDamage(new DamageInfo(_damage, point, _damageNormal, DamageType.Sword));
             if (target.BuildsCombo)
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);
         }
@@ -114,7 +123,11 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
     /// エフェクトの軸（ローカル XY が振りの面、+Y が飛ぶ方向、+Z が面の法線）に合わせた向き。
     /// 面は刃が通った切断面を優先し、取れないときだけ振りの速度から作る。
     /// </summary>
-    private static Quaternion SlashRotation(Vector3 travelDirection, Vector3 swingDirection, Vector3 cutPlaneNormal)
+    private static Quaternion SlashRotation(
+        Vector3 travelDirection,
+        Vector3 swingDirection,
+        Vector3 cutPlaneNormal
+    )
     {
         Vector3 up = travelDirection.normalized;
         Vector3 normal = Vector3.ProjectOnPlane(cutPlaneNormal, up);

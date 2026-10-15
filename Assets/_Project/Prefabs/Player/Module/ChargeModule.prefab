@@ -57,6 +57,15 @@ MonoBehaviour:
   _damageableMask:
     serializedVersion: 2
     m_Bits: 64
+  _planeSampleTicks: 4
+  _rollOffsetDegrees: 0
+  _axisSnapBlend: 0
+  _spawnTipBlend: 0
+  _spawnDistance: 2.5
+  _spawnOffset: {x: 0, y: 0, z: 0}
+  _fireOnSwingEnd: 1
+  _maxPitchDegrees: 0
+  _minAimDistance: 0.1
 --- !u!1001 &9093718314160515079
 PrefabInstance:
   m_ObjectHideFlags: 0
