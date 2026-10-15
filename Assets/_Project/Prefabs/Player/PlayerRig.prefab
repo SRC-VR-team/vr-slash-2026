@@ -1384,6 +1384,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LacerationEffectPlayer
   _lacerationEffectPrefab: {fileID: 11400000, guid: c183f7f29ce44350adffb885bbef4a28, type: 3}
   _instanceCount: 4
+--- !u!114 &6188120457231940217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497837086141617092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e728acf01a5848eb93778709632c4a7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenNoiseEffect
+  _shader: {fileID: 4800000, guid: 82b3571acda84a488ec59825f12b7fa7, type: 3}
+  _camera: {fileID: 0}
+  _distance: 0.5
+  _size: 4
+  _hitIntensityAtFullHp: 0.15
+  _hitIntensityAtLowHp: 0.6
+  _hitSecondsAtFullHp: 0.3
+  _hitSecondsAtLowHp: 0.6
+  _gameOverRampSeconds: 2.5
+  _monochrome: 1
+  _returnHoldSeconds: 0.3
+  _returnFadeSeconds: 0.8
 --- !u!114 &5616772000395828467
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2278,6 +2302,7 @@ MonoBehaviour:
   _muzzleEffectPrefab: {fileID: 11400000, guid: 756c24b7e2c04be8a3f3448316ce5eed, type: 3}
   _homingLaserEffectPrefab: {fileID: 4350661958084344574, guid: 1449fbbdb753dbc48b68619244e50d72, type: 3}
   _shotgunMuzzleEffectPrefab: {fileID: 11400000, guid: ac91a358933e482eae5834cbc2a250e4, type: 3}
+  _shotgunTracerEffectPrefab: {fileID: 8396470380212404237, guid: 47cae1ce6e3d64449b4e500065b48094, type: 3}
   _hitEffectPrefab: {fileID: 4498033895631000930, guid: 0225b3a0dfba31043b60a5b6db9941ad, type: 3}
   _stats:
     Damage: 10
@@ -2306,27 +2331,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OverHeatUIFollower
   _muzzle: {fileID: 5639410068302564564}
   _trigger: {fileID: 6816438206700648577}
---- !u!114 &6188120457231940217
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8497837086141617092}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e728acf01a5848eb93778709632c4a7f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ScreenNoiseEffect
-  _shader: {fileID: 4800000, guid: 82b3571acda84a488ec59825f12b7fa7, type: 3}
-  _camera: {fileID: 0}
-  _distance: 0.5
-  _size: 4
-  _hitIntensityAtFullHp: 0.15
-  _hitIntensityAtLowHp: 0.6
-  _hitSecondsAtFullHp: 0.3
-  _hitSecondsAtLowHp: 0.6
-  _gameOverRampSeconds: 2.5
-  _monochrome: 1
-  _returnHoldSeconds: 0.3
-  _returnFadeSeconds: 0.8

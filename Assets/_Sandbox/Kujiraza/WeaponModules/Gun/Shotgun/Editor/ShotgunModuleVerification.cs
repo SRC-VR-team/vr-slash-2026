@@ -423,6 +423,7 @@ public static class ShotgunModuleVerification
         Reset();
         yield return FireAndObserveE9();
         Check("eight pellets / per-pellet damage, combo, and OnHit", 8, 160f, 8, 8);
+        yield return ShotgunTracerVerification.Verify(_test, _target, _probe, Record);
         Require(Resources.FindObjectsOfTypeAll<ShotgunMuzzleEffect>().Count(
             effect => effect != null && effect.gameObject.hideFlags == HideFlags.HideAndDontSave) == 1,
             "shotgun uses one E-9 effect instance");
@@ -589,6 +590,9 @@ public static class ShotgunModuleVerification
         Require(shotgunEffects.Length == 1 && shotgunEffects[0].IsPlaying
             && laserEffects.Length == 1 && laserEffects[0].IsPlaying,
             "E-9 and E-7 play independently on the same combined shot");
+        Require(Resources.FindObjectsOfTypeAll<ShotgunTracerEffect>().Count(
+            effect => effect != null && effect.IsPlaying) == 8,
+            "#210 shotgun traces coexist with the laser");
         Touch(TouchPhase.Ended);
         yield return Wait(0.3f);
         Require(_target.HitCount == 9 && Mathf.Abs(_target.DamageSum - 190f) < 0.01f,
@@ -601,7 +605,14 @@ public static class ShotgunModuleVerification
             "combined shot does not grow muzzle-effect instances");
         Record("shotgun + laser " + _test.Snapshot());
 
+        Touch(TouchPhase.Began);
+        yield return Wait(0.03f);
+        Require(Resources.FindObjectsOfTypeAll<ShotgunTracerEffect>().Any(
+            effect => effect != null && effect.IsPlaying), "#210 traces are playing before phase change");
         _test.ReturnToTitle();
+        Touch(TouchPhase.Ended);
+        Require(Resources.FindObjectsOfTypeAll<ShotgunTracerEffect>().All(
+            effect => effect == null || !effect.IsPlaying), "#210 phase change immediately stops traces");
         Require(_host.Modules.Count == 0, "Title transition clears installed modules");
         GameManager.Instance.RequestStartGame();
         yield return Wait(0.05f);

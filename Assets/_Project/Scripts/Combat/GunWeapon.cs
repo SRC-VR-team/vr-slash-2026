@@ -48,6 +48,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private ShotgunMuzzleEffect _shotgunMuzzleEffectPrefab;
 
+    [Tooltip("ショットガンの実弾道。未設定でも命中判定は行う")]
+    [SerializeField]
+    private ShotgunTracerEffect _shotgunTracerEffectPrefab;
+
     [Tooltip(
         "敵被弾エフェクト（E-4）の Prefab。爆発・雷撃以外の命中で再生する。未設定なら演出だけスキップし、ダメージはそのまま通す"
     )]
@@ -103,6 +107,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _reportedMissingHomingProjectilePrefab;
     private bool _reportedMissingHomingLaserPrefab;
     private bool _reportedMissingShotgunMuzzlePrefab;
+    private bool _reportedMissingShotgunTracerPrefab;
     private bool _reportedMissingHitEffectPrefab;
 
     // Lightning 用の既定値。ShotSpec の調整値が 0（未設定）のときだけ使う。
@@ -131,6 +136,11 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private ChainLightningEffect _chainLightning;
     private GunMuzzleEffect _muzzleEffect;
     private ShotgunMuzzleEffect _shotgunMuzzleEffect;
+
+    // 通常は8本を再利用する。極端な連射でも生成数を制限し、古い線から再利用する。
+    private const int MaxShotgunTracerEffects = 64;
+    private readonly List<ShotgunTracerEffect> _shotgunTracerEffects = new List<ShotgunTracerEffect>();
+    private int _nextShotgunTracerEffect;
 
     private Collider[] _explosionOverlap = new Collider[16];
     private readonly HashSet<IDamageable> _explosionTargets = new HashSet<IDamageable>();
@@ -215,6 +225,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyMuzzleEffect();
         DestroyExplosionEffects();
         DestroyHitEffects();
+        DestroyShotgunTracerEffects();
         ClearExplosiveProjectiles();
         DestroyHomingProjectiles();
         DestroyHomingLaserEffects();
@@ -230,6 +241,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         DestroyShotEffect();
         DestroyChainLightning();
         DestroyMuzzleEffect();
+        DestroyShotgunTracerEffects();
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
@@ -242,6 +254,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             StopMuzzleEffect();
             StopExplosionEffects();
             StopHitEffects();
+            StopShotgunTracerEffects();
             ClearExplosiveProjectiles();
             ClearHomingProjectiles();
             StopHomingLaserEffects();
@@ -501,11 +514,68 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             Vector3 radial = right * Mathf.Cos(azimuth) + up * Mathf.Sin(azimuth);
             Vector3 direction = (forward * cosine + radial * sine).normalized;
 
+            Vector3 endpoint = s.Origin + direction * range;
             if (Physics.Raycast(s.Origin, direction, out RaycastHit hit, range, _damageableMask))
             {
+                endpoint = hit.point;
                 ApplyHit(in hit, s.Damage, s.Kind);
             }
+            PlayShotgunTracer(s.Origin, endpoint);
         }
+    }
+
+    private void PlayShotgunTracer(Vector3 origin, Vector3 endpoint)
+    {
+        if (_shotgunTracerEffectPrefab == null)
+        {
+            if (!_reportedMissingShotgunTracerPrefab)
+            {
+                _reportedMissingShotgunTracerPrefab = true;
+                Debug.LogError("[GunWeapon] _shotgunTracerEffectPrefab が未設定です。弾道表示を省略します。", this);
+            }
+            return;
+        }
+
+        ShotgunTracerEffect effect = null;
+        foreach (ShotgunTracerEffect candidate in _shotgunTracerEffects)
+        {
+            if (candidate != null && !candidate.IsPlaying)
+            {
+                effect = candidate;
+                break;
+            }
+        }
+        if (effect == null && _shotgunTracerEffects.Count < MaxShotgunTracerEffects)
+        {
+            effect = Instantiate(_shotgunTracerEffectPrefab);
+            effect.gameObject.name = $"Shotgun Tracer Effect ({_shotgunTracerEffects.Count})";
+            effect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            _shotgunTracerEffects.Add(effect);
+        }
+        else if (effect == null)
+        {
+            effect = _shotgunTracerEffects[_nextShotgunTracerEffect];
+            _nextShotgunTracerEffect = (_nextShotgunTracerEffect + 1) % MaxShotgunTracerEffects;
+        }
+
+        effect.transform.SetPositionAndRotation(origin, Quaternion.identity);
+        effect.Play(origin, endpoint);
+    }
+
+    private void StopShotgunTracerEffects()
+    {
+        foreach (ShotgunTracerEffect effect in _shotgunTracerEffects)
+            if (effect != null)
+                effect.Stop();
+    }
+
+    private void DestroyShotgunTracerEffects()
+    {
+        foreach (ShotgunTracerEffect effect in _shotgunTracerEffects)
+            if (effect != null)
+                Destroy(effect.gameObject);
+        _shotgunTracerEffects.Clear();
+        _nextShotgunTracerEffect = 0;
     }
 
     /// <summary>貫通弾。1回の射撃またはダメージTickで、手前から最大PierceCount体にダメージを与える。</summary>
