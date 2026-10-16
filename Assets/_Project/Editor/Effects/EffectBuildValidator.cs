@@ -28,6 +28,8 @@ public sealed class EffectBuildValidator : IPreprocessBuildWithReport
         "Assets/_Project/Prefabs/Effects/Gun/GunLaserEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/ChainLightningEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/GunMuzzleEffect.prefab",
+        "Assets/_Project/Prefabs/Effects/Slash/Charge/ChargeSlashEffect.prefab",
+        "Assets/_Project/Prefabs/Effects/Slash/Charge/SwordChargeEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/HomingLaserEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Gun/ShotgunMuzzleEffect.prefab",
         "Assets/_Project/Prefabs/Effects/Enemy/EnemySlashHitEffect.prefab",
