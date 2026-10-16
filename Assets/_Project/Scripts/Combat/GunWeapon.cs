@@ -390,9 +390,11 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         // ④ 基本射撃の代わりになる弾（ReplacesBasic）が1つも無ければ、基本射撃を足す（#49）
         bool hasPrimary = false;
         bool hasSpreadShot = false;
+        bool usesLaser = false;
         foreach (ShotSpec s in _shots)
         {
             hasSpreadShot |= s.Kind == ShotKind.Spread;
+            usesLaser |= s.UsesLaserEffect;
             if (s.ReplacesBasic)
             {
                 hasPrimary = true;
@@ -412,6 +414,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         PlayMuzzleEffect(hasSpreadShot);
+
+        // 発砲音。★レーザーは撃っている間ずっと鳴るループ音があるので重ねない
+        //   （レーザーは短い間隔で Tick するので、ここで鳴らすと連打音になる）。
+        if (!usesLaser)
+        {
+            GameManager.Instance?.RequestSe(SeId.GunFire, _muzzle.position);
+        }
 
         // ⑤ Kind に応じて実際に撃つ
         foreach (ShotSpec s in _shots)

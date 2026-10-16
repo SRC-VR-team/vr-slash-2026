@@ -27,6 +27,9 @@ public enum SeId
     SwordCharge = 10, // ループ（溜めている間）
     ChargedSlash = 11,
     DrainSuccess = 12,
+
+    // 戦闘の手応え（後から追加）
+    GunFire = 13,
 }
 
 /// <summary>SE の依頼1件。GameManager.OnSeRequested で SePlayer へ届く。</summary>
