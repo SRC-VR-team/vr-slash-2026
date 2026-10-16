@@ -2,21 +2,21 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-/// <summary>E-5 銃の爆発エフェクト。</summary>
+/// <summary>E-5 銃の爆発エフェクト。見た目の外縁を爆発の判定半径に合わせる。</summary>
 [DisallowMultipleComponent]
 public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
 {
     const int LayerCount = 5;
 
     [SerializeField, FormerlySerializedAs("effectShader")] private Shader _shader;
-    [SerializeField, Min(0.01f), FormerlySerializedAs("duration")] private float _duration = 0.68f;
+    [SerializeField, Min(0.01f), FormerlySerializedAs("duration")] private float _duration = 0.9f;
     [SerializeField, Min(0.01f), FormerlySerializedAs("radius")] private float _size = 0.42f;
     [SerializeField, Min(0f), FormerlySerializedAs("gravityMultiplier")] private float _gravityMultiplier = 0.15f;
-    [SerializeField, FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(1.5f, 0.08f, 0.002f, 0.26f);
-    [SerializeField, FormerlySerializedAs("fireColor")] private Color _fireColor = new Color(2.4f, 0.34f, 0.015f, 0.82f);
+    [SerializeField, FormerlySerializedAs("glowColor")] private Color _glowColor = new Color(1.5f, 0.42f, 0.06f, 0.26f);
+    [SerializeField, FormerlySerializedAs("fireColor")] private Color _fireColor = new Color(2.4f, 0.55f, 0.07f, 0.72f);
     [SerializeField, FormerlySerializedAs("coreColor")] private Color _coreColor = new Color(3.2f, 2.15f, 0.75f, 0.96f);
     [SerializeField, FormerlySerializedAs("sparkColor")] private Color _sparkColor = new Color(2.5f, 0.52f, 0.06f, 0.88f);
-    [SerializeField, FormerlySerializedAs("smokeColor")] private Color _smokeColor = new Color(0.14f, 0.11f, 0.08f, 0.16f);
+    [SerializeField, FormerlySerializedAs("smokeColor")] private Color _smokeColor = new Color(0.05f, 0.042f, 0.036f, 0.8f);
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ProgressId = Shader.PropertyToID("_Progress");
@@ -123,13 +123,10 @@ public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
         if (renderers.Count != LayerCount)
             return;
 
-        float currentRadius = PlaybackRadius;
-        float expansion = 1f - Mathf.Pow(1f - progress, 3f);
-        renderers[0].transform.localScale = Vector3.one * currentRadius * Mathf.Lerp(0.72f, 1.62f, expansion);
-        renderers[1].transform.localScale = Vector3.one * currentRadius * Mathf.Lerp(0.62f, 1.12f, expansion);
-        renderers[2].transform.localScale = Vector3.one * currentRadius * Mathf.Lerp(0.36f, 0.72f, expansion);
-        renderers[3].transform.localScale = Vector3.one * currentRadius;
-        renderers[4].transform.localScale = Vector3.one * currentRadius * Mathf.Lerp(0.44f, 1.48f, expansion);
+        // 各層のメッシュは判定半径 1 を基準に作り、層の拡大率に判定半径をそのまま使う。
+        Vector3 scale = Vector3.one * PlaybackRadius;
+        for (int i = 0; i < renderers.Count; i++)
+            renderers[i].transform.localScale = scale;
 
         SetLayerProperties(renderers[0], _glowColor, progress);
         SetLayerProperties(renderers[1], _fireColor, progress);
@@ -159,19 +156,17 @@ public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
 
         ClearGeneratedLayers();
         propertyBlock = new MaterialPropertyBlock();
-        var glow = CreateLayer("WarmGlow", CreateCrossMesh("WarmGlow", 0.5f), 0);
-        glow.transform.localRotation = Quaternion.Euler(0f, 8f, -7f);
-        renderers.Add(glow);
-        var fireball = CreateLayer("Fireball", CreateCrossMesh("Fireball", 0.5f), 1);
-        fireball.transform.localRotation = Quaternion.Euler(5f, -9f, 11f);
-        renderers.Add(fireball);
-        var hotCore = CreateLayer("HotCore", CreateCrossMesh("HotCore", 0.5f), 2);
-        hotCore.transform.localRotation = Quaternion.Euler(-4f, 6f, -5f);
-        renderers.Add(hotCore);
-        renderers.Add(CreateLayer("RadialSparks", CreateSparkMesh("RadialSparks", 22, 0.06f, 0.22f, 0.28f, 0.68f, 0.34f), 3));
-        var smoke = CreateLayer("SmokeResidue", CreateCrossMesh("SmokeResidue", 0.5f), 4);
-        smoke.transform.localRotation = Quaternion.Euler(7f, -5f, 8f);
-        renderers.Add(smoke);
+        // 煙以外は加算合成なので描画順に依存しない。煙だけ先に描いて背景を暗く沈める。
+        renderers.Add(CreateLayer("WarmGlow",
+            CreateBillboardMesh("WarmGlow", 1, 0.1f, 1.15f, 0f, 0f, 1f), 0));
+        renderers.Add(CreateLayer("FireballPuffs",
+            CreateBillboardMesh("FireballPuffs", 13, 0.47f, 0.26f, 0.06f, 0.5f, 1.8f), 1));
+        renderers.Add(CreateLayer("HotCore",
+            CreateBillboardMesh("HotCore", 1, 0.2f, 0.62f, 0f, 0f, 1f), 2));
+        renderers.Add(CreateLayer("RadialSparks",
+            CreateSparkMesh("RadialSparks", 72, 0.06f, 0.2f, 0.36f, 1f, 0.1f), 3));
+        renderers.Add(CreateLayer("SmokePuffs",
+            CreateBillboardMesh("SmokePuffs", 13, 1.37f, 0.28f, 0.12f, 0.48f, 1.8f), 4));
     }
 
     bool HasCreatedLayers()
@@ -254,60 +249,71 @@ public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
         }
     }
 
-    static Mesh CreateCrossMesh(string meshName, float radius)
+    /// <summary>
+    /// シェーダー側でカメラへ向けるビルボード群を作る。頂点位置は塊の中心だけを持ち、
+    /// 角の展開と移動はシェーダーで行う。距離と大きさは判定半径 1 を基準にした値。
+    /// </summary>
+    static Mesh CreateBillboardMesh(
+        string meshName,
+        int count,
+        float seedOffset,
+        float halfSize,
+        float startDistance,
+        float endDistance,
+        float growth)
     {
-        var vertices = new List<Vector3>(12);
-        var uv = new List<Vector2>(12);
-        var planeData = new List<Vector4>(12);
-        var triangles = new List<int>(18);
-        AddQuad(vertices, uv, planeData, triangles, Vector3.right, Vector3.up, radius, 0.02f, Vector3.forward);
-        AddQuad(vertices, uv, planeData, triangles, Vector3.right, Vector3.forward,
-            radius * 0.94f, -0.01f, Vector3.down);
-        AddQuad(vertices, uv, planeData, triangles, Vector3.up, Vector3.forward,
-            radius * 0.88f, 0.04f, Vector3.right);
+        var vertices = new List<Vector3>(count * 4);
+        var uv = new List<Vector2>(count * 4);
+        var motion = new List<Vector4>(count * 4);
+        var shape = new List<Vector4>(count * 4);
+        var triangles = new List<int>(count * 6);
+
+        for (int i = 0; i < count; i++)
+        {
+            float seed = i * 2.3999632f + seedOffset;
+            Vector3 direction = Vector3.zero;
+            float distanceScale = 1f;
+            float sizeScale = 1f;
+            if (count > 1)
+            {
+                float vertical = 1f - 2f * (i + 0.5f) / count;
+                float horizontal = Mathf.Sqrt(Mathf.Max(0f, 1f - vertical * vertical));
+                direction = new Vector3(Mathf.Cos(seed) * horizontal, vertical, Mathf.Sin(seed) * horizontal);
+                distanceScale = Mathf.Lerp(0.72f, 1.1f, Mathf.Abs(Mathf.Sin(seed * 1.37f)));
+                sizeScale = Mathf.Lerp(0.62f, 1.3f, Mathf.Abs(Mathf.Cos(seed * 0.83f)));
+            }
+
+            int first = vertices.Count;
+            var motionValue = new Vector4(direction.x, direction.y, direction.z, Mathf.Repeat(seed * 0.173f, 1f));
+            var shapeValue = new Vector4(
+                halfSize * sizeScale,
+                startDistance * distanceScale,
+                endDistance * distanceScale,
+                growth);
+            for (int corner = 0; corner < 4; corner++)
+            {
+                vertices.Add(direction * startDistance);
+                uv.Add(new Vector2(corner >= 2 ? 1f : 0f, corner == 1 || corner == 2 ? 1f : 0f));
+                motion.Add(motionValue);
+                shape.Add(shapeValue);
+            }
+            triangles.Add(first);
+            triangles.Add(first + 1);
+            triangles.Add(first + 2);
+            triangles.Add(first);
+            triangles.Add(first + 2);
+            triangles.Add(first + 3);
+        }
 
         var mesh = new Mesh { name = meshName };
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uv);
-        mesh.SetUVs(2, planeData);
+        mesh.SetUVs(1, motion);
+        mesh.SetUVs(2, shape);
         mesh.SetTriangles(triangles, 0);
-        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2.2f);
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 3.2f);
         mesh.UploadMeshData(true);
         return mesh;
-    }
-
-    static void AddQuad(
-        List<Vector3> vertices,
-        List<Vector2> uv,
-        List<Vector4> planeData,
-        List<int> triangles,
-        Vector3 axisA,
-        Vector3 axisB,
-        float radius,
-        float depth,
-        Vector3 planeNormal)
-    {
-        int first = vertices.Count;
-        Vector3 center = Vector3.forward * depth;
-        vertices.Add(center + (-axisA - axisB) * radius);
-        vertices.Add(center + (-axisA + axisB) * radius);
-        vertices.Add(center + (axisA + axisB) * radius);
-        vertices.Add(center + (axisA - axisB) * radius);
-        uv.Add(new Vector2(0f, 0f));
-        uv.Add(new Vector2(0f, 1f));
-        uv.Add(new Vector2(1f, 1f));
-        uv.Add(new Vector2(1f, 0f));
-        var normalData = new Vector4(planeNormal.x, planeNormal.y, planeNormal.z, 0f);
-        planeData.Add(normalData);
-        planeData.Add(normalData);
-        planeData.Add(normalData);
-        planeData.Add(normalData);
-        triangles.Add(first);
-        triangles.Add(first + 1);
-        triangles.Add(first + 2);
-        triangles.Add(first);
-        triangles.Add(first + 2);
-        triangles.Add(first + 3);
     }
 
     static Mesh CreateSparkMesh(
@@ -315,14 +321,15 @@ public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
         int count,
         float startMin,
         float startMax,
-        float travelMin,
-        float travelMax,
+        float reachMin,
+        float reachMax,
         float delayMax)
     {
-        var vertices = new List<Vector3>(count * 8);
-        var uv = new List<Vector2>(count * 8);
-        var motion = new List<Vector4>(count * 8);
-        var triangles = new List<int>(count * 12);
+        var vertices = new List<Vector3>(count * 4);
+        var uv = new List<Vector2>(count * 4);
+        var motion = new List<Vector4>(count * 4);
+        var shape = new List<Vector4>(count * 4);
+        var triangles = new List<int>(count * 6);
 
         for (int i = 0; i < count; i++)
         {
@@ -336,61 +343,40 @@ public sealed class GunExplosionEffect : MonoBehaviour, IPlayableEffect
                 Mathf.Sin(azimuth) * horizontal);
 
             float start = Mathf.Lerp(startMin, startMax, Mathf.Abs(Mathf.Sin(seed * 0.91f)));
-            float travel = Mathf.Lerp(travelMin, travelMax, Mathf.Abs(Mathf.Cos(seed * 1.19f)));
-            float width = Mathf.Lerp(0.006f, 0.017f, Mathf.Abs(Mathf.Sin(seed * 1.71f)));
+            // 大半は短く、一部だけ遠くまで飛ぶように偏らせる。
+            float reach = Mathf.Lerp(reachMin, reachMax, Mathf.Pow(Mathf.Abs(Mathf.Cos(seed * 1.19f)), 2.2f));
+            float width = Mathf.Lerp(0.007f, 0.015f, Mathf.Abs(Mathf.Sin(seed * 1.71f)));
             float delay = Mathf.Lerp(0f, delayMax, Mathf.Abs(Mathf.Cos(seed * 0.67f)));
-            Vector3 startPoint = direction * start;
-            Vector3 endPoint = startPoint + direction * (0.025f + travel * 0.16f);
-            Vector3 side = Vector3.Cross(direction, Vector3.up);
-            if (side.sqrMagnitude < 0.0001f)
-                side = Vector3.Cross(direction, Vector3.right);
-            side = side.normalized * width;
-            Vector3 secondSide = Vector3.Cross(direction, side).normalized * width * 0.42f;
-            Vector4 motionValue = new Vector4(direction.x * travel, direction.y * travel, direction.z * travel, delay);
+            float life = Mathf.Lerp(0.34f, 0.74f, Mathf.Abs(Mathf.Sin(seed * 2.33f)));
+            var motionValue = new Vector4(direction.x * reach, direction.y * reach, direction.z * reach, delay);
+            var shapeValue = new Vector4(width, life, Mathf.Repeat(seed * 0.173f, 1f), 0f);
 
-            AddSparkQuad(vertices, uv, motion, triangles, startPoint, endPoint, side * 0.46f, side * 0.86f, motionValue);
-            AddSparkQuad(vertices, uv, motion, triangles, startPoint, endPoint, secondSide * 0.46f, secondSide * 0.86f, motionValue);
+            // 頂点は開始点に置き、尾と先端の位置・カメラ向きの幅はシェーダーで展開する。
+            int first = vertices.Count;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                vertices.Add(direction * start);
+                uv.Add(new Vector2(corner >= 2 ? 1f : 0f, corner == 1 || corner == 2 ? 1f : 0f));
+                motion.Add(motionValue);
+                shape.Add(shapeValue);
+            }
+
+            triangles.Add(first);
+            triangles.Add(first + 1);
+            triangles.Add(first + 2);
+            triangles.Add(first);
+            triangles.Add(first + 2);
+            triangles.Add(first + 3);
         }
 
         var mesh = new Mesh { name = meshName };
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uv);
         mesh.SetUVs(1, motion);
+        mesh.SetUVs(2, shape);
         mesh.SetTriangles(triangles, 0);
-        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4.5f);
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 3.2f);
         mesh.UploadMeshData(true);
         return mesh;
-    }
-
-    static void AddSparkQuad(
-        List<Vector3> vertices,
-        List<Vector2> uv,
-        List<Vector4> motion,
-        List<int> triangles,
-        Vector3 start,
-        Vector3 end,
-        Vector3 startSide,
-        Vector3 endSide,
-        Vector4 motionValue)
-    {
-        int first = vertices.Count;
-        vertices.Add(start - startSide);
-        vertices.Add(start + startSide);
-        vertices.Add(end + endSide);
-        vertices.Add(end - endSide);
-        uv.Add(new Vector2(0f, 0f));
-        uv.Add(new Vector2(0f, 1f));
-        uv.Add(new Vector2(1f, 1f));
-        uv.Add(new Vector2(1f, 0f));
-        motion.Add(motionValue);
-        motion.Add(motionValue);
-        motion.Add(motionValue);
-        motion.Add(motionValue);
-        triangles.Add(first);
-        triangles.Add(first + 1);
-        triangles.Add(first + 2);
-        triangles.Add(first);
-        triangles.Add(first + 2);
-        triangles.Add(first + 3);
     }
 }
