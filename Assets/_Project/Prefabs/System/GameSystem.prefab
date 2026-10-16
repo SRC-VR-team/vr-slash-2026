@@ -332,7 +332,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4dc4b80420a7825361765219a2009376, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _clearedSeconds: 4
+  _clearedDwellSeconds: 1.5
+  _clearedMaxWaitSeconds: 60
   _gameOverSeconds: 3
   _levelSystem: {fileID: 7400000000000000003}
   _intermissionDwellSeconds: 2
