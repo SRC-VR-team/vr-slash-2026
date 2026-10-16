@@ -44,7 +44,7 @@ public sealed class SeData : ScriptableObject
     [Tooltip(
         "LoopStart で頼まれたときに繰り返すか。false なら1回鳴らして終わる（固定尺のチャージ音など）"
     )]
-    public bool loop = true;
+    public bool loop;
 
     public AudioClip PickClip()
     {
