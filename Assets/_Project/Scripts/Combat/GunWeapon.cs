@@ -415,11 +415,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         PlayMuzzleEffect(hasSpreadShot);
 
-        // 発砲音。★レーザーは撃っている間ずっと鳴るループ音があるので重ねない
+        // 発砲音。ショットガン装着時は基本の発砲音と置き換える（#88）。
+        // ★レーザーは撃っている間ずっと鳴るループ音があるので重ねない
         //   （レーザーは短い間隔で Tick するので、ここで鳴らすと連打音になる）。
         if (!usesLaser)
         {
-            GameManager.Instance?.RequestSe(SeId.GunFire, _muzzle.position);
+            SeId fireSe = hasSpreadShot ? SeId.ShotgunFire : SeId.GunFire;
+            GameManager.Instance?.RequestSe(fireSe, _muzzle.position);
         }
 
         // ⑤ Kind に応じて実際に撃つ

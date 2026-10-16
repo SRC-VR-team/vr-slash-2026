@@ -30,6 +30,7 @@ public enum SeId
 
     // 戦闘の手応え（後から追加）
     GunFire = 13,
+    ShotgunFire = 14, // ショットガン装着時は GunFire の代わりにこちら
 }
 
 /// <summary>SE の依頼1件。GameManager.OnSeRequested で SePlayer へ届く。</summary>
