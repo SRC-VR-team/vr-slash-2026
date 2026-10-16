@@ -140,6 +140,8 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
         bool charging = _input != null && _input.ChargeHeld;
         if (!charging)
         {
+            if (_wasCharging)
+                StopChargeSe();
             if (_wasCharging && _chargeEffect != null)
                 _chargeEffect.Stop();
             _chargeSeconds = 0f;
@@ -148,6 +150,11 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
         }
 
         float maximum = Mathf.Max(0.01f, _maximumChargeSeconds);
+        if (!_wasCharging)
+        {
+            // 溜めている間ずっと鳴らす。剣に付いていく（このモジュールは剣のソケットの子）。
+            GameManager.Instance?.RequestSeLoop(SeId.SwordCharge, this, transform);
+        }
         if (!_wasCharging && _chargeEffect != null)
             _chargeEffect.PlayCharge(maximum);
         _chargeSeconds = Mathf.Min(maximum, _chargeSeconds + Time.deltaTime);
@@ -165,6 +172,8 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
         if (_chargeEffect != null)
             _chargeEffect.PlayCompletion();
 
+        // 溜めを使い切ったので溜め音を止める（ボタンを押したままなら次の Update で溜め直しになる）。
+        StopChargeSe();
         _chargeSeconds = 0f;
         _wasCharging = false;
 
@@ -352,6 +361,13 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
             _projectileRadius,
             _damageableMask
         );
+
+        GameManager.Instance?.RequestSe(SeId.ChargedSlash, origin);
+    }
+
+    private void StopChargeSe()
+    {
+        GameManager.Instance?.StopSeLoop(SeId.SwordCharge, this);
     }
 
     /// <summary>
@@ -399,6 +415,9 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
 
     private void OnDisable()
     {
+        // SePlayer も持ち主が無効になったループを止めるが、止める依頼もはっきり出しておく。
+        if (_wasCharging)
+            StopChargeSe();
         _chargeSeconds = 0f;
         _wasCharging = false;
         _pendingStage = 0;
