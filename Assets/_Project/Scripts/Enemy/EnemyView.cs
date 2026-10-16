@@ -41,6 +41,7 @@ public sealed class EnemyView : MonoBehaviour
     // ★Animator のパラメータ名は文字列で毎回渡すとタイプミスに気づけないので ID にしておく。
     //   名前は EnemyGrunt.controller の Parameters と完全に一致していること。
     private static readonly int AttackTriggerId = Animator.StringToHash("Attack");
+    private static readonly int DeadTriggerId = Animator.StringToHash("Dead");
 
     // ★マテリアルそのものを書き換えると（_renderer.material）、敵1体ごとに
     //   マテリアルの複製が作られて増えていく。MaterialPropertyBlock なら複製されない。
@@ -90,6 +91,32 @@ public sealed class EnemyView : MonoBehaviour
         {
             Apply(ColorFor(state));
         }
+
+        if (state == EnemyBrain.EnemyState.Dead)
+        {
+            PlayDead();
+        }
+    }
+
+    /// <summary>
+    /// 死亡時に攻撃モーションを打ち切る（Any State → Dead）。
+    ///
+    /// ★攻撃の途中で死ぬと、Animator は予兆 → 攻撃を最後まで再生し、Model が約 2m を
+    ///   一瞬で突進する（Attack.anim）。EnemyAttack.CancelAttack でダメージは止まるが、
+    ///   見た目の突進は Animator を止めないと残る。向きも固まっているので、船が進んだ後の
+    ///   プレイヤーの横や後ろへ飛び出して見える。
+    /// ★Dead.anim は空で Write Defaults が有効なので、遷移の間に Model は元の位置へ戻る。
+    /// </summary>
+    private void PlayDead()
+    {
+        if (_animator == null)
+        {
+            return;
+        }
+
+        // 予約済みの攻撃が Dead の後に拾われないよう、先に取り消す。
+        _animator.ResetTrigger(AttackTriggerId);
+        _animator.SetTrigger(DeadTriggerId);
     }
 
     /// <summary>

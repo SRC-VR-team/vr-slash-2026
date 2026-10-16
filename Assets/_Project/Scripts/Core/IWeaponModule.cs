@@ -120,12 +120,21 @@ public readonly struct FireContext
     public readonly Vector3 Origin;
     public readonly Vector3 Direction;
     public readonly float BaseDamage;
+    public readonly Vector3 SwingDirection;
+    public readonly Vector3 CutPlaneNormal;
 
-    public FireContext(Vector3 origin, Vector3 direction, float baseDamage)
+    public FireContext(
+        Vector3 origin,
+        Vector3 direction,
+        float baseDamage,
+        Vector3 swingDirection = default,
+        Vector3 cutPlaneNormal = default)
     {
         Origin = origin;
         Direction = direction;
         BaseDamage = baseDamage;
+        SwingDirection = swingDirection;
+        CutPlaneNormal = cutPlaneNormal;
     }
 }
 

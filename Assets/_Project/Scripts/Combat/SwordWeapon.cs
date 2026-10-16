@@ -166,7 +166,9 @@ public sealed class SwordWeapon : MonoBehaviour
         FireContext context = new FireContext(
             swing.RootPosition,
             direction.normalized,
-            _swingDamage);
+            _swingDamage,
+            swing.TipVelocity,
+            CutPlane.normal);
         foreach (IWeaponModule module in Modules)
         {
             module.OnSwing(context);
