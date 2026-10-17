@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: Chain
   description: Chain Lightning
-  icon: {fileID: 21300000, guid: c85babd03358f9342bb1d364d080da1a, type: 3}
+  icon: {fileID: 21300000, guid: 9cf4dbad29dd4694c93760afda7d4014, type: 3}
+  iconSelected: {fileID: 21300000, guid: 66ee44bccadbcac4eb7e885d66250f4b, type: 3}
   image: {fileID: 21300000, guid: 44d4c0ef2e3d0d84f84ca46075e530aa, type: 3}
   onHoverImage: {fileID: 21300000, guid: 62d9ba292ca256f4880485ca6bc3a6b6, type: 3}
   target: 1

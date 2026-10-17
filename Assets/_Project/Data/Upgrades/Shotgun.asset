@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: Shotgun
   description: Fires eight pellets within a 15-degree cone.
-  icon: {fileID: 21300000, guid: 0c6f1e0a0cb96fc48b44c9fe10e1cd26, type: 3}
+  icon: {fileID: 21300000, guid: beadc9f72466e0f46ac7f16ef7dc5caf, type: 3}
+  iconSelected: {fileID: 21300000, guid: 7d443ae7cf59c364095ea29d17adfe8a, type: 3}
   image: {fileID: 21300000, guid: b754216e3e4451643bd952ead3970cd3, type: 3}
   onHoverImage: {fileID: 21300000, guid: b754216e3e4451643bd952ead3970cd3, type: 3}
   target: 1

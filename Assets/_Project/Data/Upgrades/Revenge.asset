@@ -14,7 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
   displayName: "\u30EA\u30D9\u30F3\u30B8\u30E2\u30B8\u30E5\u30FC\u30EB"
   description: "HP\u304C\u6700\u5927HP\u306E30%\u4EE5\u4E0B\u306E\u3068\u304D\u3001\u5263\u306E\u653B\u6483\u529B\u304C1.5\u500D\u306B\u306A\u308B\u30E2\u30B8\u30E5\u30FC\u30EB\u3002"
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 30065ab0c62d9714d9e9294c0234ecda, type: 3}
+  iconSelected: {fileID: 21300000, guid: 9021f115e9303dc449e0a6ed2bc31acb, type: 3}
+  image: {fileID: 21300000, guid: 9920dd3de1bb8c94a94cbafe8889e650, type: 3}
+  onHoverImage: {fileID: 21300000, guid: cfe0271e94c91534080c3d1aca72e381, type: 3}
   target: 0
   socketName: grip
   modulePrefab: {fileID: 6950055495628221624, guid: 7b8b2e529fe88a44b857bc552ec770a5, type: 3}
