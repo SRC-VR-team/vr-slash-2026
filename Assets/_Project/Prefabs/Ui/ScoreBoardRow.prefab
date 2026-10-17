@@ -27,7 +27,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -405.03473, y: 0, z: -3.53294}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.4, y: 1.4, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5172249182146437923}
@@ -49,15 +49,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScoreboardRow
   _score: {fileID: 5139436538752269375}
   _kills: {fileID: 8780064887200253304}
-  _scoreFontSize: 1.3
-  _topScoreFontSize: 1.8
-  _rankFontSize: 1.3
-  _topRankFontSize: 1.8
+  _scoreFontSize: 0.8
+  _topScoreFontSize: 1
+  _rankFontSize: 0.8
+  _topRankFontSize: 1
   _iconTemplate: {fileID: 7673978889497341}
   _columns: 5
-  _iconSpacing: {x: 0.1, y: 0.03}
+  _iconSpacing: {x: 0.05, y: 0.05}
   _appliedColor: {r: 1, g: 1, b: 1, a: 1}
-  _unappliedColor: {r: 0.2830189, g: 0.2830189, b: 0.2830189, a: 1}
+  _unappliedColor: {r: 0.3962264, g: 0.3962264, b: 0.3962264, a: 1}
 --- !u!1 &5168146468490200455
 GameObject:
   m_ObjectHideFlags: 0
@@ -92,7 +92,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.711, y: -0.01}
+  m_AnchoredPosition: {x: 0.497, y: 0.0015}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &3138005685452650240
@@ -191,8 +191,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 1
-  m_fontSizeBase: 1
+  m_fontSize: 0.8
+  m_fontSizeBase: 0.8
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -265,8 +265,8 @@ Transform:
   m_GameObject: {fileID: 5389474542756940644}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.904, y: 0.005, z: 0}
-  m_LocalScale: {x: 0.01, y: 0.01, z: 1}
+  m_LocalPosition: {x: 0.682, y: 0.005, z: 0}
+  m_LocalScale: {x: 0.007, y: 0.007, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5305894290831572373}
@@ -364,7 +364,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.28, y: 0}
+  m_AnchoredPosition: {x: 0.222, y: 0}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &3015001641188810410
@@ -463,8 +463,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 1.2
-  m_fontSizeBase: 1.2
+  m_fontSize: 1
+  m_fontSizeBase: 1
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
