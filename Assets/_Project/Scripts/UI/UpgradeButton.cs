@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 /// <summary>
@@ -8,11 +7,10 @@ using UnityEngine;
 /// ★XR Interaction Toolkit / EventSystem は使わない。「厚めの板 ＋ Collider」で受ける。
 ///   Collider は UI レイヤーに置き、VrPointer（#42）が GetComponentInParent で拾う。
 ///
-/// ★UI は強化の効果を一切知らない。displayName と description を出すだけ（§3.3）。
+/// ★UI は強化の効果を一切知らない。UpgradeData の絵を出すだけ（§3.3）。
 ///
-/// ★見た目は色ではなく絵の差し替えで表現する（zawa素材・kyouka_gamen）。
-///   剣用の強化なら card_blade 系、銃用の強化なら card_gun 系を使い、
-///   指されている間は card_{gun|blade}_decision に切り替える。
+/// ★カードの表面は、名前・説明まで描き込んだ1枚絵（UpgradeData.image）。
+///   指されている間は UpgradeData.onHoverImage に差し替える。文字はコードで出さない。
 /// </summary>
 public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
 {
@@ -24,36 +22,9 @@ public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
     [SerializeField]
     private SpriteRenderer _faceRenderer;
 
-    [Header("銃用強化のときの絵（通常 / 指されている）")]
-    [SerializeField]
-    private Sprite _gunNormalSprite;
-
-    [SerializeField]
-    private Sprite _gunDecisionSprite;
-
-    [Header("剣用強化のときの絵（通常 / 指されている）")]
-    [SerializeField]
-    private Sprite _bladeNormalSprite;
-
-    [SerializeField]
-    private Sprite _bladeDecisionSprite;
-
     [Header("「何も選ばない」ボタンのときの絵。現状 decision 差分は無い")]
     [SerializeField]
     private Sprite _skipSprite;
-
-    [SerializeField]
-    private TMP_Text _nameText;
-
-    [SerializeField]
-    private TMP_Text _descText;
-
-    [Header("テキストの色（通常 / 指されている）")]
-    [SerializeField]
-    private Color _normalTextColor = Color.white;
-
-    [SerializeField]
-    private Color _highlightedTextColor = Color.white;
 
     /// <summary>
     /// 「何も選ばない」用のボタンか。★3枚のカードと<b>見た目を明確に分ける</b>こと。
@@ -65,6 +36,9 @@ public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
 
     private UpgradeData _data;
     private bool _highlighted;
+
+    /// <summary>絵が未設定の強化を、強化ごとに1回だけ知らせるため。</summary>
+    private UpgradeData _warnedMissingImage;
 
     public bool IsSkip => _isSkip;
 
@@ -79,16 +53,6 @@ public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
         _data = data;
         _highlighted = false;
         RefreshFace();
-
-        if (_nameText != null)
-        {
-            _nameText.text = data != null ? data.displayName : string.Empty;
-        }
-
-        if (_descText != null)
-        {
-            _descText.text = data != null ? data.description : string.Empty;
-        }
     }
 
     public void OnPointerEnter()
@@ -132,23 +96,11 @@ public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
     }
 
     /// <summary>
-    /// 今の状態（銃/剣・指されているか）に合う絵に差し替える。
+    /// 今の状態（どの強化か・指されているか）に合う絵に差し替える。
     /// ★スキップには decision 差分が無いので常に _skipSprite のまま。
     /// </summary>
     private void RefreshFace()
     {
-        Color textColor = _highlighted ? _highlightedTextColor : _normalTextColor;
-
-        if (_nameText != null)
-        {
-            _nameText.color = textColor;
-        }
-
-        if (_descText != null)
-        {
-            _descText.color = textColor;
-        }
-
         if (_faceRenderer == null)
         {
             return;
@@ -169,14 +121,20 @@ public sealed class UpgradeButton : MonoBehaviour, IPointerTarget
             return;
         }
 
-        bool isGun = _data.target == WeaponKind.Gun;
-        Sprite sprite = _highlighted
-            ? (isGun ? _gunDecisionSprite : _bladeDecisionSprite)
-            : (isGun ? _gunNormalSprite : _bladeNormalSprite);
+        // 指されている絵が無い強化は、通常の絵のまま（指しても変わらないだけで、表示は崩さない）。
+        Sprite sprite =
+            _highlighted && _data.onHoverImage != null ? _data.onHoverImage : _data.image;
 
-        if (sprite != null)
+        if (sprite == null && _warnedMissingImage != _data)
         {
-            _faceRenderer.sprite = sprite;
+            _warnedMissingImage = _data;
+            Debug.LogWarning(
+                $"[UpgradeButton] {_data.name} の image が未設定です。カードが空白になります。",
+                _data
+            );
         }
+
+        // ★null でも差し替える。前に出ていた別の強化の絵が残ると、違うカードに見えてしまう。
+        _faceRenderer.sprite = sprite;
     }
 }

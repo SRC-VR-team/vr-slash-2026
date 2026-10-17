@@ -15,6 +15,8 @@ MonoBehaviour:
   displayName: Laser
   description: Penetraiting Laser
   icon: {fileID: 21300000, guid: 85d35b7812a2baa459ea1792aa9c4635, type: 3}
+  image: {fileID: 21300000, guid: f0967d8ce20c67c44bf92417888c9596, type: 3}
+  onHoverImage: {fileID: 21300000, guid: bd46a9d6aa817f14aa3034cd06983b7a, type: 3}
   target: 1
   socketName: muzzle
   modulePrefab: {fileID: 4516354220290985675, guid: fd7dead979468084f92a817719b123cb, type: 3}

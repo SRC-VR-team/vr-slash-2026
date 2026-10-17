@@ -15,6 +15,8 @@ MonoBehaviour:
   displayName: "\u7206\u6483\u30E2\u30B8\u30E5\u30FC\u30EB"
   description: "\u901F\u5EA630m/s\u3067\u98DB\u3076\u7206\u767A\u5F3E\u3092\u5C04\u51FA\u3002\u76F4\u6483100\u3001\u7BC4\u56F260\u3002\u518D\u53D6\u5F97\u3067\u7BC4\u56F2\u30C0\u30E1\u30FC\u30B8+20\u3001\u534A\u5F84+0.5m\u3002"
   icon: {fileID: 21300000, guid: e65977f7b898f6946836dd8975671328, type: 3}
+  image: {fileID: 21300000, guid: 3b9e252b9bce6274f839069997298871, type: 3}
+  onHoverImage: {fileID: 21300000, guid: 4741cc3d303dcf548b6c92b7613089f7, type: 3}
   target: 1
   socketName: muzzle
   modulePrefab: {fileID: 4079954063297013677, guid: 715a8f58be667314a91baaafc1ca76a1, type: 3}

@@ -15,6 +15,10 @@ public class UpgradeData : ScriptableObject
     public string description;
     public Sprite icon;
 
+    public Sprite image;
+
+    public Sprite onHoverImage;
+
     /// <summary>剣用モジュールを銃に付けないための振り分け。</summary>
     public WeaponKind target;
 
