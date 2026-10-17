@@ -28,7 +28,7 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: LimWall_Glass
-    second: {fileID: 2100000, guid: 710fc565bf8f4a54e9cedced69cdb112, type: 2}
+    second: {fileID: 2100000, guid: 8c5b89f623895454a8327ad42a42c8da, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
