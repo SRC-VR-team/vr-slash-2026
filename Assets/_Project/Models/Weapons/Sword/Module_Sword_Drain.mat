@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-1049559437264529350
+--- !u!114 &-1971349318499564361
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}
@@ -20,8 +20,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Module_Gun_Chain_Light
-  m_Shader: {fileID: -6465566751694194690, guid: 48becfa697b4a3647b7b42a4d641145c, type: 3}
+  m_Name: Module_Sword_Drain
+  m_Shader: {fileID: -6465566751694194690, guid: db46ceabdcb2ef745a4cfc13dc27009c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -38,15 +38,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Base_Color:
-        m_Texture: {fileID: 2800000, guid: 98ce983817a0a994993aee1864922903, type: 3}
+        m_Texture: {fileID: 2800000, guid: c4d77d7627dd75d47930873449af4f0a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Metallic:
-        m_Texture: {fileID: 2800000, guid: 9b66fc31b0c6caf408b267c3aa9e810d, type: 3}
+        m_Texture: {fileID: 2800000, guid: 10886159aef5a9a448009c40eac82836, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Roughness:
-        m_Texture: {fileID: 2800000, guid: 4ed6d0410dab4bf41819272550f60dd4, type: 3}
+        m_Texture: {fileID: 2800000, guid: 926f1cfec195e6d42b4b288714d91e07, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:

@@ -19,6 +19,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private WeaponModuleHost _host; // 装着モジュールの持ち主（#51）。無くても基本射撃は動く
 
+    [SerializeField]
+    private GameObject _triggerAnimationRoot;
+
+    [SerializeField]
+    private AnimationClip _triggerAnimationClip;
+
+    private float _triggerAnimationTime = -1f;
+
     [Header("エフェクト Prefab（_Project の本番アセット）")]
     [Tooltip("爆発エフェクトの Prefab。未設定なら演出だけスキップし、ダメージはそのまま通す")]
     [SerializeField]
@@ -207,6 +215,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        StopTriggerAnimation();
         StopShotEffect();
         StopChainLightning();
         StopMuzzleEffect();
@@ -237,6 +246,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _isActive = next == GamePhase.InStage;
         if (!_isActive)
         {
+            StopTriggerAnimation();
             StopShotEffect();
             StopChainLightning();
             StopMuzzleEffect();
@@ -246,6 +256,35 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             ClearHomingProjectiles();
             StopHomingLaserEffects();
         }
+    }
+
+    private void LateUpdate()
+    {
+        AdvanceTriggerAnimation(Time.deltaTime);
+    }
+
+    private void AdvanceTriggerAnimation(float deltaTime)
+    {
+        if (_triggerAnimationTime < 0f)
+            return;
+
+        _triggerAnimationTime += deltaTime;
+        if (_triggerAnimationTime >= _triggerAnimationClip.length)
+        {
+            StopTriggerAnimation();
+            return;
+        }
+
+        _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, _triggerAnimationTime);
+    }
+
+    private void StopTriggerAnimation()
+    {
+        if (_triggerAnimationTime < 0f)
+            return;
+
+        _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, 0f);
+        _triggerAnimationTime = -1f;
     }
 
     private void Update()
@@ -411,6 +450,11 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             _shots.Add(ShotSpec.Basic(in ctx));
         }
 
+        if (_triggerAnimationClip != null && _triggerAnimationRoot != null)
+        {
+            _triggerAnimationTime = 0f;
+            _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, 0f);
+        }
         PlayMuzzleEffect(hasSpreadShot);
 
         // ⑤ Kind に応じて実際に撃つ
