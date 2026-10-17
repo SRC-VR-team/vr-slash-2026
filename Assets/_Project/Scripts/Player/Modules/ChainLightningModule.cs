@@ -7,6 +7,8 @@ using UnityEngine;
 /// </summary>
 public sealed class ChainLightningModule : MonoBehaviour, IWeaponModule
 {
+    [SerializeField] private Transform _firePoint;
+
     [SerializeField]
     [Tooltip("最初に命中した対象以外へ伝播する最大対象数")]
     [Min(1)]
@@ -33,8 +35,9 @@ public sealed class ChainLightningModule : MonoBehaviour, IWeaponModule
             new ShotSpec
             {
                 Kind = ShotKind.Lightning,
-                Origin = ctx.Origin,
-                Direction = ctx.Direction,
+                Origin = _firePoint != null ? _firePoint.position : ctx.Origin,
+                Direction = _firePoint != null ? _firePoint.forward : ctx.Direction,
+                FirePoint = _firePoint,
                 Damage = _damage,
                 ChainCount = Mathf.Max(1, _chainCount),
                 ChainRadius = _chainRadius,

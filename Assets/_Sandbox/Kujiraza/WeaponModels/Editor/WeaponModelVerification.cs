@@ -15,6 +15,14 @@ public static class WeaponModelVerification
     const string RigPath = "Assets/_Project/Prefabs/Player/PlayerRig.prefab";
     const string Output = "Temp/Agent244";
     static readonly List<string> Evidence = new List<string>();
+    static readonly Dictionary<string, Vector3> FirePointPositions = new Dictionary<string, Vector3>
+    {
+        { "Laser", new Vector3(0f, 0.09128f, 0.24137f) },
+        { "Chain", new Vector3(0.01146744f, 0.004295826f, 0.227369338f) },
+        { "Shotgun", new Vector3(0f, 0.06216f, 0.27158f) },
+        { "Explosion", new Vector3(-0.02382f, 0.02195f, 0.20574f) },
+        { "Homing", new Vector3(0.01823695f, -0.00191510f, 0.20624066f) },
+    };
     static IEnumerator _runtime;
     static WeaponModuleHost _gunHost;
     static WeaponModuleHost _swordHost;
@@ -80,6 +88,21 @@ public static class WeaponModelVerification
                         data.name + " common-origin alignment " + point);
                 Require(visual.GetComponent<MeshFilter>().sharedMesh == source.GetComponent<MeshFilter>().sharedMesh,
                     data.name + " uses delivered mesh");
+                if (data.target == WeaponKind.Gun)
+                {
+                    var firePoint = instance.transform.Find("FirePoint");
+                    Require(firePoint != null && instance.GetComponentsInChildren<Transform>(true).Count(t => t.name == "FirePoint") == 1,
+                        data.name + " has one direct-child FirePoint");
+                    Require(firePoint.GetComponents<Component>().Length == 1 && firePoint.localScale == Vector3.one,
+                        data.name + " FirePoint is transform-only with unit local scale");
+                    var module = instance.GetComponents<MonoBehaviour>().Single(m => m is IWeaponModule);
+                    Require(new SerializedObject(module).FindProperty("_firePoint").objectReferenceValue == firePoint,
+                        data.name + " module references its own FirePoint");
+                    Vector3 expectedPosition = gun.TransformPoint(FirePointPositions[data.name] / gun.lossyScale.x);
+                    Require(Vector3.Distance(firePoint.position, expectedPosition) < 0.00001f
+                        && Vector3.Dot(firePoint.forward, gun.forward) > 0.99999f,
+                        data.name + " FirePoint matches authored position and gun forward");
+                }
             }
             foreach (var visual in rig.GetComponentsInChildren<DrainWeaponVisual>(true))
             {
@@ -140,6 +163,9 @@ public static class WeaponModelVerification
             GameManager.Instance.RequestUpgrade(data);
         yield return null;
         Require(_gunHost.Modules.Count == 5 && _swordHost.Modules.Count == 5, "all ten upgrades route to the correct weapons");
+        Require(_gunHost.Modules.All(m => ((MonoBehaviour)m).transform.Find("FirePoint") != null)
+            && _gunHost.GetComponentsInChildren<Transform>(true).Count(t => t.name == "FirePoint") == 5,
+            "each equipped gun module carries one FirePoint");
         Require(DrainMaterial().name == "Module_Sword_Drain_Active", "Drain emits after acquisition");
         var ids = _gunHost.Modules.Concat(_swordHost.Modules).Select(m => ((MonoBehaviour)m).GetInstanceID()).ToArray();
         int meshCount = MeshCount();
@@ -149,6 +175,8 @@ public static class WeaponModelVerification
         Require(ids.SequenceEqual(_gunHost.Modules.Concat(_swordHost.Modules).Select(m => ((MonoBehaviour)m).GetInstanceID())),
             "reacquisition retains the same ten instances");
         Require(MeshCount() == meshCount, "reacquisition does not duplicate meshes");
+        Require(_gunHost.GetComponentsInChildren<Transform>(true).Count(t => t.name == "FirePoint") == 5,
+            "reacquisition does not duplicate FirePoints");
         _gunHost.enabled = false;
         _swordHost.enabled = false;
         _drain.enabled = false;
@@ -193,6 +221,7 @@ public static class WeaponModelVerification
         yield return null;
         Require(GameManager.Instance.Phase == GamePhase.Title, "returned to Title");
         Require(_gunHost.Modules.Count == 0 && _swordHost.Modules.Count == 0, "Title removes all modules");
+        Require(_gunHost.GetComponentsInChildren<Transform>(true).All(t => t.name != "FirePoint"), "Title removes module FirePoints");
         Require(DrainMaterial().name == "Module_Sword_Drain", "Title restores unacquired Drain material");
         GameManager.Instance.RequestStartGame();
         yield return null;

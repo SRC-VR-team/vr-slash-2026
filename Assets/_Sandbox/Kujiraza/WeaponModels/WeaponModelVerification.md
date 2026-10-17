@@ -5,7 +5,7 @@
 - Issue：#244「剣、銃のモデル適用、強化モジュールのメッシュを付与」
 - ブランチ：`feat/244-weapon-models`
 - 基点：`264eae8`（integration）
-- 確認日：2026-10-16
+- 確認日：2026-10-17
 - Unity：6000.4.2f1
 
 ## 仕様
@@ -50,12 +50,33 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 剣のRoot、Tip、BoxColliderは新しい刀身の寸法へ合わせた。
 握り位置と刃先の最終的な体感は、実コントローラーでの確認が残る。
 
+### 発射点の配置（2026-10-17）
+
+銃の各モジュールPrefab直下に、Transformだけを持つFirePointを1個ずつ配置した。
+各点の+Zは銃前方に揃え、表面から約0.5mm外側へ置いた。
+
+| モジュール | 配置基準 |
+|---|---|
+| Laser | 上部レール先端の開口部中央 |
+| Chain | +X側の円形部中央（仮配置を維持して接続） |
+| Shotgun | 先端アタッチメントの開口部中央 |
+| Explosion | 側面バレルの銃口中央 |
+| Homing | 下側の円形開口部中央。針状突起は基準にしない |
+
+既存メッシュと共通ソケットは移動していない。
+5モジュールの弾と命中判定は、それぞれのFirePointから発射する。
+レーザーの持続表示もFirePointへ追従し、銃口発光とホーミングの軌跡は実際の弾の始点に合わせる。
+通常弾と照準ガイドは本体のmuzzleを使う。
+同時発射するパーツごとに銃口発光を再利用し、同じHoming発射点からの複数弾では重複再生しない。
+Play中にモジュールを取得し、生成されたモジュール直下のFirePointを選択すると位置と方向を確認できる。
+
 ## 検証シーン
 
 既存の`Assets/_Sandbox/Kujiraza/WeaponModules/Gun/Shotgun/ShotgunModuleGameplayTest.unity`を使用した。
 実際のPlayerRig、GameManager、UpgradeSystem、WeaponModuleHostを通して検証した。
 シーンファイルの変更や保存は行っていない。
 比較画像はPrefabを隔離ロードしたPreview Sceneで描画し、元シーンには書き戻していない。
+発射点のPlay確認は、同じPlayerRigを参照するSword/Drain/SwordDrainGameplayTest.unityで実施した。
 
 ## 操作一覧
 
@@ -64,6 +85,7 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 | アセット検証と比較画像生成 | Tools / Weapon Models / Verify Assets and Capture |
 | 実行時検証 | Tools / Weapon Models / Verify Runtime in Play Mode |
 | トリガー検証 | Tools / Weapon Models / Verify Trigger in Play Mode |
+| 発射点接続の検証 | Tools / Weapon Models / Verify Fire Points in Play Mode |
 | 射撃回帰検証 | Tools / Weapon Modules / Verify Shotgun (Play Mode) |
 
 ## 再現手順
@@ -74,6 +96,12 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 4. `Temp/Agent244/runtime-result.txt`の先頭が`PASS (runtime)`になることを確認する。
 5. 射撃回帰検証は、Play Modeを入り直して未取得状態に戻してから実行する。
 6. 検証後はPlay Modeを停止する。
+
+発射点接続の検証も、新しくPlay Modeへ入った未取得状態から実行する。
+実行時に5つの銃強化を取得し、銃を一時移動して判定する。
+終了時に銃の姿勢、入力、判定用LayerMaskを戻すが、取得済みの5強化は残る。
+結果は`Temp/Agent244/fire-points-result.txt`へ出力する。
+Shotgunシーンの散弾ガイドも、取得後はパーツのFirePointを使う。
 
 実行時検証は強化の取得、タイトル復帰、再開始を行う。
 進行中の手動プレイを保存するための検証ではない。
@@ -94,6 +122,11 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 - 再生完了、武器の無効化、ステージ離脱でトリガーが待機姿勢へ戻る。
 - 過熱中とステージ外の入力では再生せず、銃口の位置と向きを変えない。
 - ショットガンで20回再生してもアニメーション用オブジェクトが増えない。
+- 銃5モジュールのFirePointが指定位置と方向に一致し、再取得時に増殖せずタイトル復帰で消える。
+- 移動と回転後も各弾の始点が装着中のFirePointに一致し、レーザーがTick間も追従する。
+- 弾、雷撃の初区間、銃口発光、ホーミング軌跡の始点が一致する。
+- 本体muzzleへ意図的に戻した判定が外れ、正しい始点では散弾、貫通、雷撃が所定ダメージを与える。
+- 20回の併用射撃、武器の再有効化で銃口発光の数が増殖しない。
 
 ## 確認結果
 
@@ -106,7 +139,11 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 | 既存ショットガン回帰検証 | PASS |
 | トリガーのPlay Mode検証 | PASS (trigger) |
 | トリガーの変形と姿勢復帰 | BakeMeshの頂点差分と同条件PNGで確認。待機と終端の画像は一致 |
-| ConsoleのError / Exception / Assert | 0件 |
+| 発射点配置前後の外観 | 5パーツとも比較PNGがバイト単位で一致 |
+| 発射点の位置、装着、再取得、タイトル復帰 | PASS (assets) / PASS (runtime) |
+| 発射点と弾、判定、演出の接続 | PASS (fire points) |
+| 接続後のレーザー描画 | 側面と斜めのPNGで上部パーツからの発射を確認 |
+| Console | コンパイルとShaderのエラーなし。下記の回帰検証FAILログは残る |
 | 移動したファイルのmeta比較 | フォルダ内55件で差分なし |
 | 本番モデル配下のGUID形式 | 59件すべて16進32文字 |
 | Questと実コントローラー | 未実施 |
@@ -114,6 +151,10 @@ Hostは従来どおり、ルートの位置と回転を装着時にゼロへ戻�
 比較画像と実行ログは`Temp/Agent244/`に出力する。
 生成画像と一時セットアップスクリプトはコミット対象にしない。
 Unityが生成する空の`m_Name: `などはgit diff --checkで末尾空白として検出されるが、YAMLを手編集して消していない。
+
+接続後の散弾回帰は、初回のE-9とE-7の短時間同時再生の観測で一度FAILになった。
+直後の直接確認では両方が同時再生し、タイトルから同条件で回帰検証を再実行するとPASSした。
+初回FAILの原因は未確定であり、観測タイミングの安定性は残る確認事項とする。
 
 ## 未確認と非対象
 
@@ -135,4 +176,5 @@ Questでの見え方と実コントローラーの操作感は未確認。
 - docs/M1実装設計ガイド.mdの#51
 - 同フォルダのEditor/WeaponModelVerification.cs
 - 同フォルダのEditor/TriggerAnimationVerification.cs
+- 同フォルダのEditor/WeaponFirePointVerification.cs
 - 本番のWeaponEmissionPulse.csとDrainWeaponVisual.cs

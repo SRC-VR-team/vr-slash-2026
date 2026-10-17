@@ -171,6 +171,7 @@ Transform:
   m_Children:
   - {fileID: 5514669539508584079}
   - {fileID: 4150746321162522344}
+  - {fileID: 1796653060341011664}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4190644861374355042
@@ -185,7 +186,39 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 450b0a99aa3b4d0c93033061d1f82c39, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChainLightningModule
+  _firePoint: {fileID: 1796653060341011664}
   _chainCount: 6
   _damage: 40
   _chainRadius: 2
   _shockDuration: 3
+--- !u!1 &7023994549187179642
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1796653060341011664}
+  m_Layer: 0
+  m_Name: FirePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1796653060341011664
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7023994549187179642}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.011467439, y: -0.057904124, z: -0.04363069}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5453461440785617084}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
