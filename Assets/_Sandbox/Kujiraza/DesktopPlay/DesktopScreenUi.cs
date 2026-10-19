@@ -21,6 +21,7 @@ namespace DesktopPlay
         private sealed class Pin
         {
             public Transform Target;
+            public bool IsTitlePanel;
             public Vector3 WorldPosition;
             public Quaternion WorldRotation;
             public bool HasPose;
@@ -29,8 +30,8 @@ namespace DesktopPlay
             public Quaternion PinnedLocalRotation;
         }
 
-        // HP・スコア板はVRでは左右に広がるコックピット配置で、デスクトップの画角に収まらない。
-        // グループごとにカメラ正対で画面の隅へ並べ直す。Viewport は内容の角を置く画面位置、
+        // HP・スコア板はVRでは左右に広がり、方向マーカーは銃口UIと重なるため、画面内へ並べ直す。
+        // グループごとにカメラ正対で配置する。Viewport は内容の角を置く画面位置、
         // Pivot はその角（0=左・下、1=右・上）、Height は画面の高さに対する内容の高さ。
         private sealed class Corner
         {
@@ -50,9 +51,11 @@ namespace DesktopPlay
         private const float CornerDistance = 0.3f;
         private readonly Corner[] _corners =
         {
-            new Corner { Path = "HUDFolder/HPEXPInfo", Viewport = new Vector2(0.05f, 0.93f), Pivot = new Vector2(0f, 1f), Height = 0.145f },
-            new Corner { Path = "HUDFolder/Score", Viewport = new Vector2(0.95f, 0.93f), Pivot = new Vector2(1f, 1f), Height = 0.05f },
-            new Corner { Path = "HUDFolder/Combo", Viewport = new Vector2(0.95f, 0.82f), Pivot = new Vector2(1f, 1f), Height = 0.19f },
+            new Corner { Path = "HudPanel/HUDFolder/HPEXPInfo", Viewport = new Vector2(0.05f, 0.93f), Pivot = new Vector2(0f, 1f), Height = 0.145f },
+            new Corner { Path = "HudPanel/HUDFolder/Score", Viewport = new Vector2(0.95f, 0.93f), Pivot = new Vector2(1f, 1f), Height = 0.05f },
+            new Corner { Path = "HudPanel/HUDFolder/Combo", Viewport = new Vector2(0.95f, 0.82f), Pivot = new Vector2(1f, 1f), Height = 0.19f },
+            // 方位判定を持つHUDIndicator本体は動かさず、表示用の子だけを画面中央で縮小する。
+            new Corner { Path = "HUDIndicator/Segment", Viewport = new Vector2(0.5f, 0.5f), Pivot = new Vector2(0.5f, 0.5f), Height = 0.12f },
         };
         private readonly List<Renderer> _renderers = new List<Renderer>();
 
@@ -60,15 +63,19 @@ namespace DesktopPlay
         private OVRCameraRig _rig;
         private Camera _camera;
         private DesktopScreenUiRestore _restore;
+        private Vector3 _titleReferencePosition;
+        private Quaternion _titleReferenceRotation;
 
         private void OnEnable()
         {
             _rig = FindAnyObjectByType<OVRCameraRig>();
             _camera = _rig != null ? _rig.centerEyeAnchor.GetComponent<Camera>() : null;
+            TryGetReference(out _titleReferencePosition, out _titleReferenceRotation);
             var hud = FindAnyObjectByType<HpBarUI>(FindObjectsInactive.Include);
+            var hudRoot = hud != null ? hud.transform.parent : null;
             foreach (var corner in _corners)
             {
-                corner.Target = hud != null ? hud.transform.Find(corner.Path) : null;
+                corner.Target = hudRoot != null ? hudRoot.Find(corner.Path) : null;
                 if (corner.Target == null)
                 {
                     Debug.LogWarning($"[DesktopPlay] HUDの {corner.Path} が見つからないため、VRの配置のまま表示します。", this);
@@ -85,7 +92,11 @@ namespace DesktopPlay
             {
                 var target = ((Component)component).transform;
                 if (seen.Add(target))
-                    _pins.Add(new Pin { Target = target });
+                    _pins.Add(new Pin
+                    {
+                        Target = target,
+                        IsTitlePanel = component is DockPanel || component is ScoreboardView,
+                    });
             }
             _restore = gameObject.AddComponent<DesktopScreenUiRestore>();
             _restore.Owner = this;
@@ -151,8 +162,11 @@ namespace DesktopPlay
                     pin.WorldRotation = pin.Target.rotation;
                     pin.HasPose = true;
                 }
-                Vector3 localPosition = inverse * (pin.WorldPosition - position);
-                Quaternion localRotation = inverse * pin.WorldRotation;
+                // 初回と帰港後では船の位置が異なるため、Titleの板だけは初回の視点を基準にする。
+                Vector3 referencePosition = pin.IsTitlePanel ? _titleReferencePosition : position;
+                Quaternion referenceInverse = pin.IsTitlePanel ? Quaternion.Inverse(_titleReferenceRotation) : inverse;
+                Vector3 localPosition = referenceInverse * (pin.WorldPosition - referencePosition);
+                Quaternion localRotation = referenceInverse * pin.WorldRotation;
                 pin.Target.SetPositionAndRotation(
                     view.position + view.rotation * localPosition,
                     view.rotation * localRotation);
