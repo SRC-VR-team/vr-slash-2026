@@ -8,9 +8,9 @@ Shader "VR2026/Effects/CutSurface"
         _Cooling("Cooling (0 = hot, 1 = obsidian)", Range(0, 1)) = 0
 
         [Header(Heat)]
-        [HDR] _CoreColor("Core Color", Color) = (6, 4.2, 1.6, 1)
-        [HDR] _HotColor("Hot Color", Color) = (4, 1.1, 0.12, 1)
-        [HDR] _EmberColor("Ember Color", Color) = (0.9, 0.08, 0.02, 1)
+        [HDR] _CoreColor("Core Color", Color) = (8, 2.8, 0.3, 1)
+        [HDR] _HotColor("Hot Color", Color) = (5, 1.2, 0.08, 1)
+        [HDR] _EmberColor("Ember Color", Color) = (1.6, 0.12, 0.02, 1)
         _VeinScale("Vein Scale", Float) = 18
         _VeinSharpness("Vein Sharpness", Range(1, 8)) = 3
         _VeinLinger("Vein Linger", Range(0, 0.6)) = 0.35
@@ -117,7 +117,10 @@ Shader "VR2026/Effects/CutSurface"
                 return output;
             }
 
-            // 熱の色。h = 1 で白っぽい黄、0.5 前後で橙、0 に近いほど暗い赤。
+            // 熱の色。h = 1 で明るい橙、0.5 前後で濃い橙、0 に近いほど暗い赤。
+            // ★ポストプロセス（Tonemapping・Bloom）前提で HDR の強さを出している。1 を超えた分は
+            //   Bloom でにじみ、Tonemapping で色の比率を保ったまま画面に収まる。
+            //   ポストプロセスを切ったカメラでは 1 で切り捨てられて黄色〜白っぽく見えるので注意。
             half3 HeatColor(float h)
             {
                 half3 c = lerp(_EmberColor.rgb, _HotColor.rgb, saturate(h * 2.0));

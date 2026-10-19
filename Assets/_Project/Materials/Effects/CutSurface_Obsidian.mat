@@ -35,9 +35,9 @@ Material:
     - _VeinScale: 18
     - _VeinSharpness: 3
     m_Colors:
-    - _CoreColor: {r: 6, g: 4.2, b: 1.6, a: 1}
-    - _EmberColor: {r: 0.9, g: 0.08, b: 0.02, a: 1}
-    - _HotColor: {r: 4, g: 1.1, b: 0.12, a: 1}
+    - _CoreColor: {r: 8, g: 2.8, b: 0.3, a: 1}
+    - _EmberColor: {r: 1.6, g: 0.12, b: 0.02, a: 1}
+    - _HotColor: {r: 5, g: 1.2, b: 0.08, a: 1}
     - _ObsidianColor: {r: 0.012, g: 0.014, b: 0.024, a: 1}
     - _SheenColor: {r: 0.16, g: 0.26, b: 0.48, a: 1}
   m_BuildTextureStacks: []

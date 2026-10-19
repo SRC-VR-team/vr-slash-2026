@@ -47,7 +47,7 @@ public sealed class EnemyHealth
 
     [Tooltip("断面が真っ赤なまま保つ秒数（CutSurface.shader のとき）")]
     [SerializeField, Min(0f)]
-    private float _capHotSeconds = 0.25f;
+    private float _capHotSeconds = 0.1f;
 
     [Tooltip(
         "断面が赤熱から黒曜石になるまでの秒数（CutSurface.shader のとき）。破片の寿命より短くする"
@@ -58,6 +58,14 @@ public sealed class EnemyHealth
     [Tooltip("破片を突き放す力")]
     [SerializeField]
     private float _separationImpulse = 2f;
+
+    [Tooltip("破片を水面の上に浮かせておく秒数。過ぎたら重力で沈む。0 なら最初から沈む")]
+    [SerializeField, Min(0f)]
+    private float _pieceFloatSeconds = 1.5f;
+
+    [Tooltip("浮いている間の空気抵抗。大きいほど離れる距離が短くなる")]
+    [SerializeField, Min(0f)]
+    private float _pieceFloatDamping = 2f;
 
     [Tooltip("破片が消えるまでの秒数。★付けないと Quest で increasing に重くなる")]
     [SerializeField]
@@ -398,6 +406,14 @@ public sealed class EnemyHealth
             col.convex = true; // Rigidbody を付けるなら convex が必須
 
             Rigidbody rb = piece.AddComponent<Rigidbody>();
+
+            // 断面が冷えるまで水面の上で漂わせる。★重力のままだと、すぐ水の中へ沈んで断面が見えない。
+            if (_pieceFloatSeconds > 0f)
+            {
+                piece
+                    .AddComponent<CutPieceFloat>()
+                    .Begin(rb, _pieceFloatSeconds, _pieceFloatDamping);
+            }
 
             MeshRenderer pieceRenderer = piece.GetComponent<MeshRenderer>();
 
