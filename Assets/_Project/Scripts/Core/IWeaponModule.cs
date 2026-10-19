@@ -28,6 +28,8 @@ public struct ShotSpec
     public ShotKind Kind;
     public Vector3 Origin;
     public Vector3 Direction;
+    /// <summary>パーツの発射基準。持続演出の追従と同一銃口の発光の集約に使う。</summary>
+    public Transform FirePoint;
     public float Damage;
     public bool ApplyDamageModifiers;
 

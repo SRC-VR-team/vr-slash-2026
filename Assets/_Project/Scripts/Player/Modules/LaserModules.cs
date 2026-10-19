@@ -3,6 +3,8 @@ using UnityEngine;
 
 public sealed class LaserModule : MonoBehaviour, IWeaponModule
 {
+    [SerializeField] private Transform _firePoint;
+
     private const float LaserDamage = 30f;
     private const float LaserFireInterval = 0.5f;
     private const float LaserRange = 20f;
@@ -18,8 +20,9 @@ public sealed class LaserModule : MonoBehaviour, IWeaponModule
             new ShotSpec
             {
                 Kind = ShotKind.Piercing,
-                Origin = ctx.Origin,
-                Direction = ctx.Direction,
+                Origin = _firePoint != null ? _firePoint.position : ctx.Origin,
+                Direction = _firePoint != null ? _firePoint.forward : ctx.Direction,
+                FirePoint = _firePoint,
                 Damage = LaserDamage,
                 FireInterval = LaserFireInterval,
                 Range = LaserRange,

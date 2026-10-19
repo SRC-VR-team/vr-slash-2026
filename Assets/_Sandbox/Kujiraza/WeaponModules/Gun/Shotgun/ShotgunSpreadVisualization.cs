@@ -39,6 +39,16 @@ public sealed class ShotgunSpreadVisualization : MonoBehaviour
     private Vector3 _actualUp;
     private bool _hasActualImpacts;
 
+    private Transform ShotOrigin
+    {
+        get
+        {
+            var module = _muzzle.GetComponentInChildren<ShotgunModule>();
+            var point = module != null ? module.transform.Find("FirePoint") : null;
+            return point != null ? point : _muzzle;
+        }
+    }
+
     private void OnEnable()
     {
         if (_markerProperties == null)
@@ -108,8 +118,9 @@ public sealed class ShotgunSpreadVisualization : MonoBehaviour
         int first = Mathf.Max(0, impactPoints.Count - PelletCount);
         for (int i = first; i < impactPoints.Count; i++)
             _actualImpactPoints.Add(impactPoints[i]);
-        _actualOrigin = _muzzle.position;
-        GetBasis(_muzzle.forward, out _actualForward, out _actualRight, out _actualUp);
+        Transform source = ShotOrigin;
+        _actualOrigin = source.position;
+        GetBasis(source.forward, out _actualForward, out _actualRight, out _actualUp);
         _hasActualImpacts = true;
         RefreshPreview();
     }
@@ -147,8 +158,9 @@ public sealed class ShotgunSpreadVisualization : MonoBehaviour
         }
         else
         {
-            origin = _muzzle.position;
-            GetBasis(_muzzle.forward, out forward, out right, out up);
+            Transform source = ShotOrigin;
+            origin = source.position;
+            GetBasis(source.forward, out forward, out right, out up);
         }
 
         UpdateGuideLines(origin, forward, right, up);
