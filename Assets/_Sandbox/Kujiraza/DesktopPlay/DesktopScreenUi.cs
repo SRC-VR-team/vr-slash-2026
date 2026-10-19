@@ -21,6 +21,7 @@ namespace DesktopPlay
         private sealed class Pin
         {
             public Transform Target;
+            public bool IsTitlePanel;
             public Vector3 WorldPosition;
             public Quaternion WorldRotation;
             public bool HasPose;
@@ -62,11 +63,14 @@ namespace DesktopPlay
         private OVRCameraRig _rig;
         private Camera _camera;
         private DesktopScreenUiRestore _restore;
+        private Vector3 _titleReferencePosition;
+        private Quaternion _titleReferenceRotation;
 
         private void OnEnable()
         {
             _rig = FindAnyObjectByType<OVRCameraRig>();
             _camera = _rig != null ? _rig.centerEyeAnchor.GetComponent<Camera>() : null;
+            TryGetReference(out _titleReferencePosition, out _titleReferenceRotation);
             var hud = FindAnyObjectByType<HpBarUI>(FindObjectsInactive.Include);
             var hudRoot = hud != null ? hud.transform.parent : null;
             foreach (var corner in _corners)
@@ -88,7 +92,11 @@ namespace DesktopPlay
             {
                 var target = ((Component)component).transform;
                 if (seen.Add(target))
-                    _pins.Add(new Pin { Target = target });
+                    _pins.Add(new Pin
+                    {
+                        Target = target,
+                        IsTitlePanel = component is DockPanel || component is ScoreboardView,
+                    });
             }
             _restore = gameObject.AddComponent<DesktopScreenUiRestore>();
             _restore.Owner = this;
@@ -154,8 +162,11 @@ namespace DesktopPlay
                     pin.WorldRotation = pin.Target.rotation;
                     pin.HasPose = true;
                 }
-                Vector3 localPosition = inverse * (pin.WorldPosition - position);
-                Quaternion localRotation = inverse * pin.WorldRotation;
+                // 初回と帰港後では船の位置が異なるため、Titleの板だけは初回の視点を基準にする。
+                Vector3 referencePosition = pin.IsTitlePanel ? _titleReferencePosition : position;
+                Quaternion referenceInverse = pin.IsTitlePanel ? Quaternion.Inverse(_titleReferenceRotation) : inverse;
+                Vector3 localPosition = referenceInverse * (pin.WorldPosition - referencePosition);
+                Quaternion localRotation = referenceInverse * pin.WorldRotation;
                 pin.Target.SetPositionAndRotation(
                     view.position + view.rotation * localPosition,
                     view.rotation * localRotation);

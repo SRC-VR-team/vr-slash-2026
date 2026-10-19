@@ -271,11 +271,7 @@ namespace DesktopPlay
                 : _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 point = AimPoint(ray);
             Vector3 left = head + view * new Vector3(-0.3f, -0.3f, 0.45f);
-            rig.leftHandAnchor.SetPositionAndRotation(left,
-                Quaternion.LookRotation(point - left, view * Vector3.up) * Quaternion.Inverse(_rayHandRotation));
-            // Beamの原点は手の原点と異なるので、実際の銃口からもう一度照準を合わせる。
-            rig.leftHandAnchor.rotation = Quaternion.LookRotation(point - _rayOrigin.position, view * Vector3.up)
-                * Quaternion.Inverse(_rayHandRotation);
+            AimGunAt(point, left, view * Vector3.up);
 
             float elapsed = Time.time - _swingStartedAt;
             float angle = elapsed < SwingSeconds
@@ -303,6 +299,21 @@ namespace DesktopPlay
             _detector.transform.SetPositionAndRotation(
                 rig.rightHandAnchor.TransformPoint(_swordHandPosition),
                 hand * _swordHandRotation);
+        }
+
+        private void AimGunAt(Vector3 point, Vector3 handPosition, Vector3 up)
+        {
+            Vector3 offset = Quaternion.Inverse(_rayOrigin.rotation)
+                * (_rayOrigin.position - _rig.leftHandAnchor.position);
+            Vector3 direction = (point - handPosition).normalized;
+            // 近いパネルが銃口より手前に来ないよう、必要な距離だけ手を引く。
+            float distance = Mathf.Max(Vector3.Distance(point, handPosition), offset.magnitude + 0.1f);
+            handPosition = point - direction * distance;
+            // 手から対象へのベクトルは、銃口の横ずれと「銃口まで＋Rayの長さ」の合成になる。
+            float forward = Mathf.Sqrt(distance * distance - offset.x * offset.x - offset.y * offset.y);
+            Quaternion rotation = Quaternion.LookRotation(direction, up)
+                * Quaternion.FromToRotation(new Vector3(offset.x, offset.y, forward), Vector3.forward);
+            _rig.leftHandAnchor.SetPositionAndRotation(handPosition, rotation * Quaternion.Inverse(_rayHandRotation));
         }
 
         private Vector3 AimPoint(Ray ray)

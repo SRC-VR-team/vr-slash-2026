@@ -38,7 +38,8 @@ namespace DesktopPlay
                     return;
                 }
                 Result = "PASS: bootstrap/camera, UI/combat aim masks, four swing directions, re-enable subscriptions, "
-                    + "Title/InStage/Intermission/upgrade/GameOver/Title/Cleared/Passthrough/Title (API-driven)";
+                    + "Title/InStage/Intermission/upgrade/GameOver/Title/Cleared/Passthrough/Return pointer/Title, "
+                    + "Title layout stable after GameOver and two Return cycles (API-driven)";
             }
             catch (Exception error)
             {
@@ -59,7 +60,18 @@ namespace DesktopPlay
             Require(driver != null && driver.enabled && gm != null && gm.Phase == GamePhase.Title, "DesktopPlay Title");
             Require(Object.FindObjectsByType<DesktopRigDriver>(FindObjectsSortMode.None).Length == 1, "single driver");
             Require(rig.centerEyeAnchor.GetComponent<Camera>().isActiveAndEnabled, "centerEye camera enabled");
-            Require(Mathf.Abs(rig.centerEyeAnchor.localPosition.y - 1.6f) < 0.01f, "head height 1.6m");
+            var manager = Object.FindAnyObjectByType<OVRManager>();
+            float headHeight = manager != null && manager.trackingOriginType != OVRManager.TrackingOrigin.EyeLevel
+                ? 1.6f : 0f;
+            Require(Mathf.Abs(rig.centerEyeAnchor.localPosition.y - headHeight) < 0.01f, "head height matches tracking origin");
+            var titlePanels = new[]
+            {
+                Object.FindAnyObjectByType<DockPanel>().transform,
+                Object.FindAnyObjectByType<ScoreboardView>().transform,
+            };
+            var titlePoses = titlePanels.Select(t => new Pose(rig.centerEyeAnchor.InverseTransformPoint(t.position),
+                Quaternion.Inverse(rig.centerEyeAnchor.rotation) * t.rotation)).ToArray();
+            var titleScales = titlePanels.Select(t => t.lossyScale).ToArray();
             var start = Object.FindObjectsByType<DockButton>(FindObjectsSortMode.None).First(b =>
                 new SerializedObject(b).FindProperty("_action").enumValueIndex == (int)DockButton.DockAction.StartGame);
             CheckAimMasks(driver, start);
@@ -103,13 +115,99 @@ namespace DesktopPlay
             Require(gm.Phase == GamePhase.GameOver, "GameOver");
             yield return 3.5f;
             Require(gm.Phase == GamePhase.Title, "automatic GameOver return");
-            gm.RequestStartGame();
-            gm.ReportGoalReached(gm.StageId, true);
-            Require(gm.Phase == GamePhase.Cleared, "Cleared");
-            yield return 4.5f;
-            Require(gm.Phase == GamePhase.Passthrough, "Passthrough");
-            gm.RequestReturnToTitle();
-            Require(gm.Phase == GamePhase.Title, "return from Passthrough");
+            CheckTitleLayout(rig.centerEyeAnchor, titlePanels, titlePoses, titleScales);
+            for (int i = 0; i < 2; i++)
+            {
+                gm.RequestStartGame();
+                gm.ReportGoalReached(gm.StageId, true);
+                Require(gm.Phase == GamePhase.Cleared, "Cleared");
+                gm.ReportShipStopped();
+                yield return 4.5f;
+                Require(gm.Phase == GamePhase.Passthrough, "Passthrough");
+                CheckReturnPointer(driver, rig);
+                Require(gm.Phase == GamePhase.Title, "return from Passthrough");
+                yield return 0.1f;
+                CheckTitleLayout(rig.centerEyeAnchor, titlePanels, titlePoses, titleScales);
+            }
+        }
+
+        private static void CheckTitleLayout(Transform view, Transform[] panels, Pose[] poses, Vector3[] scales)
+        {
+            for (int i = 0; i < panels.Length; i++)
+            {
+                Require(Vector3.Distance(view.InverseTransformPoint(panels[i].position), poses[i].position) < 0.001f,
+                    panels[i].name + " Title distance/position unchanged");
+                Require(Quaternion.Angle(Quaternion.Inverse(view.rotation) * panels[i].rotation, poses[i].rotation) < 0.01f,
+                    panels[i].name + " Title orientation unchanged");
+                Require(Vector3.Distance(panels[i].lossyScale, scales[i]) < 0.001f,
+                    panels[i].name + " Title scale unchanged");
+            }
+        }
+
+        private static void CheckReturnPointer(DesktopRigDriver driver, OVRCameraRig rig)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var panel = Object.FindAnyObjectByType<PassthroughPanel>();
+            var board = panel.GetComponentInChildren<BoxCollider>();
+            var screen = Object.FindAnyObjectByType<DesktopScreenUi>();
+            var pointer = rig.GetComponentInParent<PlayerInput>().GetComponentInChildren<VrPointer>();
+            var input = rig.GetComponentInParent<PlayerInput>();
+            var select = typeof(PlayerInput).GetField("<SelectPressed>k__BackingField", flags);
+            var yaw = typeof(DesktopRigDriver).GetField("_yaw", flags);
+            var pitch = typeof(DesktopRigDriver).GetField("_pitch", flags);
+            var apply = typeof(DesktopRigDriver).GetMethod("ApplyPose", flags);
+            var aim = typeof(DesktopRigDriver).GetMethod("AimPoint", flags);
+            var pose = typeof(DesktopRigDriver).GetMethod("AimGunAt", flags);
+            var update = typeof(VrPointer).GetMethod("Update", flags);
+            var restore = typeof(DesktopScreenUi).GetMethod("RestoreWorldPoses", flags);
+            var layout = typeof(DesktopScreenUi).GetMethod("LateUpdate", flags);
+            float oldYaw = (float)yaw.GetValue(driver);
+            float oldPitch = (float)pitch.GetValue(driver);
+            bool oldSelect = input.SelectPressed;
+            Vector3 originalOffset = rig.leftHandAnchor.InverseTransformPoint(
+                ((Transform)typeof(VrPointer).GetField("_rayOrigin", flags).GetValue(pointer)).position);
+            Require(board != null && board.enabled && board.gameObject.activeInHierarchy, "Return collider active");
+            try
+            {
+                select.SetValue(input, false);
+                foreach (float angle in new[] { -60f, 0f, 60f })
+                {
+                    restore.Invoke(screen, null);
+                    yaw.SetValue(driver, angle);
+                    pitch.SetValue(driver, 15f);
+                    apply.Invoke(driver, new object[] { rig });
+                    layout.Invoke(screen, null);
+                    foreach (float x in new[] { -0.35f, 0f, 0.35f })
+                    foreach (float y in new[] { -0.35f, 0f, 0.35f })
+                    {
+                        Vector3 target = board.transform.TransformPoint(board.center
+                            + Vector3.Scale(board.size, new Vector3(x, y, 0f)));
+                        var ray = new Ray(rig.centerEyeAnchor.position, target - rig.centerEyeAnchor.position);
+                        Vector3 point = (Vector3)aim.Invoke(driver, new object[] { ray });
+                        Vector3 hand = rig.centerEyeAnchor.TransformPoint(new Vector3(-0.3f, -0.3f, 0.45f));
+                        pose.Invoke(driver, new object[] { point, hand, rig.centerEyeAnchor.up });
+                        Physics.SyncTransforms();
+                        update.Invoke(pointer, null);
+                        Require(ReferenceEquals(typeof(VrPointer).GetField("_pointed", flags).GetValue(pointer), panel),
+                            $"Return pointer hits at yaw={angle}, x={x}, y={y}");
+                    }
+                }
+                select.SetValue(input, true);
+                update.Invoke(pointer, null);
+                Require(GameManager.Instance.Phase == GamePhase.Title, "Return selected through production VrPointer");
+                var origin = (Transform)typeof(VrPointer).GetField("_rayOrigin", flags).GetValue(pointer);
+                Require(Vector3.Distance(rig.leftHandAnchor.InverseTransformPoint(origin.position), originalOffset) < 0.0001f,
+                    "gun local offset unchanged");
+            }
+            finally
+            {
+                select.SetValue(input, oldSelect);
+                yaw.SetValue(driver, oldYaw);
+                pitch.SetValue(driver, oldPitch);
+                restore.Invoke(screen, null);
+                apply.Invoke(driver, new object[] { rig });
+                layout.Invoke(screen, null);
+            }
         }
 
         private static void CheckAimMasks(DesktopRigDriver driver, DockButton start)
