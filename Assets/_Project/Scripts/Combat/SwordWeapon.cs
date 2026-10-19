@@ -52,10 +52,11 @@ public sealed class SwordWeapon : MonoBehaviour
     }
 
     /// <summary>
-    /// いま刃が薙いでいる面（#57）。切断の見た目はこの面で決まる。
+    /// 刃の平たい面（#57）。★切断には、まず <see cref="SweptPlane"/>（実際に刃が通った面）を使い、
+    /// これは刃がほとんど動いていない（突きなど）ときの代わりにだけ使う。
     ///
-    /// ★「攻撃が来た方向」ではなく「刃が通った面」であることが重要。
-    ///   前者で切ると、横に薙いでも輪切りになって軌跡と一致しない。
+    /// ★_cutPlaneNormalAxis は「刃の平たい面の法線」になる軸を選ぶこと。
+    ///   刃の長さ方向の軸（PlayerRig の Root では Up）を選ぶと、刃に垂直な面で切れてしまう。
     /// </summary>
     public Plane CutPlane
     {
@@ -69,6 +70,24 @@ public sealed class SwordWeapon : MonoBehaviour
 
             return new Plane(AxisOf(t, _cutPlaneNormalAxis), t.position);
         }
+    }
+
+    /// <summary>
+    /// いま刃が実際に通った面（#57）。刃（根元 → 刃先）と刃先の速度が張る面。切断の見た目はこの面で決まる。
+    ///
+    /// ★「攻撃が来た方向」でも「刃の向き」でもなく「刃が通った軌跡」であることが重要。
+    ///   刃の向きだけで決めると、手首をひねって振ったときに軌跡と違う向きで割れる。
+    /// ★TipVelocity は SwordSwingDetector が船の移動を除いて測っているので、船の速さは混ざらない。
+    /// </summary>
+    private Plane SweptPlane(in SwordSwing swing)
+    {
+        Vector3 normal = Vector3.Cross(swing.BladeDirection, swing.TipVelocity);
+        if (normal.sqrMagnitude < 0.0001f)
+        {
+            return CutPlane; // ほとんど動いていない（突きなど）。刃の平たい面で代用する
+        }
+
+        return new Plane(normal.normalized, swing.RootPosition);
     }
 
     private static Vector3 AxisOf(Transform t, BladeAxis axis)
@@ -95,8 +114,7 @@ public sealed class SwordWeapon : MonoBehaviour
     private bool _loggedMissingDetector;
 
     private static readonly List<IWeaponModule> _noModules = new List<IWeaponModule>();
-    public IReadOnlyList<IWeaponModule> Modules =>
-        _host != null ? _host.Modules : _noModules;
+    public IReadOnlyList<IWeaponModule> Modules => _host != null ? _host.Modules : _noModules;
 
     /// <summary>同じ振りで新しく命中した標的ごとに1回。</summary>
     public event System.Action<SwordHit> OnHitLanded;
@@ -120,7 +138,8 @@ public sealed class SwordWeapon : MonoBehaviour
             _loggedMissingDetector = true;
             Debug.LogWarning(
                 "[SwordWeapon] SwordSwingDetector が未設定です。この剣は当たり判定を行いません（#150）。",
-                this);
+                this
+            );
         }
     }
 
@@ -143,6 +162,13 @@ public sealed class SwordWeapon : MonoBehaviour
         _swingDamage = _damage;
         foreach (IWeaponModule module in Modules)
         {
+            if (module is IWeaponBaseDamageOverride damageOverride)
+            {
+                damageOverride.OverrideBaseDamage(ref _swingDamage);
+            }
+        }
+        foreach (IWeaponModule module in Modules)
+        {
             module.ModifyDamage(ref _swingDamage);
         }
 
@@ -159,7 +185,10 @@ public sealed class SwordWeapon : MonoBehaviour
         FireContext context = new FireContext(
             swing.RootPosition,
             direction.normalized,
-            _swingDamage);
+            _swingDamage,
+            swing.TipVelocity,
+            SweptPlane(swing).normal
+        );
         foreach (IWeaponModule module in Modules)
         {
             module.OnSwing(context);
@@ -207,7 +236,7 @@ public sealed class SwordWeapon : MonoBehaviour
     {
         // ★1回の掃引の間は同じ面を使う。相手ごとに取り直すと、刃が動いている最中に
         //   微妙に違う面が渡り、同じ一振りで割れ方がバラつく。
-        Plane cutPlane = CutPlane;
+        Plane cutPlane = SweptPlane(swing);
 
         for (int i = 0; i < count; i++)
         {
@@ -217,18 +246,25 @@ public sealed class SwordWeapon : MonoBehaviour
                 continue;
             Vector3 point = collider.ClosestPoint(swing.TipPosition);
             Vector3 targetCenter = collider.bounds.center;
-            Vector3 nearSurfacePoint = FindNearSurfacePoint(collider, swing.RootPosition, targetCenter);
+            Vector3 nearSurfacePoint = FindNearSurfacePoint(
+                collider,
+                swing.RootPosition,
+                targetCenter
+            );
             SwordHit hit = new SwordHit(
                 point,
                 targetCenter,
                 nearSurfacePoint,
                 target,
                 _swingId,
-                swing);
+                swing
+            );
 
             // Normal は「この一撃で割れる面の法線」（#57 の規約）。
             // 刃が薙いだ面をそのまま渡すので、斬った軌跡どおりに割れる。
-            target.TakeDamage(new DamageInfo(_swingDamage, point, cutPlane.normal, DamageType.Sword));
+            target.TakeDamage(
+                new DamageInfo(_swingDamage, point, cutPlane.normal, DamageType.Sword)
+            );
             OnHitLanded?.Invoke(hit);
             if (target.BuildsCombo)
             {
@@ -243,12 +279,18 @@ public sealed class SwordWeapon : MonoBehaviour
                         target,
                         _swingDamage,
                         WeaponKind.Sword,
-                        ShotKind.Hitscan));
+                        ShotKind.Hitscan
+                    )
+                );
             }
         }
     }
 
-    private static Vector3 FindNearSurfacePoint(Collider collider, Vector3 bladeRoot, Vector3 targetCenter)
+    private static Vector3 FindNearSurfacePoint(
+        Collider collider,
+        Vector3 bladeRoot,
+        Vector3 targetCenter
+    )
     {
         Vector3 toCenter = targetCenter - bladeRoot;
         if (toCenter.sqrMagnitude > 0.000001f)

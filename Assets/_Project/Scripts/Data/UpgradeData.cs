@@ -13,7 +13,17 @@ public class UpgradeData : ScriptableObject
 {
     public string displayName;
     public string description;
+
+    [Header("リザルト画面（スコアボード）のアイコン")]
+    [Tooltip("適用していないときのアイコン（白黒の _negative 版）。少し暗くして表示する")]
     public Sprite icon;
+
+    [Tooltip("適用したときのアイコン（色付き）")]
+    public Sprite iconSelected;
+
+    public Sprite image;
+
+    public Sprite onHoverImage;
 
     /// <summary>剣用モジュールを銃に付けないための振り分け。</summary>
     public WeaponKind target;

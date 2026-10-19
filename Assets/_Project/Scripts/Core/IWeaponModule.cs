@@ -28,6 +28,8 @@ public struct ShotSpec
     public ShotKind Kind;
     public Vector3 Origin;
     public Vector3 Direction;
+    /// <summary>パーツの発射基準。持続演出の追従と同一銃口の発光の集約に使う。</summary>
+    public Transform FirePoint;
     public float Damage;
     public bool ApplyDamageModifiers;
 
@@ -120,12 +122,21 @@ public readonly struct FireContext
     public readonly Vector3 Origin;
     public readonly Vector3 Direction;
     public readonly float BaseDamage;
+    public readonly Vector3 SwingDirection;
+    public readonly Vector3 CutPlaneNormal;
 
-    public FireContext(Vector3 origin, Vector3 direction, float baseDamage)
+    public FireContext(
+        Vector3 origin,
+        Vector3 direction,
+        float baseDamage,
+        Vector3 swingDirection = default,
+        Vector3 cutPlaneNormal = default)
     {
         Origin = origin;
         Direction = direction;
         BaseDamage = baseDamage;
+        SwingDirection = swingDirection;
+        CutPlaneNormal = cutPlaneNormal;
     }
 }
 
@@ -202,6 +213,11 @@ public interface IWeaponModule
 
     /// <summary>命中時の追加効果（ドレイン等）。爆発・伝播雷撃は弾なのでここではない。</summary>
     void OnHit(in HitContext ctx) { }
+}
+
+public interface IWeaponBaseDamageOverride
+{
+    void OverrideBaseDamage(ref float damage);
 }
 
 /// <summary>射撃結果に合わせて再生するレーザー演出。</summary>

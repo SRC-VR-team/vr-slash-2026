@@ -101,6 +101,12 @@ public sealed class ControllerRecordingPlayer : MonoBehaviour
     [SerializeField]
     private bool _injectLeftGrip;
 
+    [Tooltip("ChargeHeld（#167）。")]
+    [SerializeField]
+    private bool _injectCharge;
+
+    private bool _holdChargeForSandbox;
+
     private sealed class InputChannel
     {
         public string HeldName;
@@ -140,6 +146,12 @@ public sealed class ControllerRecordingPlayer : MonoBehaviour
             HeldName = "GripHeld",
             Read = s => s.gripHeld,
             Enabled = p => p._injectLeftGrip,
+        },
+        new InputChannel
+        {
+            HeldName = "ChargeHeld",
+            Read = s => s.rightTriggerHeld,
+            Enabled = p => p._injectCharge,
         },
     };
 
@@ -321,6 +333,7 @@ public sealed class ControllerRecordingPlayer : MonoBehaviour
     {
         _state = PlaybackState.Released;
         Paused = false;
+        _holdChargeForSandbox = false;
         foreach (InputChannel channel in _channels)
         {
             channel.Previous = false;
@@ -328,6 +341,11 @@ public sealed class ControllerRecordingPlayer : MonoBehaviour
         }
 
         RestorePlayerInput();
+    }
+
+    public void SetChargeHeldForSandbox(bool held)
+    {
+        _holdChargeForSandbox = held;
     }
 
     public string Snapshot()
@@ -532,6 +550,8 @@ public sealed class ControllerRecordingPlayer : MonoBehaviour
                 continue;
 
             bool held = playing && channel.Read(sample);
+            if (channel.HeldName == "ChargeHeld" && _injectCharge && _state != PlaybackState.Released)
+                held |= _holdChargeForSandbox;
             channel.Held.SetValue(_playerInput, held);
             channel.Pressed?.SetValue(_playerInput, held && !channel.Previous);
             channel.Previous = held;

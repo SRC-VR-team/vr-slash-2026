@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8d4e80d9eceee2e15b3c9224e69bb01, type: 3}
+  m_Name: Charge
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
+  displayName: "\u30C1\u30E3\u30FC\u30B8\u65AC\u6483"
+  description: "\u53F3\u30C8\u30EA\u30AC\u30FC\u3092\u305F\u3081\u3066\u5263\u3092\u632F\u308B\u3068\u98DB\u3076\u65AC\u6483\u3092\u653E\u3064\u30021\u79D2\u306740\u30C0\u30E1\u30FC\u30B8\u30FB\u5C04\u7A0B20m\u30012\u79D2\u306780\u30C0\u30E1\u30FC\u30B8\u30FB\u5C04\u7A0B30m\u3002"
+  icon: {fileID: 21300000, guid: a2dbc733b36eab44da2f5450cbe18c74, type: 3}
+  iconSelected: {fileID: 21300000, guid: f5b31551e41dd654fbfe1cfb152837f9, type: 3}
+  image: {fileID: 21300000, guid: d2177adc846c7424da791e1843f55cbd, type: 3}
+  onHoverImage: {fileID: 21300000, guid: 0a315f41c891f5a42b74b408e6cf734d, type: 3}
+  target: 0
+  socketName: grip
+  modulePrefab: {fileID: 1993184432223709790, guid: 2770cbda1bfddc84aab2b41508bc09ff, type: 3}

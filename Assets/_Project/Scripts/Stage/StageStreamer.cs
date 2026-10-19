@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// チャンクを順に生成して繋ぐ（#60）。M1 は「起動時に生成して繋ぐだけ」で、破棄も先読みもしない。
+/// チャンクを順に生成して繋ぐ（#60）。起動時に先頭から ResidentChunks 個を組み、
+/// ステージが進むたびに「今のステージの2つ先」まで読み足す（破棄はしない）。
 ///
 /// ★この方式の最大の利点はリセットが単純になること。
 ///   ResetStage / ResetSession で Stage が戻すべきもの（_fired の解除・破壊済み障害物の復元）は、
@@ -22,11 +24,14 @@ public sealed class StageStreamer : MonoBehaviour
     [SerializeField]
     private Transform _start;
 
-    /// <summary>
-    /// 常に「前・現在・次」の3つを保つ（M1 は列が2個なので実質2つで止まる）。
-    /// M2 で破棄を足すとき「どこまで残すか」の判断が要らなくなる。
-    /// </summary>
+    /// <summary>起動時（Dock に居る間）に組んでおく数。ステージ1から見て「現在・次・その次」。</summary>
     private const int ResidentChunks = 3;
+
+    /// <summary>
+    /// ステージ開始時に、今のステージから何個先まで読み込んでおくか。
+    /// ★1つ先だけだと、次のチャンクがステージの途中で目の前に突然現れることがあるので2つ先まで。
+    /// </summary>
+    private const int LookAheadChunks = 2;
 
     private readonly List<StageChunk> _loaded = new List<StageChunk>();
 
@@ -60,32 +65,64 @@ public sealed class StageStreamer : MonoBehaviour
     /// </summary>
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        // 走行が終わった時点で破棄する。この2つは仮想世界が隠れているフェーズなので、
-        // 消えるところがプレイヤーに見えない。
-        //   Passthrough … 現実が見えている（#56）
-        //   GameOver    … 暗転演出の裏（#47 の ScreenFader）
-        if (next == GamePhase.Passthrough || next == GamePhase.GameOver)
+        // Passthrough は現実が見えている（#56）ので、入った時点で破棄しても見えない。
+        if (next == GamePhase.Passthrough)
         {
             Clear();
             return;
         }
 
-        // Title で組み直す。Dock に居る間もステージが見えている状態になる。
         if (next == GamePhase.Title)
         {
+            // ★GameOver の間はノイズが視界を覆っていく途中なので、ステージを残しておく（#188）。
+            //   覆い尽くした後の Title で破棄し、★作り直しは次のフレームに回す（上の理由）。
+            if (prev == GamePhase.GameOver)
+            {
+                Clear();
+                StartCoroutine(BuildInitialNextFrame());
+                return;
+            }
+
+            // Title で組み直す。Dock に居る間もステージが見えている状態になる。
             BuildInitial();
+            return;
+        }
+
+        // ★ステージが進んだら先を読み足す。起動時に組んだ数だけでは、ステージが
+        //   ResidentChunks より多いと最後のほうのチャンク（と経路）が作られず、船が進めなくなる。
+        //   PhaseManager は StageId を進めてから InStage にするので、ここで読む StageId は新しい値。
+        if (next == GamePhase.InStage)
+        {
+            int stageId = GameManager.Instance != null ? GameManager.Instance.StageId : 1;
+            EnsureLoaded(stageId + LookAheadChunks);
         }
     }
 
-    /// <summary>
-    /// 常駐数まで埋める。既に埋まっていれば GetChunkAt が null を返すので何も起きない
-    /// （＝何度呼んでも安全）。
-    /// </summary>
+    private IEnumerator BuildInitialNextFrame()
+    {
+        yield return null;
+        BuildInitial();
+    }
+
+    /// <summary>起動時の数まで埋める。既に埋まっていれば何もしない（＝何度呼んでも安全）。</summary>
     public void BuildInitial()
     {
-        for (int i = 0; i < ResidentChunks; i++)
+        EnsureLoaded(ResidentChunks);
+    }
+
+    /// <summary>
+    /// 先頭から count 個のチャンクがある状態にする。列の終わりに着いたらそこで止まる。
+    /// ★「足りない分だけ足す」ので、何度呼んでも二重には作らない。
+    ///   （以前の「ResidentChunks 回 LoadNext」は、既に埋まっていると更に先を作ってしまっていた）
+    /// </summary>
+    private void EnsureLoaded(int count)
+    {
+        while (_loaded.Count < count)
         {
-            LoadNext();
+            if (!LoadNext())
+            {
+                return;
+            }
         }
     }
 
@@ -103,12 +140,13 @@ public sealed class StageStreamer : MonoBehaviour
         _loaded.Clear();
     }
 
-    private void LoadNext()
+    /// <summary>次のチャンクを1つ作って繋ぐ。作れなかった（列の終わり・未設定）ら false。</summary>
+    private bool LoadNext()
     {
         if (_sequence == null)
         {
             Debug.LogWarning("[StageStreamer] _sequence が未設定です。", this);
-            return;
+            return false;
         }
 
         // ★添字（0 始まり）と stageId（1 始まり）は別物。
@@ -116,7 +154,7 @@ public sealed class StageStreamer : MonoBehaviour
         StageChunk prefab = _sequence.GetChunkAt(index);
         if (prefab == null)
         {
-            return; // 列の終わり。何もしない
+            return false; // 列の終わり。何もしない
         }
 
         Transform socket = index == 0 ? _start : _loaded[index - 1].Exit;
@@ -149,5 +187,6 @@ public sealed class StageStreamer : MonoBehaviour
         Debug.Log($"[Chunk] index={index} stageId={stageId} isFinal={isFinal} pos={pos}", chunk);
 
         _loaded.Add(chunk);
+        return true;
     }
 }
