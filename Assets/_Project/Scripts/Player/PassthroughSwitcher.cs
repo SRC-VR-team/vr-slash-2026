@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// クリア後に現実世界（パススルー）へ切り替える（#56）。
@@ -37,6 +38,7 @@ public sealed class PassthroughSwitcher : MonoBehaviour
     // 元に戻せるように、切り替える前の値を覚えておく。
     private CameraClearFlags _savedClearFlags;
     private Color _savedBackground;
+    private bool _savedPostProcessing;
     private bool _saved;
 
     private void Awake()
@@ -132,6 +134,10 @@ public sealed class PassthroughSwitcher : MonoBehaviour
     /// <summary>
     /// 1. Camera Clear Flags を Solid Color、背景色のアルファを 0 にする（Skybox を切る）。
     /// アルファ 0 で塗らないと、パススルー映像の手前に不透明な背景が残って現実が見えない。
+    ///
+    /// ★ポストプロセスもパススルー中は切る。RP Asset の「Post Processing の Alpha 出力」が
+    ///   オフなので、ポストプロセスを通すとアルファが 1 で塗られ、現実の映像が隠れてしまう
+    ///   （ビネット等が現実に乗る問題もこれで一緒に消える）。
     /// </summary>
     private void ApplyCamera(bool on)
     {
@@ -140,17 +146,25 @@ public sealed class PassthroughSwitcher : MonoBehaviour
             return;
         }
 
+        UniversalAdditionalCameraData cameraData = _camera.GetUniversalAdditionalCameraData();
+
         if (on)
         {
             if (!_saved)
             {
                 _savedClearFlags = _camera.clearFlags;
                 _savedBackground = _camera.backgroundColor;
+                _savedPostProcessing = cameraData != null && cameraData.renderPostProcessing;
                 _saved = true;
             }
 
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            if (cameraData != null)
+            {
+                cameraData.renderPostProcessing = false;
+            }
+
             return;
         }
 
@@ -158,6 +172,11 @@ public sealed class PassthroughSwitcher : MonoBehaviour
         {
             _camera.clearFlags = _savedClearFlags;
             _camera.backgroundColor = _savedBackground;
+            if (cameraData != null)
+            {
+                cameraData.renderPostProcessing = _savedPostProcessing;
+            }
+
             _saved = false;
         }
     }
