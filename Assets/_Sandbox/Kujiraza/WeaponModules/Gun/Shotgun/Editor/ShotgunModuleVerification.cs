@@ -182,9 +182,11 @@ public static class ShotgunModuleVerification
             .ToArray();
         Require(effects.Length == 1 && effects[0].IsPlaying && effects[0].gameObject.activeSelf,
             "one E-9 effect plays for a shotgun shot");
-        Require(Vector3.Distance(effects[0].transform.position, _muzzle.position) < 0.001f
-            && Quaternion.Angle(effects[0].transform.rotation, _muzzle.rotation) < 0.1f,
-            "E-9 is positioned and oriented at the muzzle");
+        var firePoint = (Transform)new SerializedObject(_shotgun).FindProperty("_firePoint").objectReferenceValue;
+        Require(firePoint != null
+            && Vector3.Distance(effects[0].transform.position, firePoint.position) < 0.0001f
+            && Quaternion.Angle(effects[0].transform.rotation, firePoint.rotation) < 0.1f,
+            "E-9 is positioned and oriented at the shotgun FirePoint");
         yield return Wait(0.3f);
         Require(!effects[0].IsPlaying && !effects[0].gameObject.activeSelf,
             "E-9 hides itself after natural completion");
