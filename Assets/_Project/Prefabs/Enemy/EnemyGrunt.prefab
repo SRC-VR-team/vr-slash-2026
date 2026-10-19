@@ -262,7 +262,7 @@ MonoBehaviour:
   _view: {fileID: 3461774797746359209}
   _cutOnDeath: 1
   _cutTarget: {fileID: 0}
-  _capMaterial: {fileID: 0}
+  _capMaterial: {fileID: 2100000, guid: 77902aae93834aaaa9545acdc38d5b5c, type: 2}
   _separationImpulse: 2
   _pieceLifetime: 3
 --- !u!114 &4320500558793415945

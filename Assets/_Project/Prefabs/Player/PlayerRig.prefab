@@ -2109,7 +2109,7 @@ MonoBehaviour:
     m_Bits: 64
   _swingDetector: {fileID: 7237104981935545893}
   _cutPlaneSource: {fileID: 0}
-  _cutPlaneNormalAxis: 0
+  _cutPlaneNormalAxis: 1
 --- !u!114 &7237104981935545893
 MonoBehaviour:
   m_ObjectHideFlags: 0
