@@ -12,7 +12,12 @@ using UnityEngine;
 ///   Die()              … プレイヤーが倒した。ReportEnemyDefeated を呼ぶ
 ///   DespawnSilently()  … 倒していない敵の掃除（#43 の DespawnAll）。加点しない
 /// </summary>
-public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusReceiver, IStatusAcceptor
+public sealed class EnemyHealth
+    : MonoBehaviour,
+        IDamageable,
+        IThreat,
+        IStatusReceiver,
+        IStatusAcceptor
 {
     public static event Action<EnemyHealth, Vector3, Vector3> DamageOverTimeApplied;
 
@@ -39,6 +44,16 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     [Tooltip("断面のマテリアル。null なら元のサブメッシュ 0 に含める")]
     [SerializeField]
     private Material _capMaterial;
+
+    [Tooltip("断面が真っ赤なまま保つ秒数（CutSurface.shader のとき）")]
+    [SerializeField, Min(0f)]
+    private float _capHotSeconds = 0.25f;
+
+    [Tooltip(
+        "断面が赤熱から黒曜石になるまでの秒数（CutSurface.shader のとき）。破片の寿命より短くする"
+    )]
+    [SerializeField, Min(0.01f)]
+    private float _capCoolSeconds = 1.5f;
 
     [Tooltip("破片を突き放す力")]
     [SerializeField]
@@ -139,12 +154,14 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
             return;
         }
 
-        if (_dotInterval <= 0f ||
-            float.IsNaN(_dotInterval) ||
-            float.IsInfinity(_dotInterval) ||
-            _dotDamagePerTick <= 0f ||
-            float.IsNaN(_dotDamagePerTick) ||
-            float.IsInfinity(_dotDamagePerTick))
+        if (
+            _dotInterval <= 0f
+            || float.IsNaN(_dotInterval)
+            || float.IsInfinity(_dotInterval)
+            || _dotDamagePerTick <= 0f
+            || float.IsNaN(_dotDamagePerTick)
+            || float.IsInfinity(_dotDamagePerTick)
+        )
         {
             ResetDamageOverTime();
             return;
@@ -152,10 +169,12 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
         float now = Time.time;
         const float boundaryEpsilon = 0.0001f;
-        while (_dotActive &&
-               _isAlive &&
-               now >= _dotNextTick &&
-               _dotNextTick <= _dotUntil + boundaryEpsilon)
+        while (
+            _dotActive
+            && _isAlive
+            && now >= _dotNextTick
+            && _dotNextTick <= _dotUntil + boundaryEpsilon
+        )
         {
             TakeDamage(
                 new DamageInfo(
@@ -235,24 +254,24 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
     private void ApplyDamageOverTime(in StatusInfo info)
     {
-        if (!_isAlive ||
-            info.TickInterval <= 0f ||
-            info.Duration <= 0f ||
-            float.IsNaN(info.TickInterval) ||
-            float.IsInfinity(info.TickInterval) ||
-            float.IsNaN(info.Duration) ||
-            float.IsInfinity(info.Duration) ||
-            info.AmountPerSecond <= 0f ||
-            float.IsNaN(info.AmountPerSecond) ||
-            float.IsInfinity(info.AmountPerSecond))
+        if (
+            !_isAlive
+            || info.TickInterval <= 0f
+            || info.Duration <= 0f
+            || float.IsNaN(info.TickInterval)
+            || float.IsInfinity(info.TickInterval)
+            || float.IsNaN(info.Duration)
+            || float.IsInfinity(info.Duration)
+            || info.AmountPerSecond <= 0f
+            || float.IsNaN(info.AmountPerSecond)
+            || float.IsInfinity(info.AmountPerSecond)
+        )
         {
             return;
         }
 
         float damagePerTick = info.AmountPerSecond * info.TickInterval;
-        if (damagePerTick <= 0f ||
-            float.IsNaN(damagePerTick) ||
-            float.IsInfinity(damagePerTick))
+        if (damagePerTick <= 0f || float.IsNaN(damagePerTick) || float.IsInfinity(damagePerTick))
         {
             return;
         }
@@ -272,9 +291,10 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
         // DoT死亡時の切断面は、敵の移動に追従するようローカル座標で保持する。
         Vector3 point = _hasLastHit ? _lastHit.Point : transform.position;
-        Vector3 normal = _hasLastHit && _lastHit.Normal.sqrMagnitude > 0.000001f
-            ? _lastHit.Normal.normalized
-            : Vector3.up;
+        Vector3 normal =
+            _hasLastHit && _lastHit.Normal.sqrMagnitude > 0.000001f
+                ? _lastHit.Normal.normalized
+                : Vector3.up;
         _dotLocalPoint = transform.InverseTransformPoint(point);
         _dotLocalNormal = transform.InverseTransformDirection(normal).normalized;
         DamageOverTimeApplied?.Invoke(this, point, normal);
@@ -301,8 +321,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     public bool IsDamageOverTimeActive => _dotActive;
 
     /// <summary>DoTの残り時間。Sandbox検証の読み取り用。</summary>
-    public float DamageOverTimeRemaining =>
-        _dotActive ? Mathf.Max(0f, _dotUntil - Time.time) : 0f;
+    public float DamageOverTimeRemaining => _dotActive ? Mathf.Max(0f, _dotUntil - Time.time) : 0f;
 
     /// <summary>敵はコンボに数える（障害物 #59 とプレイヤー #41 は false）。</summary>
     public bool BuildsCombo => true;
@@ -380,8 +399,22 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
             Rigidbody rb = piece.AddComponent<Rigidbody>();
 
+            MeshRenderer pieceRenderer = piece.GetComponent<MeshRenderer>();
+
+            // 断面を赤熱 → 黒曜石へ冷ます。★MeshCut は断面を最後のサブメッシュにする。
+            if (_capMaterial != null)
+            {
+                piece
+                    .AddComponent<CutSurfaceCooling>()
+                    .Begin(
+                        pieceRenderer.sharedMaterials.Length - 1,
+                        _capHotSeconds,
+                        _capCoolSeconds
+                    );
+            }
+
             // 断面のどちら側にあるかで突き放す向きを決める（破片が何個でも成り立つ）。
-            Vector3 center = piece.GetComponent<MeshRenderer>().bounds.center;
+            Vector3 center = pieceRenderer.bounds.center;
             Vector3 dir = plane.GetDistanceToPoint(center) >= 0f ? plane.normal : -plane.normal;
             rb.AddForce(dir * _separationImpulse, ForceMode.Impulse);
 
