@@ -1403,10 +1403,16 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _chainLightning?.Stop();
     }
 
-    /// <summary>弾と同じ位置・向きで発光する。同時に発射する銃口の数だけ生成して再利用する。</summary>
+    /// <summary>
+    /// 弾と同じ位置・向きで発光する。同時に発射する銃口の数だけ生成して再利用する。
+    /// エフェクトは銃の子にして、プレイヤーが動いても火花が置き去りにならないようにする（#260）。
+    /// </summary>
     private void PlayMuzzleEffect(in ShotSpec shot, ref int muzzleIndex)
     {
         Transform source = shot.FirePoint != null ? shot.FirePoint : _muzzle;
+        if (source == null)
+            return;
+
         Quaternion rotation = Quaternion.LookRotation(shot.Direction, source.up);
 
         if (shot.Kind == ShotKind.Spread)
@@ -1426,11 +1432,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
             if (_shotgunMuzzleEffect == null)
             {
-                _shotgunMuzzleEffect = Instantiate(
-                    _shotgunMuzzleEffectPrefab,
-                    shot.Origin,
-                    rotation
-                );
+                _shotgunMuzzleEffect = Instantiate(_shotgunMuzzleEffectPrefab, transform, false);
                 if (_shotgunMuzzleEffect == null)
                     return;
 
@@ -1438,10 +1440,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _shotgunMuzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
             }
 
-            _shotgunMuzzleEffect.transform.SetPositionAndRotation(
-                shot.Origin,
-                rotation
-            );
+            PlaceMuzzleEffect(_shotgunMuzzleEffect.transform, in shot, rotation);
             _shotgunMuzzleEffect.Play();
             return;
         }
@@ -1461,7 +1460,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         if (muzzleIndex == _muzzleEffects.Count)
         {
-            var created = Instantiate(_muzzleEffectPrefab, shot.Origin, rotation);
+            var created = Instantiate(_muzzleEffectPrefab, transform, false);
             if (created == null)
             {
                 return;
@@ -1473,8 +1472,31 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         GunMuzzleEffect effect = _muzzleEffects[muzzleIndex++];
-        effect.transform.SetPositionAndRotation(shot.Origin, rotation);
+        PlaceMuzzleEffect(effect.transform, in shot, rotation);
         effect.Play();
+    }
+
+    /// <summary>
+    /// 発砲エフェクトを銃の子に置き、発射位置・向きに合わせる。
+    /// 銃は一様に拡大されているため、親の拡大率を打ち消してワールド空間での大きさを保つ。
+    /// </summary>
+    private void PlaceMuzzleEffect(Transform effect, in ShotSpec shot, Quaternion rotation)
+    {
+        effect.SetParent(transform, false);
+        effect.localPosition = transform.InverseTransformPoint(shot.Origin);
+        effect.localRotation = Quaternion.Inverse(transform.rotation) * rotation;
+
+        Vector3 scale = transform.lossyScale;
+        effect.localScale = new Vector3(
+            InverseScale(scale.x),
+            InverseScale(scale.y),
+            InverseScale(scale.z)
+        );
+    }
+
+    private static float InverseScale(float value)
+    {
+        return Mathf.Abs(value) > 0.000001f ? 1f / value : 1f;
     }
 
     private void StopMuzzleEffect()
