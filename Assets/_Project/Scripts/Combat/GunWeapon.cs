@@ -132,6 +132,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private Vector3 _shotEffectOrigin;
     private Vector3 _shotEffectDirection;
     private Transform _shotEffectFirePoint;
+    private Transform _shotEffectStopSource;
     private float _shotEffectLength;
     private float _shotEffectRange;
     private int _shotEffectPierceCount;
@@ -263,6 +264,19 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void LateUpdate()
     {
         AdvanceTriggerAnimation(Time.deltaTime);
+        FollowStoppingShotEffect();
+    }
+
+    /// <summary>
+    /// 停止後の残光も銃口に追従させる。船が進んでもビームの根元だけ取り残されないようにする（#260）。
+    /// 収束中以外は何もしない。
+    /// </summary>
+    private void FollowStoppingShotEffect()
+    {
+        if (_shotEffect == null || _shotEffectStopSource == null)
+            return;
+
+        _shotEffect.FollowStopping(_shotEffectStopSource.position);
     }
 
     private void AdvanceTriggerAnimation(float deltaTime)
@@ -1197,6 +1211,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _shotEffectOrigin = s.Origin;
         _shotEffectDirection = s.Direction;
         _shotEffectFirePoint = s.FirePoint != null ? s.FirePoint : _muzzle;
+        _shotEffectStopSource = null;
         _shotEffectLength = Vector3.Distance(s.Origin, endpoint);
         _shotEffectRange = GetShotRange(in s);
         _shotEffectPierceCount = Mathf.Max(1, s.PierceCount);
@@ -1325,6 +1340,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void StopShotEffect()
     {
+        // 収束に入る瞬間の銃口を覚えておき、残光が消えるまで LateUpdate で追従させる（#260）。
+        if (_shotEffectPlaying)
+            _shotEffectStopSource = _shotEffectFirePoint != null ? _shotEffectFirePoint : _muzzle;
+
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
         _shotEffectFirePoint = null;
@@ -1336,6 +1355,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             Destroy(_shotEffectObject);
         _shotEffect = null;
         _shotEffectObject = null;
+        _shotEffectStopSource = null;
         _shotEffectPlaying = false;
     }
 

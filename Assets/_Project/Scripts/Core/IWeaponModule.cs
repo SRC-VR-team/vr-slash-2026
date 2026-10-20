@@ -229,5 +229,8 @@ public interface ILaserShotEffect
     /// <summary>ダメージTickとは独立して、表示の姿勢・長さだけを更新する。</summary>
     void Refresh(Vector3 origin, Vector3 direction, float length);
 
+    /// <summary>停止の残光が消えるまでの間、起点だけを追従させる。停止中以外は何もしない。</summary>
+    void FollowStopping(Vector3 origin);
+
     void Stop();
 }
