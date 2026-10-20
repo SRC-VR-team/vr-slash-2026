@@ -35,6 +35,10 @@ public sealed class CutPieceFloat : MonoBehaviour
         _body.useGravity = true;
         _body.linearDamping = 0f;
         _body.angularDamping = 0.05f;
+
+        // ★浮いている間に止まった Rigidbody は眠っていて、重力を戻しただけでは動き出さない。
+        //   起こさないと、沈まずにその場で浮いたまま残る。
+        _body.WakeUp();
         enabled = false;
     }
 }
