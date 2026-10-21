@@ -20,6 +20,9 @@ using UnityEngine.Audio;
 ///
 /// ★音量 0 でも止めない。止めると再開時に頭から鳴り、2曲の位置がずれる。
 ///   いつ切り替えても違和感なくつながるよう、両方を同じ時刻から鳴らし続ける。
+///
+/// 音量 = BGM 全体（_maxVolume）× 曲ごとの倍率（_normalVolume / _battleVolume）。
+/// 再生中に Inspector で動かすと、今鳴っている曲にすぐ反映する。
 /// </summary>
 public sealed class BgmCrossfader : MonoBehaviour
 {
@@ -50,8 +53,17 @@ public sealed class BgmCrossfader : MonoBehaviour
     private AudioMixerGroup _output;
 
     [Header("音量・フィルタ")]
+    [Tooltip("BGM 全体の音量")]
     [SerializeField, Range(0f, 1f)]
     private float _maxVolume = 1f;
+
+    [Tooltip("通常曲（A）の音量の倍率。2曲の大きさの差はここでそろえる")]
+    [SerializeField, Range(0f, 1f)]
+    private float _normalVolume = 1f;
+
+    [Tooltip("戦闘曲（B）の音量の倍率。2曲の大きさの差はここでそろえる")]
+    [SerializeField, Range(0f, 1f)]
+    private float _battleVolume = 1f;
 
     [Tooltip("こもった状態の Cutoff（Hz）")]
     [SerializeField]
@@ -105,6 +117,20 @@ public sealed class BgmCrossfader : MonoBehaviour
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         StopFade();
+    }
+
+    /// <summary>
+    /// 再生中に Inspector で音量を変えたとき、今鳴っている曲にすぐ反映する。
+    /// ★音量は切り替え・鳴らし直しのときにしか読まないので、これが無いと次の切り替えまで変わらない。
+    /// </summary>
+    private void OnValidate()
+    {
+        if (!Application.isPlaying || _normal == null)
+        {
+            return; // 再生していない（Awake 前・Prefab アセットの編集）なら何もしない
+        }
+
+        ApplyVolume();
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
@@ -174,8 +200,9 @@ public sealed class BgmCrossfader : MonoBehaviour
         //    ★to の Cutoff はここでは触らない。前の切り替えが最後まで終わっていれば
         //      こもった状態（_muffledCutoff）で止まっている。途中で折り返したときに
         //      一度下げてまた上げる、という余計な揺れを起こさないため。
+        //    ★行き先の音量は毎フレーム読み直す（切り替え中に Inspector で変えても追従する）。
         float toVolume = to.Source.volume;
-        yield return Tween(t => to.Source.volume = Mathf.Lerp(toVolume, _maxVolume, t));
+        yield return Tween(t => to.Source.volume = Mathf.Lerp(toVolume, VolumeOf(_current), t));
 
         // 2. from をこもらせ、to を開く。
         float fromCutoff = from.Filter.cutoffFrequency;
@@ -191,6 +218,9 @@ public sealed class BgmCrossfader : MonoBehaviour
         yield return Tween(t => from.Source.volume = Mathf.Lerp(fromVolume, 0f, t));
 
         _fade = null;
+
+        // 2・3 の間に音量を変えられていたら、ここでそろえる。
+        ApplyVolume();
     }
 
     /// <summary>
@@ -247,7 +277,7 @@ public sealed class BgmCrossfader : MonoBehaviour
         Channel main = ChannelOf(target);
         Channel sub = target == Track.Normal ? _battle : _normal;
 
-        main.Source.volume = _maxVolume;
+        main.Source.volume = VolumeOf(target);
         main.Filter.cutoffFrequency = _openCutoff;
         sub.Source.volume = 0f;
         sub.Filter.cutoffFrequency = _muffledCutoff;
@@ -271,6 +301,26 @@ public sealed class BgmCrossfader : MonoBehaviour
     private Channel ChannelOf(Track track)
     {
         return track == Track.Normal ? _normal : _battle;
+    }
+
+    /// <summary>その曲を主役として鳴らすときの音量。</summary>
+    private float VolumeOf(Track track)
+    {
+        return _maxVolume * (track == Track.Normal ? _normalVolume : _battleVolume);
+    }
+
+    /// <summary>
+    /// 主役の曲を今の設定の音量にそろえる。もう一方は 0 のまま触らない。
+    /// ★切り替え中はフェードが音量を動かしているので任せる。止めている間（Passthrough）も触らない。
+    /// </summary>
+    private void ApplyVolume()
+    {
+        if (_fade != null || _silenced)
+        {
+            return;
+        }
+
+        ChannelOf(_current).Source.volume = VolumeOf(_current);
     }
 
     /// <summary>
