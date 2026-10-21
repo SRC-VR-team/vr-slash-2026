@@ -20,8 +20,10 @@ Shader "Kujiraza/UIBarFill"
             ZWrite Off
 
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct Attributes
@@ -29,6 +31,7 @@ Shader "Kujiraza/UIBarFill"
                 float4 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
                 float4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -36,6 +39,7 @@ Shader "Kujiraza/UIBarFill"
                 float4 positionHCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float4 color : COLOR;
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             TEXTURE2D(_MainTex);
@@ -49,6 +53,8 @@ Shader "Kujiraza/UIBarFill"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = input.uv;
                 output.color = input.color;
@@ -57,6 +63,8 @@ Shader "Kujiraza/UIBarFill"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
                 // ★ uv.x は Sprite の左端=0、右端=1。_FillAmount を超えた分だけ描画しない。
                 //   Sprite の Pivot を左端にしてあるので、左端が固定されたまま右から隠れる。
                 clip(_FillAmount - input.uv.x);
