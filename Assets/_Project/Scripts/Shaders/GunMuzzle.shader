@@ -80,7 +80,12 @@ Shader "VR2026/Effects/GunMuzzle"
                 float3 viewDir = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(float3(0, 0, 0.2)));
                 float facing = 1;
                 if (_Layer < 2.5)
-                    facing = abs(dot(TransformObjectToWorldNormal(input.normalOS), viewDir));
+                {
+                    // 銃の子にして撃つ側の視点から見ると、炎の帯が真横を向いてほとんど消える。
+                    // 真後ろからでも炎が読めるよう、角度による減衰に下限を置く（#260）。
+                    float edgeOn = abs(dot(TransformObjectToWorldNormal(input.normalOS), viewDir));
+                    facing = lerp(0.6, 1.0, edgeOn);
+                }
                 output.detail = float3(facing, input.motion.w, _Progress);
                 return output;
             }
