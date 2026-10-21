@@ -10,12 +10,12 @@ public static class WeaponAnchorRegistry
         MuzzleStop,
     }
 
-    public static readonly Dictionary<WeaponAnchorId, Pose> AnchorDict =
-        new Dictionary<WeaponAnchorId, Pose>();
+    public static readonly Dictionary<WeaponAnchorId, Transform> AnchorDict =
+        new Dictionary<WeaponAnchorId, Transform>();
 
-    public static void Register(WeaponAnchorId id, Pose pose)
+    public static void Register(WeaponAnchorId id, Transform anchor)
     {
-        AnchorDict[id] = pose;
+        AnchorDict[id] = anchor;
     }
 
     public static void Unregister(WeaponAnchorId id)
@@ -23,8 +23,15 @@ public static class WeaponAnchorRegistry
         AnchorDict.Remove(id);
     }
 
-    public static void TryGet(WeaponAnchorId id, out Pose pose)
+    public static bool TryGet(WeaponAnchorId id, out Pose pose)
     {
-        AnchorDict.TryGetValue(id, out pose);
+        if (AnchorDict.TryGetValue(id, out Transform anchor) && anchor != null)
+        {
+            pose = new Pose(anchor.position, anchor.rotation);
+            return true;
+        }
+
+        pose = default;
+        return false;
     }
 }
