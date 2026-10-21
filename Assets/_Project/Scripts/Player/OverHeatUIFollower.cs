@@ -19,20 +19,17 @@ public class OverHeatUIFollower : MonoBehaviour
         .WeaponAnchorId
         .OverHeatIndicator;
 
-    void OnDisable()
+    void OnEnable()
     {
         if (_muzzle == null || _trigger == null)
             return;
-        WeaponAnchorRegistry.Unregister(_muzzleId);
-        WeaponAnchorRegistry.Unregister(_triggerId);
+        WeaponAnchorRegistry.Register(_muzzleId, _muzzle);
+        WeaponAnchorRegistry.Register(_triggerId, _trigger);
     }
 
-    // Update is called once per frame
-    void Update()
+    void OnDisable()
     {
-        if (_muzzle == null || _trigger == null)
-            return;
-        WeaponAnchorRegistry.Register(_muzzleId, new Pose(_muzzle.position, _muzzle.rotation));
-        WeaponAnchorRegistry.Register(_triggerId, new Pose(_trigger.position, _trigger.rotation));
+        WeaponAnchorRegistry.Unregister(_muzzleId);
+        WeaponAnchorRegistry.Unregister(_triggerId);
     }
 }

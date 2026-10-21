@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShotgunMuzzleEffect
   _shader: {fileID: 4800000, guid: aff79d4f55c71724fb7b1773aabd7dd1, type: 3}
   _duration: 0.18
-  _size: 1.2
+  _size: 1.4
   _glowColor: {r: 1, g: 0.1, b: 0.008, a: 0.3}
   _flameColor: {r: 1, g: 0.32, b: 0.018, a: 0.88}
   _coreColor: {r: 2.3, g: 1.45, b: 0.62, a: 0.88}
