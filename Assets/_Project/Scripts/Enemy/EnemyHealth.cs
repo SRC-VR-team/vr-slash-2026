@@ -41,6 +41,14 @@ public sealed class EnemyHealth
     [SerializeField]
     private Transform _cutTarget;
 
+    [Tooltip(
+        "部品が分かれたモデル（骨で動くものを含む）を丸ごと切るときに、そのモデルのルート（FBX）を指す。\n"
+            + "設定すると、死んだ瞬間の姿勢で全部品を 1 つにまとめてから左右 2 つに切る（Cut Target は使わない）。\n"
+            + "★FBX のインポート設定で Read/Write を ON にすること"
+    )]
+    [SerializeField]
+    private Transform _cutModelRoot;
+
     [Tooltip("断面のマテリアル。null なら元のサブメッシュ 0 に含める")]
     [SerializeField]
     private Material _capMaterial;
@@ -59,9 +67,19 @@ public sealed class EnemyHealth
     [SerializeField]
     private float _separationImpulse = 2f;
 
+    [Tooltip(
+        "破片の当たり判定（箱）の大きさ。破片の大きさに対する割合。小さいほど船などに引っかかりにくい"
+    )]
+    [SerializeField, Range(0.1f, 1f)]
+    private float _pieceColliderScale = 0.4f;
+
+    [Tooltip("破片が他の物にめり込んだとき、押し出す速さの上限（m/s）。既定の 10 だと弾け飛ぶ")]
+    [SerializeField, Min(0f)]
+    private float _pieceMaxDepenetration = 1f;
+
     [Tooltip("破片を水面の上に浮かせておく秒数。過ぎたら重力で沈む。0 なら最初から沈む")]
     [SerializeField, Min(0f)]
-    private float _pieceFloatSeconds = 1.5f;
+    private float _pieceFloatSeconds = 0f;
 
     [Tooltip("浮いている間の空気抵抗。大きいほど離れる距離が短くなる")]
     [SerializeField, Min(0f)]
@@ -375,6 +393,56 @@ public sealed class EnemyHealth
     ///   ここは<b>武器の種類を知らないまま</b>、渡された面で切るだけでよい。
     ///   剣なら刃が薙いだ面（SwordWeapon.CutPlane）、銃なら着弾面が入ってくる。
     /// </summary>
+    /// <summary>メッシュ 1 つのモデル（グレーボックス等）を切る。塊ごとに破片になる。</summary>
+    private GameObject[] CutSingleMesh(Plane plane)
+    {
+        if (_cutTarget == null)
+        {
+            return null;
+        }
+
+        return MeshCut.Cut(_cutTarget.gameObject, plane, _capMaterial);
+    }
+
+    /// <summary>
+    /// 部品が分かれたモデルを丸ごと切る。死んだ瞬間の姿勢で全部品を 1 つに焼き付け、
+    /// 元のモデルは隠してから、左右 2 つの破片に切る。
+    /// ★部品の数だけ破片が飛び散らないよう、塊ごとには分けない（splitComponents: false）。
+    /// </summary>
+    private GameObject[] CutWholeModel(Plane plane)
+    {
+        GameObject baked = CutMeshBaker.Bake(_cutModelRoot, $"{name}_Baked");
+        if (baked == null)
+        {
+            return null;
+        }
+
+        // ★焼いたメッシュは実行時に作った物なので、自分で捨てる（GameObject を消しても残る）。
+        Mesh bakedMesh = baked.GetComponent<MeshFilter>().sharedMesh;
+
+        GameObject[] pieces = MeshCut.Cut(baked, plane, _capMaterial, splitComponents: false);
+        Destroy(bakedMesh); // 破片は MeshCut が作った別のメッシュを持っているので、もう要らない
+
+        if (pieces == null)
+        {
+            // 平面がモデルを横切らなかった。焼いた物を捨てて、元のモデルのまま消える。
+            Destroy(baked);
+            return null;
+        }
+
+        // 切れたので元のモデルを隠す（破片が同じ見た目を引き継いでいる）。焼いた物は MeshCut が消す。
+        _cutModelRoot.gameObject.SetActive(false);
+
+        // ★見えない当たり判定を残さない（グレーボックスでも、切断で Model ごと Collider が消えていた）。
+        //   破片の Collider はこのあと付けるので、ここで止まるのは本体側だけ。
+        foreach (Collider body in GetComponentsInChildren<Collider>())
+        {
+            body.enabled = false;
+        }
+
+        return pieces;
+    }
+
     private void CutIntoPieces()
     {
         if (!_cutOnDeath || !_hasLastHit)
@@ -382,19 +450,15 @@ public sealed class EnemyHealth
             return;
         }
 
-        Transform target = _cutTarget;
-        if (target == null)
-        {
-            return;
-        }
-
         Plane plane = new Plane(_lastHit.Normal, _lastHit.Point);
 
-        GameObject[] pieces = MeshCut.Cut(target.gameObject, plane, _capMaterial);
+        GameObject[] pieces = _cutModelRoot != null ? CutWholeModel(plane) : CutSingleMesh(plane);
         if (pieces == null)
         {
             return; // 平面がメッシュを横切っていない。切らずに普通に消える
         }
+
+        var pieceColliders = new List<Collider>(pieces.Length);
 
         foreach (GameObject piece in pieces)
         {
@@ -402,10 +466,16 @@ public sealed class EnemyHealth
             //   このあとの Destroy(gameObject) で破片ごと消えてしまう。
             piece.transform.SetParent(null, true);
 
-            MeshCollider col = piece.AddComponent<MeshCollider>();
-            col.convex = true; // Rigidbody を付けるなら convex が必須
+            // ★当たり判定は、船の甲板や壁をすり抜けないためだけにある。破片は二度と斬らない・撃たない
+            //   （武器は Damageable レイヤーしか見ない）ので、形を合わせず、破片より小さい箱で済ませる。
+            BoxCollider col = piece.AddComponent<BoxCollider>();
+            Bounds local = piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+            col.center = local.center;
+            col.size = local.size * _pieceColliderScale;
+            pieceColliders.Add(col);
 
             Rigidbody rb = piece.AddComponent<Rigidbody>();
+            rb.maxDepenetrationVelocity = _pieceMaxDepenetration;
 
             // 断面が冷えるまで水面の上で漂わせる。★重力のままだと、すぐ水の中へ沈んで断面が見えない。
             if (_pieceFloatSeconds > 0f)
@@ -436,6 +506,16 @@ public sealed class EnemyHealth
 
             // ★寿命を必ず付ける。付けないと破片が積み上がって実機が重くなる。
             Destroy(piece, _pieceLifetime);
+        }
+
+        // ★破片どうしはぶつけない。斜めに切ると左右の破片の箱は大きく重なり、
+        //   物理が重なりを押し出そうとして破片が弾け飛ぶ。
+        for (int i = 0; i < pieceColliders.Count; i++)
+        {
+            for (int j = i + 1; j < pieceColliders.Count; j++)
+            {
+                Physics.IgnoreCollision(pieceColliders[i], pieceColliders[j]);
+            }
         }
     }
 
