@@ -4,6 +4,8 @@ using UnityEngine;
 /// <summary>通常弾に加えて、最寄りの敵を追うホーミング弾を連射する。</summary>
 public sealed class HomingModule : MonoBehaviour, IWeaponModule
 {
+    [SerializeField] private Transform _firePoint;
+
     [Header("ホーミング弾")]
     [SerializeField, Min(0.01f)] private float _shotsPerSecond = 10f;
     [SerializeField, Min(0f)] private float _damage = 2f;
@@ -40,11 +42,12 @@ public sealed class HomingModule : MonoBehaviour, IWeaponModule
             return;
 
         _shotAccumulator = Mathf.Max(0f, _shotAccumulator - shotCount / rate);
-        Vector3 forward = ctx.Direction.sqrMagnitude > 0.000001f
-            ? ctx.Direction.normalized
+        Vector3 direction = _firePoint != null ? _firePoint.forward : ctx.Direction;
+        Vector3 forward = direction.sqrMagnitude > 0.000001f
+            ? direction.normalized
             : transform.forward;
         Quaternion aimRotation = Quaternion.LookRotation(forward, Vector3.up);
-        Vector3 origin = ctx.Origin;
+        Vector3 origin = _firePoint != null ? _firePoint.position : ctx.Origin;
         float maxAngle = Mathf.Clamp(_spreadAngle, 0f, 89f) * Mathf.Deg2Rad;
         float minCosine = Mathf.Cos(maxAngle);
 
@@ -63,6 +66,7 @@ public sealed class HomingModule : MonoBehaviour, IWeaponModule
                 Kind = ShotKind.Homing,
                 Origin = origin,
                 Direction = aimRotation * localDirection,
+                FirePoint = _firePoint,
                 Damage = Mathf.Max(0f, _damage),
                 ProjectilePrefab = _projectilePrefab,
                 ReplacesBasic = false,

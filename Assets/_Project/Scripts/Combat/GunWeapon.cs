@@ -19,6 +19,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     [SerializeField]
     private WeaponModuleHost _host; // 装着モジュールの持ち主（#51）。無くても基本射撃は動く
 
+    [SerializeField]
+    private GameObject _triggerAnimationRoot;
+
+    [SerializeField]
+    private AnimationClip _triggerAnimationClip;
+
+    private float _triggerAnimationTime = -1f;
+
     [Header("エフェクト Prefab（_Project の本番アセット）")]
     [Tooltip("爆発エフェクトの Prefab。未設定なら演出だけスキップし、ダメージはそのまま通す")]
     [SerializeField]
@@ -123,13 +131,16 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private bool _shotEffectPlaying;
     private Vector3 _shotEffectOrigin;
     private Vector3 _shotEffectDirection;
+    private Transform _shotEffectFirePoint;
+    private Transform _shotEffectStopSource;
     private float _shotEffectLength;
     private float _shotEffectRange;
     private int _shotEffectPierceCount;
 
     private GameObject _chainLightningObject;
     private ChainLightningEffect _chainLightning;
-    private GunMuzzleEffect _muzzleEffect;
+    private readonly List<GunMuzzleEffect> _muzzleEffects = new List<GunMuzzleEffect>();
+    private readonly HashSet<Transform> _flashedFirePoints = new HashSet<Transform>();
     private ShotgunMuzzleEffect _shotgunMuzzleEffect;
 
     private Collider[] _explosionOverlap = new Collider[16];
@@ -207,6 +218,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        StopTriggerAnimation();
         StopShotEffect();
         StopChainLightning();
         StopMuzzleEffect();
@@ -237,6 +249,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _isActive = next == GamePhase.InStage;
         if (!_isActive)
         {
+            StopTriggerAnimation();
             StopShotEffect();
             StopChainLightning();
             StopMuzzleEffect();
@@ -246,6 +259,48 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             ClearHomingProjectiles();
             StopHomingLaserEffects();
         }
+    }
+
+    private void LateUpdate()
+    {
+        AdvanceTriggerAnimation(Time.deltaTime);
+        FollowStoppingShotEffect();
+    }
+
+    /// <summary>
+    /// 停止後の残光も銃口に追従させる。船が進んでもビームの根元だけ取り残されないようにする（#260）。
+    /// 収束中以外は何もしない。
+    /// </summary>
+    private void FollowStoppingShotEffect()
+    {
+        if (_shotEffect == null || _shotEffectStopSource == null)
+            return;
+
+        _shotEffect.FollowStopping(_shotEffectStopSource.position);
+    }
+
+    private void AdvanceTriggerAnimation(float deltaTime)
+    {
+        if (_triggerAnimationTime < 0f)
+            return;
+
+        _triggerAnimationTime += deltaTime;
+        if (_triggerAnimationTime >= _triggerAnimationClip.length)
+        {
+            StopTriggerAnimation();
+            return;
+        }
+
+        _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, _triggerAnimationTime);
+    }
+
+    private void StopTriggerAnimation()
+    {
+        if (_triggerAnimationTime < 0f)
+            return;
+
+        _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, 0f);
+        _triggerAnimationTime = -1f;
     }
 
     private void Update()
@@ -413,7 +468,14 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             _shots.Add(ShotSpec.Basic(in ctx));
         }
 
-        PlayMuzzleEffect(hasSpreadShot);
+        if (_triggerAnimationClip != null && _triggerAnimationRoot != null)
+        {
+            _triggerAnimationTime = 0f;
+            _triggerAnimationClip.SampleAnimation(_triggerAnimationRoot, 0f);
+        }
+        StopMuzzleEffect();
+        _flashedFirePoints.Clear();
+        int muzzleIndex = 0;
 
         // 発砲音。ショットガン装着時は基本の発砲音と置き換える（#88）。
         // ★レーザーは撃っている間ずっと鳴るループ音があるので重ねない
@@ -427,6 +489,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         // ⑤ Kind に応じて実際に撃つ
         foreach (ShotSpec s in _shots)
         {
+            if (_flashedFirePoints.Add(s.FirePoint != null ? s.FirePoint : _muzzle))
+                PlayMuzzleEffect(in s, ref muzzleIndex);
             Execute(in s);
         }
 
@@ -1162,6 +1226,8 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         _shotEffectOrigin = s.Origin;
         _shotEffectDirection = s.Direction;
+        _shotEffectFirePoint = s.FirePoint != null ? s.FirePoint : _muzzle;
+        _shotEffectStopSource = null;
         _shotEffectLength = Vector3.Distance(s.Origin, endpoint);
         _shotEffectRange = GetShotRange(in s);
         _shotEffectPierceCount = Mathf.Max(1, s.PierceCount);
@@ -1226,12 +1292,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return;
         }
 
-        if (_muzzle != null)
+        if (_shotEffectFirePoint != null)
         {
-            _shotEffectOrigin = _muzzle.position;
+            _shotEffectOrigin = _shotEffectFirePoint.position;
             _shotEffectDirection =
-                _muzzle.forward.sqrMagnitude > 0.000001f
-                    ? _muzzle.forward.normalized
+                _shotEffectFirePoint.forward.sqrMagnitude > 0.000001f
+                    ? _shotEffectFirePoint.forward.normalized
                     : transform.forward;
             Vector3 endpoint = FindPiercingEndpoint(
                 _shotEffectOrigin,
@@ -1293,14 +1359,17 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void StopShotEffect()
     {
+        // 収束に入る瞬間の銃口を覚えておき、残光が消えるまで LateUpdate で追従させる（#260）。
         // ★毎フレーム呼ばれるので、鳴らしていたときだけ止める依頼を出す。
         if (_shotEffectPlaying)
         {
+            _shotEffectStopSource = _shotEffectFirePoint != null ? _shotEffectFirePoint : _muzzle;
             GameManager.Instance?.StopSeLoop(SeId.Laser, this);
         }
 
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
+        _shotEffectFirePoint = null;
     }
 
     private void DestroyShotEffect()
@@ -1309,6 +1378,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             Destroy(_shotEffectObject);
         _shotEffect = null;
         _shotEffectObject = null;
+        _shotEffectStopSource = null;
         _shotEffectPlaying = false;
     }
 
@@ -1376,12 +1446,19 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _chainLightning?.Stop();
     }
 
-    /// <summary>銃口エフェクトを銃口位置で再生する。Prefab は1回だけ生成して使い回す。</summary>
-    private void PlayMuzzleEffect(bool useShotgunEffect)
+    /// <summary>
+    /// 弾と同じ位置・向きで発光する。同時に発射する銃口の数だけ生成して再利用する。
+    /// エフェクトは銃の子にして、プレイヤーが動いても火花が置き去りにならないようにする（#260）。
+    /// </summary>
+    private void PlayMuzzleEffect(in ShotSpec shot, ref int muzzleIndex)
     {
-        StopMuzzleEffect();
+        Transform source = shot.FirePoint != null ? shot.FirePoint : _muzzle;
+        if (source == null)
+            return;
 
-        if (useShotgunEffect)
+        Quaternion rotation = Quaternion.LookRotation(shot.Direction, source.up);
+
+        if (shot.Kind == ShotKind.Spread)
         {
             if (_shotgunMuzzleEffectPrefab == null)
             {
@@ -1398,11 +1475,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
             if (_shotgunMuzzleEffect == null)
             {
-                _shotgunMuzzleEffect = Instantiate(
-                    _shotgunMuzzleEffectPrefab,
-                    _muzzle.position,
-                    _muzzle.rotation
-                );
+                _shotgunMuzzleEffect = Instantiate(_shotgunMuzzleEffectPrefab, transform, false);
                 if (_shotgunMuzzleEffect == null)
                     return;
 
@@ -1410,10 +1483,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
                 _shotgunMuzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
             }
 
-            _shotgunMuzzleEffect.transform.SetPositionAndRotation(
-                _muzzle.position,
-                _muzzle.rotation
-            );
+            PlaceMuzzleEffect(_shotgunMuzzleEffect.transform, in shot, rotation);
             _shotgunMuzzleEffect.Play();
             return;
         }
@@ -1431,36 +1501,62 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return;
         }
 
-        if (_muzzleEffect == null)
+        if (muzzleIndex == _muzzleEffects.Count)
         {
-            _muzzleEffect = Instantiate(_muzzleEffectPrefab, _muzzle.position, _muzzle.rotation);
-            if (_muzzleEffect == null)
+            var created = Instantiate(_muzzleEffectPrefab, transform, false);
+            if (created == null)
             {
                 return;
             }
 
-            _muzzleEffect.gameObject.name = "Gun Muzzle Effect (Runtime)";
-            _muzzleEffect.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            created.gameObject.name = "Gun Muzzle Effect (Runtime)";
+            created.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            _muzzleEffects.Add(created);
         }
 
-        _muzzleEffect.transform.SetPositionAndRotation(_muzzle.position, _muzzle.rotation);
-        _muzzleEffect.Play();
+        GunMuzzleEffect effect = _muzzleEffects[muzzleIndex++];
+        PlaceMuzzleEffect(effect.transform, in shot, rotation);
+        effect.Play();
+    }
+
+    /// <summary>
+    /// 発砲エフェクトを銃の子に置き、発射位置・向きに合わせる。
+    /// 銃は一様に拡大されているため、親の拡大率を打ち消してワールド空間での大きさを保つ。
+    /// </summary>
+    private void PlaceMuzzleEffect(Transform effect, in ShotSpec shot, Quaternion rotation)
+    {
+        effect.SetParent(transform, false);
+        effect.localPosition = transform.InverseTransformPoint(shot.Origin);
+        effect.localRotation = Quaternion.Inverse(transform.rotation) * rotation;
+
+        Vector3 scale = transform.lossyScale;
+        effect.localScale = new Vector3(
+            InverseScale(scale.x),
+            InverseScale(scale.y),
+            InverseScale(scale.z)
+        );
+    }
+
+    private static float InverseScale(float value)
+    {
+        return Mathf.Abs(value) > 0.000001f ? 1f / value : 1f;
     }
 
     private void StopMuzzleEffect()
     {
-        _muzzleEffect?.Stop();
+        foreach (GunMuzzleEffect effect in _muzzleEffects)
+            effect.Stop();
         _shotgunMuzzleEffect?.Stop();
     }
 
     private void DestroyMuzzleEffect()
     {
-        if (_muzzleEffect != null)
+        foreach (GunMuzzleEffect effect in _muzzleEffects)
         {
-            Destroy(_muzzleEffect.gameObject);
+            Destroy(effect.gameObject);
         }
 
-        _muzzleEffect = null;
+        _muzzleEffects.Clear();
 
         if (_shotgunMuzzleEffect != null)
         {

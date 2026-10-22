@@ -29,7 +29,16 @@ public static class MeshCut
     /// 平面がメッシュを横切らない場合は何もせず null を返す。
     /// </summary>
     /// <param name="capMaterial">断面に割り当てるマテリアル。null の場合は断面をサブメッシュ 0 に含める。</param>
-    public static GameObject[] Cut(GameObject target, Plane plane, Material capMaterial = null)
+    /// <param name="splitComponents">
+    /// true（既定）: 各側を「つながっている塊」ごとに別の GameObject にする。
+    /// false: 各側を 1 つの GameObject にまとめる（必ず 2 つ）。★部品が分かれたモデルを
+    /// まとめて焼いたメッシュで true にすると、部品の数だけ破片が飛び散る。
+    /// </param>
+    public static GameObject[] Cut(
+        GameObject target,
+        Plane plane,
+        Material capMaterial = null,
+        bool splitComponents = true)
     {
         if (target == null) return null;
 
@@ -74,10 +83,18 @@ public static class MeshCut
         // 分かれている場合も、塊の数だけオブジェクトが生成される。
         var pieces = new List<GameObject>();
         int index = 0;
-        foreach (var m in pos.SplitIntoComponents())
-            pieces.Add(CreatePiece(target, $"{target.name}_Piece{index++}", m, outMats));
-        foreach (var m in neg.SplitIntoComponents())
-            pieces.Add(CreatePiece(target, $"{target.name}_Piece{index++}", m, outMats));
+        if (splitComponents)
+        {
+            foreach (var m in pos.SplitIntoComponents())
+                pieces.Add(CreatePiece(target, $"{target.name}_Piece{index++}", m, outMats));
+            foreach (var m in neg.SplitIntoComponents())
+                pieces.Add(CreatePiece(target, $"{target.name}_Piece{index++}", m, outMats));
+        }
+        else
+        {
+            pieces.Add(CreatePiece(target, $"{target.name}_Piece0", pos.ToSingleMesh(), outMats));
+            pieces.Add(CreatePiece(target, $"{target.name}_Piece1", neg.ToSingleMesh(), outMats));
+        }
 
         // ---- 元を削除 -------------------------------------------------------
         if (Application.isPlaying) Object.Destroy(target);

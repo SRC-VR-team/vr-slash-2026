@@ -3,15 +3,36 @@ using UnityEngine;
 /// <summary>
 /// 敵の見た目（#45）。<b>言われたものを出すだけ</b>で、判断も判定もしない。
 ///
-/// 攻撃の絵は Animator が持つ（Telegraphing.anim → Attack.anim）。
-/// このクラスはトリガーを渡すだけで、予兆が何秒かも、いつ当たるかも知らない。
-/// ★状態ごとの色は M1 のグレーボックス用。モデルが入ったら消してよい。
+/// 攻撃の絵は Animator が持つ（AttackReady → Attack）。
+/// このクラスはパラメータを渡すだけで、予兆が何秒かも、いつ当たるかも知らない。
+///
+/// Animator のパラメータ（コントローラー側にこの名前で作る）
+///   Attack  (Trigger) … 攻撃開始。予兆 → 攻撃を Animator が続けて再生する
+///   Dead    (Trigger) … 死亡。Any State → Death
+///   Chasing (Bool)    … 追いかけている間 true（Idle ⇔ Chase の切り替え）
+///   Flinch  (Trigger) … 被弾ののけぞり。Idle / Chase の間だけ送る
+/// ★コントローラーに無いパラメータは送らない（古いコントローラーでも警告を出さない）。
+///
+/// ★状態ごとの色は M1 のグレーボックス用。本番モデルでは _tintByState をオフにする。
 /// </summary>
 public sealed class EnemyView : MonoBehaviour
 {
-    [Header("再生する Animator。未設定なら親から探す")]
+    [Header("再生する Animator。未設定なら子（モデル側）→ 親の順で探す")]
     [SerializeField]
     private Animator _animator;
+
+    [Header("被弾ののけぞり")]
+    [Tooltip("Idle / Chase の間の被弾で Flinch を送る（攻撃中・死亡後は送らない）")]
+    [SerializeField]
+    private bool _flinchOnHit = true;
+
+    [Tooltip("のけぞりを続けて送らない秒数。連射でのけぞりっぱなしにならないように")]
+    [SerializeField, Min(0f)]
+    private float _flinchCooldown = 0.6f;
+
+    [Header("攻撃中は黄・死亡は灰に塗る（M1 のグレーボックス用。本番モデルではオフ）")]
+    [SerializeField]
+    private bool _tintByState = true;
 
     [Header("色を変える対象。未設定なら子から探す")]
     [SerializeField]
@@ -42,6 +63,14 @@ public sealed class EnemyView : MonoBehaviour
     //   名前は EnemyGrunt.controller の Parameters と完全に一致していること。
     private static readonly int AttackTriggerId = Animator.StringToHash("Attack");
     private static readonly int DeadTriggerId = Animator.StringToHash("Dead");
+    private static readonly int ChasingBoolId = Animator.StringToHash("Chasing");
+    private static readonly int FlinchTriggerId = Animator.StringToHash("Flinch");
+
+    /// <summary>コントローラーにあるパラメータ。無いものは送らない。</summary>
+    private readonly System.Collections.Generic.HashSet<int> _parameters =
+        new System.Collections.Generic.HashSet<int>();
+
+    private float _lastFlinchAt = float.NegativeInfinity;
 
     // ★マテリアルそのものを書き換えると（_renderer.material）、敵1体ごとに
     //   マテリアルの複製が作られて増えていく。MaterialPropertyBlock なら複製されない。
@@ -55,9 +84,23 @@ public sealed class EnemyView : MonoBehaviour
 
     private void Awake()
     {
+        // ★本番モデルでは Animator が子（FBX のルート）にある。グレーボックスでは自分（親）にある。
+        if (_animator == null)
+        {
+            _animator = GetComponentInChildren<Animator>(true);
+        }
+
         if (_animator == null)
         {
             _animator = GetComponentInParent<Animator>();
+        }
+
+        if (_animator != null)
+        {
+            foreach (AnimatorControllerParameter p in _animator.parameters)
+            {
+                _parameters.Add(p.nameHash);
+            }
         }
 
         if (_renderer == null)
@@ -92,6 +135,12 @@ public sealed class EnemyView : MonoBehaviour
             Apply(ColorFor(state));
         }
 
+        // Idle ⇔ Chase の切り替え。攻撃から戻ったときも、ここで Chase に戻る。
+        if (_animator != null && _parameters.Contains(ChasingBoolId))
+        {
+            _animator.SetBool(ChasingBoolId, state == EnemyBrain.EnemyState.Chase);
+        }
+
         if (state == EnemyBrain.EnemyState.Dead)
         {
             PlayDead();
@@ -115,8 +164,20 @@ public sealed class EnemyView : MonoBehaviour
         }
 
         // 予約済みの攻撃が Dead の後に拾われないよう、先に取り消す。
-        _animator.ResetTrigger(AttackTriggerId);
-        _animator.SetTrigger(DeadTriggerId);
+        if (_parameters.Contains(AttackTriggerId))
+        {
+            _animator.ResetTrigger(AttackTriggerId);
+        }
+
+        if (_parameters.Contains(FlinchTriggerId))
+        {
+            _animator.ResetTrigger(FlinchTriggerId);
+        }
+
+        if (_parameters.Contains(DeadTriggerId))
+        {
+            _animator.SetTrigger(DeadTriggerId);
+        }
     }
 
     /// <summary>
@@ -130,6 +191,32 @@ public sealed class EnemyView : MonoBehaviour
     {
         _hitLeft = _hitSeconds;
         Apply(_hitColor);
+        TryFlinch();
+    }
+
+    /// <summary>
+    /// 被弾ののけぞり。★攻撃中に送ると予兆・攻撃が途中で切れ、OnAttackEnd が来なくなるので送らない。
+    /// 死亡後も送らない（Death を上書きしてしまう）。
+    /// </summary>
+    private void TryFlinch()
+    {
+        if (!_flinchOnHit || _animator == null || !_parameters.Contains(FlinchTriggerId))
+        {
+            return;
+        }
+
+        if (_state != EnemyBrain.EnemyState.Idle && _state != EnemyBrain.EnemyState.Chase)
+        {
+            return;
+        }
+
+        if (Time.time - _lastFlinchAt < _flinchCooldown)
+        {
+            return;
+        }
+
+        _lastFlinchAt = Time.time;
+        _animator.SetTrigger(FlinchTriggerId);
     }
 
     private void Update()
@@ -160,11 +247,22 @@ public sealed class EnemyView : MonoBehaviour
             return;
         }
 
+        if (!_parameters.Contains(AttackTriggerId))
+        {
+            Debug.LogWarning("[View] Animator に Attack トリガーがありません", this); // 切り分け用
+            return;
+        }
+
         _animator.SetTrigger(AttackTriggerId);
     }
 
     private Color ColorFor(EnemyBrain.EnemyState state)
     {
+        if (!_tintByState)
+        {
+            return _defaultColor;
+        }
+
         switch (state)
         {
             case EnemyBrain.EnemyState.Dead:

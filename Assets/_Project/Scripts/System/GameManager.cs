@@ -87,6 +87,9 @@ public sealed class GameManager : MonoBehaviour
 
     public GamePhase Phase => _phaseManager != null ? _phaseManager.Phase : GamePhase.Title;
 
+    /// <summary>現フェーズで船が経路の終端に着いて止まったか。</summary>
+    public bool IsShipStopped => _phaseManager != null && _phaseManager.IsShipStopped;
+
     /// <summary>進行中のステージ。</summary>
     public int StageId => _phaseManager != null ? _phaseManager.StageId : 1;
 

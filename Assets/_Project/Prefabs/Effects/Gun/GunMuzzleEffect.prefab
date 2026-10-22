@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GunMuzzleEffect
   _shader: {fileID: 4800000, guid: c7e6ae15936f4b5ab68f49144956affd, type: 3}
   _duration: 0.12
-  _size: 0.20
+  _size: 0.28
   _glowColor: {r: 1, g: 0.16, b: 0.01, a: 0.3}
   _flameColor: {r: 1, g: 0.48, b: 0.03, a: 0.88}
   _coreColor: {r: 2.3, g: 1.7, b: 0.82, a: 0.88}

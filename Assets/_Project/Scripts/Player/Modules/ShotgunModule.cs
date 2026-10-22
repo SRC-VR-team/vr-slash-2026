@@ -3,6 +3,8 @@ using UnityEngine;
 
 public sealed class ShotgunModule : MonoBehaviour, IWeaponModule
 {
+    [SerializeField] private Transform _firePoint;
+
     [SerializeField, Min(1)]
     private int _pelletCount = 8;
 
@@ -24,8 +26,9 @@ public sealed class ShotgunModule : MonoBehaviour, IWeaponModule
             new ShotSpec
             {
                 Kind = ShotKind.Spread,
-                Origin = ctx.Origin,
-                Direction = ctx.Direction,
+                Origin = _firePoint != null ? _firePoint.position : ctx.Origin,
+                Direction = _firePoint != null ? _firePoint.forward : ctx.Direction,
+                FirePoint = _firePoint,
                 Damage = _damage,
                 ApplyDamageModifiers = true,
                 FireInterval = _fireInterval,

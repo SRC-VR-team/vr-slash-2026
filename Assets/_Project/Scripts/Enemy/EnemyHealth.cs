@@ -12,7 +12,12 @@ using UnityEngine;
 ///   Die()              … プレイヤーが倒した。ReportEnemyDefeated を呼ぶ
 ///   DespawnSilently()  … 倒していない敵の掃除（#43 の DespawnAll）。加点しない
 /// </summary>
-public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusReceiver, IStatusAcceptor
+public sealed class EnemyHealth
+    : MonoBehaviour,
+        IDamageable,
+        IThreat,
+        IStatusReceiver,
+        IStatusAcceptor
 {
     public static event Action<EnemyHealth, Vector3, Vector3> DamageOverTimeApplied;
 
@@ -36,13 +41,49 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     [SerializeField]
     private Transform _cutTarget;
 
+    [Tooltip(
+        "部品が分かれたモデル（骨で動くものを含む）を丸ごと切るときに、そのモデルのルート（FBX）を指す。\n"
+            + "設定すると、死んだ瞬間の姿勢で全部品を 1 つにまとめてから左右 2 つに切る（Cut Target は使わない）。\n"
+            + "★FBX のインポート設定で Read/Write を ON にすること"
+    )]
+    [SerializeField]
+    private Transform _cutModelRoot;
+
     [Tooltip("断面のマテリアル。null なら元のサブメッシュ 0 に含める")]
     [SerializeField]
     private Material _capMaterial;
 
+    [Tooltip("断面が真っ赤なまま保つ秒数（CutSurface.shader のとき）")]
+    [SerializeField, Min(0f)]
+    private float _capHotSeconds = 0.1f;
+
+    [Tooltip(
+        "断面が赤熱から黒曜石になるまでの秒数（CutSurface.shader のとき）。破片の寿命より短くする"
+    )]
+    [SerializeField, Min(0.01f)]
+    private float _capCoolSeconds = 1.5f;
+
     [Tooltip("破片を突き放す力")]
     [SerializeField]
     private float _separationImpulse = 2f;
+
+    [Tooltip(
+        "破片の当たり判定（箱）の大きさ。破片の大きさに対する割合。小さいほど船などに引っかかりにくい"
+    )]
+    [SerializeField, Range(0.1f, 1f)]
+    private float _pieceColliderScale = 0.4f;
+
+    [Tooltip("破片が他の物にめり込んだとき、押し出す速さの上限（m/s）。既定の 10 だと弾け飛ぶ")]
+    [SerializeField, Min(0f)]
+    private float _pieceMaxDepenetration = 1f;
+
+    [Tooltip("破片を水面の上に浮かせておく秒数。過ぎたら重力で沈む。0 なら最初から沈む")]
+    [SerializeField, Min(0f)]
+    private float _pieceFloatSeconds = 0f;
+
+    [Tooltip("浮いている間の空気抵抗。大きいほど離れる距離が短くなる")]
+    [SerializeField, Min(0f)]
+    private float _pieceFloatDamping = 2f;
 
     [Tooltip("破片が消えるまでの秒数。★付けないと Quest で increasing に重くなる")]
     [SerializeField]
@@ -139,12 +180,14 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
             return;
         }
 
-        if (_dotInterval <= 0f ||
-            float.IsNaN(_dotInterval) ||
-            float.IsInfinity(_dotInterval) ||
-            _dotDamagePerTick <= 0f ||
-            float.IsNaN(_dotDamagePerTick) ||
-            float.IsInfinity(_dotDamagePerTick))
+        if (
+            _dotInterval <= 0f
+            || float.IsNaN(_dotInterval)
+            || float.IsInfinity(_dotInterval)
+            || _dotDamagePerTick <= 0f
+            || float.IsNaN(_dotDamagePerTick)
+            || float.IsInfinity(_dotDamagePerTick)
+        )
         {
             ResetDamageOverTime();
             return;
@@ -152,10 +195,12 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
         float now = Time.time;
         const float boundaryEpsilon = 0.0001f;
-        while (_dotActive &&
-               _isAlive &&
-               now >= _dotNextTick &&
-               _dotNextTick <= _dotUntil + boundaryEpsilon)
+        while (
+            _dotActive
+            && _isAlive
+            && now >= _dotNextTick
+            && _dotNextTick <= _dotUntil + boundaryEpsilon
+        )
         {
             TakeDamage(
                 new DamageInfo(
@@ -235,24 +280,24 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
     private void ApplyDamageOverTime(in StatusInfo info)
     {
-        if (!_isAlive ||
-            info.TickInterval <= 0f ||
-            info.Duration <= 0f ||
-            float.IsNaN(info.TickInterval) ||
-            float.IsInfinity(info.TickInterval) ||
-            float.IsNaN(info.Duration) ||
-            float.IsInfinity(info.Duration) ||
-            info.AmountPerSecond <= 0f ||
-            float.IsNaN(info.AmountPerSecond) ||
-            float.IsInfinity(info.AmountPerSecond))
+        if (
+            !_isAlive
+            || info.TickInterval <= 0f
+            || info.Duration <= 0f
+            || float.IsNaN(info.TickInterval)
+            || float.IsInfinity(info.TickInterval)
+            || float.IsNaN(info.Duration)
+            || float.IsInfinity(info.Duration)
+            || info.AmountPerSecond <= 0f
+            || float.IsNaN(info.AmountPerSecond)
+            || float.IsInfinity(info.AmountPerSecond)
+        )
         {
             return;
         }
 
         float damagePerTick = info.AmountPerSecond * info.TickInterval;
-        if (damagePerTick <= 0f ||
-            float.IsNaN(damagePerTick) ||
-            float.IsInfinity(damagePerTick))
+        if (damagePerTick <= 0f || float.IsNaN(damagePerTick) || float.IsInfinity(damagePerTick))
         {
             return;
         }
@@ -272,9 +317,10 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
 
         // DoT死亡時の切断面は、敵の移動に追従するようローカル座標で保持する。
         Vector3 point = _hasLastHit ? _lastHit.Point : transform.position;
-        Vector3 normal = _hasLastHit && _lastHit.Normal.sqrMagnitude > 0.000001f
-            ? _lastHit.Normal.normalized
-            : Vector3.up;
+        Vector3 normal =
+            _hasLastHit && _lastHit.Normal.sqrMagnitude > 0.000001f
+                ? _lastHit.Normal.normalized
+                : Vector3.up;
         _dotLocalPoint = transform.InverseTransformPoint(point);
         _dotLocalNormal = transform.InverseTransformDirection(normal).normalized;
         DamageOverTimeApplied?.Invoke(this, point, normal);
@@ -301,8 +347,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     public bool IsDamageOverTimeActive => _dotActive;
 
     /// <summary>DoTの残り時間。Sandbox検証の読み取り用。</summary>
-    public float DamageOverTimeRemaining =>
-        _dotActive ? Mathf.Max(0f, _dotUntil - Time.time) : 0f;
+    public float DamageOverTimeRemaining => _dotActive ? Mathf.Max(0f, _dotUntil - Time.time) : 0f;
 
     /// <summary>敵はコンボに数える（障害物 #59 とプレイヤー #41 は false）。</summary>
     public bool BuildsCombo => true;
@@ -348,6 +393,56 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
     ///   ここは<b>武器の種類を知らないまま</b>、渡された面で切るだけでよい。
     ///   剣なら刃が薙いだ面（SwordWeapon.CutPlane）、銃なら着弾面が入ってくる。
     /// </summary>
+    /// <summary>メッシュ 1 つのモデル（グレーボックス等）を切る。塊ごとに破片になる。</summary>
+    private GameObject[] CutSingleMesh(Plane plane)
+    {
+        if (_cutTarget == null)
+        {
+            return null;
+        }
+
+        return MeshCut.Cut(_cutTarget.gameObject, plane, _capMaterial);
+    }
+
+    /// <summary>
+    /// 部品が分かれたモデルを丸ごと切る。死んだ瞬間の姿勢で全部品を 1 つに焼き付け、
+    /// 元のモデルは隠してから、左右 2 つの破片に切る。
+    /// ★部品の数だけ破片が飛び散らないよう、塊ごとには分けない（splitComponents: false）。
+    /// </summary>
+    private GameObject[] CutWholeModel(Plane plane)
+    {
+        GameObject baked = CutMeshBaker.Bake(_cutModelRoot, $"{name}_Baked");
+        if (baked == null)
+        {
+            return null;
+        }
+
+        // ★焼いたメッシュは実行時に作った物なので、自分で捨てる（GameObject を消しても残る）。
+        Mesh bakedMesh = baked.GetComponent<MeshFilter>().sharedMesh;
+
+        GameObject[] pieces = MeshCut.Cut(baked, plane, _capMaterial, splitComponents: false);
+        Destroy(bakedMesh); // 破片は MeshCut が作った別のメッシュを持っているので、もう要らない
+
+        if (pieces == null)
+        {
+            // 平面がモデルを横切らなかった。焼いた物を捨てて、元のモデルのまま消える。
+            Destroy(baked);
+            return null;
+        }
+
+        // 切れたので元のモデルを隠す（破片が同じ見た目を引き継いでいる）。焼いた物は MeshCut が消す。
+        _cutModelRoot.gameObject.SetActive(false);
+
+        // ★見えない当たり判定を残さない（グレーボックスでも、切断で Model ごと Collider が消えていた）。
+        //   破片の Collider はこのあと付けるので、ここで止まるのは本体側だけ。
+        foreach (Collider body in GetComponentsInChildren<Collider>())
+        {
+            body.enabled = false;
+        }
+
+        return pieces;
+    }
+
     private void CutIntoPieces()
     {
         if (!_cutOnDeath || !_hasLastHit)
@@ -355,19 +450,15 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
             return;
         }
 
-        Transform target = _cutTarget;
-        if (target == null)
-        {
-            return;
-        }
-
         Plane plane = new Plane(_lastHit.Normal, _lastHit.Point);
 
-        GameObject[] pieces = MeshCut.Cut(target.gameObject, plane, _capMaterial);
+        GameObject[] pieces = _cutModelRoot != null ? CutWholeModel(plane) : CutSingleMesh(plane);
         if (pieces == null)
         {
             return; // 平面がメッシュを横切っていない。切らずに普通に消える
         }
+
+        var pieceColliders = new List<Collider>(pieces.Length);
 
         foreach (GameObject piece in pieces)
         {
@@ -375,18 +466,56 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable, IThreat, IStatusRe
             //   このあとの Destroy(gameObject) で破片ごと消えてしまう。
             piece.transform.SetParent(null, true);
 
-            MeshCollider col = piece.AddComponent<MeshCollider>();
-            col.convex = true; // Rigidbody を付けるなら convex が必須
+            // ★当たり判定は、船の甲板や壁をすり抜けないためだけにある。破片は二度と斬らない・撃たない
+            //   （武器は Damageable レイヤーしか見ない）ので、形を合わせず、破片より小さい箱で済ませる。
+            BoxCollider col = piece.AddComponent<BoxCollider>();
+            Bounds local = piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+            col.center = local.center;
+            col.size = local.size * _pieceColliderScale;
+            pieceColliders.Add(col);
 
             Rigidbody rb = piece.AddComponent<Rigidbody>();
+            rb.maxDepenetrationVelocity = _pieceMaxDepenetration;
+
+            // 断面が冷えるまで水面の上で漂わせる。★重力のままだと、すぐ水の中へ沈んで断面が見えない。
+            if (_pieceFloatSeconds > 0f)
+            {
+                piece
+                    .AddComponent<CutPieceFloat>()
+                    .Begin(rb, _pieceFloatSeconds, _pieceFloatDamping);
+            }
+
+            MeshRenderer pieceRenderer = piece.GetComponent<MeshRenderer>();
+
+            // 断面を赤熱 → 黒曜石へ冷ます。★MeshCut は断面を最後のサブメッシュにする。
+            if (_capMaterial != null)
+            {
+                piece
+                    .AddComponent<CutSurfaceCooling>()
+                    .Begin(
+                        pieceRenderer.sharedMaterials.Length - 1,
+                        _capHotSeconds,
+                        _capCoolSeconds
+                    );
+            }
 
             // 断面のどちら側にあるかで突き放す向きを決める（破片が何個でも成り立つ）。
-            Vector3 center = piece.GetComponent<MeshRenderer>().bounds.center;
+            Vector3 center = pieceRenderer.bounds.center;
             Vector3 dir = plane.GetDistanceToPoint(center) >= 0f ? plane.normal : -plane.normal;
             rb.AddForce(dir * _separationImpulse, ForceMode.Impulse);
 
             // ★寿命を必ず付ける。付けないと破片が積み上がって実機が重くなる。
             Destroy(piece, _pieceLifetime);
+        }
+
+        // ★破片どうしはぶつけない。斜めに切ると左右の破片の箱は大きく重なり、
+        //   物理が重なりを押し出そうとして破片が弾け飛ぶ。
+        for (int i = 0; i < pieceColliders.Count; i++)
+        {
+            for (int j = i + 1; j < pieceColliders.Count; j++)
+            {
+                Physics.IgnoreCollision(pieceColliders[i], pieceColliders[j]);
+            }
         }
     }
 

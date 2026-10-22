@@ -196,6 +196,18 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         ApplyFrame(SustainedProgress, 1f, 1f, 1f);
     }
 
+    /// <summary>
+    /// 停止の収束中だけ、ビームの起点を渡した位置へ合わせる。向きと長さは停止時のまま。
+    /// 船が進んでも残光の根元だけ取り残されないようにする（#260）。
+    /// </summary>
+    public void FollowStopping(Vector3 origin)
+    {
+        if (!isPlaying || !stopping)
+            return;
+
+        transform.position = origin;
+    }
+
     void StopImmediately()
     {
         isPlaying = false;

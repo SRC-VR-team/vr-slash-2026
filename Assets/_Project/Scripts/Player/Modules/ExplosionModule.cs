@@ -4,6 +4,8 @@ using UnityEngine;
 /// <summary>通常弾を残し、取得数に応じた爆発弾を1発追加する。</summary>
 public sealed class ExplosionModule : MonoBehaviour, IWeaponModule
 {
+    [SerializeField] private Transform _firePoint;
+
     [Header("爆発弾")]
     [SerializeField, Min(0.01f)] private float _explosionRadius = 2f;
     [SerializeField, Min(0f)] private float _explosionDamage = 60f;
@@ -23,8 +25,9 @@ public sealed class ExplosionModule : MonoBehaviour, IWeaponModule
         shots.Add(new ShotSpec
         {
             Kind = ShotKind.Explosive,
-            Origin = ctx.Origin,
-            Direction = ctx.Direction,
+            Origin = _firePoint != null ? _firePoint.position : ctx.Origin,
+            Direction = _firePoint != null ? _firePoint.forward : ctx.Direction,
+            FirePoint = _firePoint,
             Damage = Mathf.Max(0f, _explosionDamage)
                 + Mathf.Max(0, _stackCount - 1) * Mathf.Max(0f, _stackDamageIncrement),
             DirectDamage = Mathf.Max(0f, _directDamage),

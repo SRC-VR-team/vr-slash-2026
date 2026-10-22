@@ -28,6 +28,8 @@ public struct ShotSpec
     public ShotKind Kind;
     public Vector3 Origin;
     public Vector3 Direction;
+    /// <summary>パーツの発射基準。持続演出の追従と同一銃口の発光の集約に使う。</summary>
+    public Transform FirePoint;
     public float Damage;
     public bool ApplyDamageModifiers;
 
@@ -226,6 +228,9 @@ public interface ILaserShotEffect
 
     /// <summary>ダメージTickとは独立して、表示の姿勢・長さだけを更新する。</summary>
     void Refresh(Vector3 origin, Vector3 direction, float length);
+
+    /// <summary>停止の残光が消えるまでの間、起点だけを追従させる。停止中以外は何もしない。</summary>
+    void FollowStopping(Vector3 origin);
 
     void Stop();
 }
