@@ -48,6 +48,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        PhaseManager.OnShipStopped += HandleShipStopped;
         LevelSystem.OnUpgradeChoicesChanged += HandleChoicesChanged;
 
         // ★イベントは「変化」しか伝えない。Play 開始直後は一度も飛ばないので、今の状態を引く。
@@ -57,6 +58,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        PhaseManager.OnShipStopped -= HandleShipStopped;
         LevelSystem.OnUpgradeChoicesChanged -= HandleChoicesChanged;
         _transition?.Stop();
     }
@@ -106,6 +108,11 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
         Refresh();
     }
 
+    private void HandleShipStopped()
+    {
+        Refresh();
+    }
+
     /// <summary>
     /// 開くか閉じるかを決める唯一の場所。イベント経由でも pull 経由でもここに集める。
     /// </summary>
@@ -120,7 +127,9 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
             return;
         }
 
-        bool shouldOpen = gm.Phase == GamePhase.Intermission && gm.PendingUpgradeChoices > 0;
+        // ★船が止まるまで開かない。ゴール直後はゲートが遠く、開閉演出が見えないうちに終わる（#187）。
+        bool shouldOpen =
+            gm.Phase == GamePhase.Intermission && gm.IsShipStopped && gm.PendingUpgradeChoices > 0;
 
         if (shouldOpen)
         {

@@ -203,6 +203,8 @@ namespace DesktopPlay
             Object.FindAnyObjectByType<LevelSystem>().AddExp(gm.NextExpThreshold, false);
             gm.ReportGoalReached(gm.StageId, false);
             Require(gm.Phase == GamePhase.Intermission && gm.PendingUpgradeChoices > 0, "Intermission with choice");
+            Require(!Object.FindObjectsByType<UpgradeButton>(FindObjectsSortMode.None).Any(), "upgrade panel waits for ship stop");
+            gm.ReportShipStopped();
             yield return CrtUiTransition.Duration + 0.1f;
             var card = Object.FindObjectsByType<UpgradeButton>(FindObjectsSortMode.None).First(b => !b.IsSkip);
             int applied = gm.AppliedUpgrades.Count;
@@ -210,7 +212,6 @@ namespace DesktopPlay
             Require(gm.AppliedUpgrades.Count == applied + 1, "upgrade callback applied");
             while (gm.PendingUpgradeChoices > 0)
                 gm.RequestSkipUpgrade();
-            gm.ReportShipStopped();
             yield return 2.2f;
             Require(gm.Phase == GamePhase.InStage, "Intermission finished");
             gm.ReportPlayerDamaged(gm.MaxHp * 10f);
