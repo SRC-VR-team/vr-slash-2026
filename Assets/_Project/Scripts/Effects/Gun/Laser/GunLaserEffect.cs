@@ -32,6 +32,8 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
     readonly List<MeshRenderer> renderers = new List<MeshRenderer>(LayerCount);
     readonly List<Mesh> meshes = new List<Mesh>(2);
     Transform generatedRoot;
+    Vector3 initialScale;
+    Quaternion stopRotation;
     Material runtimeMaterial;
     MaterialPropertyBlock propertyBlock;
     float elapsed;
@@ -47,6 +49,7 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
 
     void Awake()
     {
+        initialScale = transform.localScale;
         playLength = _length;
         EnsureCreated();
         SetVisible(false);
@@ -115,8 +118,8 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         if (direction.sqrMagnitude < 0.0001f)
             direction = Vector3.forward;
         direction.Normalize();
-        transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
         PlayInternal(beamLength, true);
+        SetWorldPose(origin, Quaternion.LookRotation(direction));
     }
 
     public void Refresh(Vector3 origin, Vector3 direction, float beamLength)
@@ -124,7 +127,7 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         if (!isActiveAndEnabled)
             return;
 
-        transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
+        SetWorldPose(origin, Quaternion.LookRotation(direction));
         playLength = Mathf.Clamp(beamLength, 0.05f, MaximumLength);
 
         stopping = false;
@@ -137,6 +140,31 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         }
 
         ApplyFrame(SustainedProgress);
+    }
+
+    void SetWorldPose(Vector3 origin, Quaternion rotation)
+    {
+        Transform parent = transform.parent;
+        transform.position = origin;
+        transform.localRotation = parent != null ? Quaternion.identity : rotation;
+        // shortcut: lossyScale はシアーを表せない。祖先で非一様スケールと回転を重ねる場合は行列補正が必要。
+        Vector3 scale = parent != null ? parent.lossyScale : Vector3.one;
+        transform.localScale = new Vector3(
+            InverseScale(scale.x),
+            InverseScale(scale.y),
+            InverseScale(scale.z));
+
+        if (generatedRoot != null)
+        {
+            // 相殺する軸がずれないよう、親の拡大率を打ち消してから描画ルートを回転する。
+            generatedRoot.rotation = rotation;
+            generatedRoot.localScale = initialScale;
+        }
+    }
+
+    static float InverseScale(float value)
+    {
+        return Mathf.Abs(value) > 0.000001f ? 1f / value : 1f;
     }
 
     void PlayInternal(float requestedLength, bool sustained)
@@ -190,6 +218,7 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         }
 
         stopping = true;
+        stopRotation = generatedRoot.rotation;
         stopElapsed = 0f;
         isSustained = false;
         elapsed = 0f;
@@ -205,7 +234,7 @@ public sealed class GunLaserEffect : MonoBehaviour, IPlayableEffect, ILaserShotE
         if (!isPlaying || !stopping)
             return;
 
-        transform.position = origin;
+        SetWorldPose(origin, stopRotation);
     }
 
     void StopImmediately()
