@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 733633055293153047}
   - component: {fileID: 4823019573648120931}
+  - component: {fileID: 7391845203316420017}
+  - component: {fileID: 2958410736519833664}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -54,3 +56,45 @@ MonoBehaviour:
   _openCutoff: 20000
   _stepSeconds: 0.5
   _scheduleLeadSeconds: 0.1
+--- !u!114 &7391845203316420017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256922370188649644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 783527e110a44c6f9e99c0f0a1965910, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SePlayer
+  _catalog:
+  - {fileID: 11400000, guid: 89732003f70844e428a8ed8ed0f98d0e, type: 2}
+  - {fileID: 11400000, guid: b1dd3258979d3fd48b5ae403fb22a396, type: 2}
+  - {fileID: 11400000, guid: e6696ed7042af044c8cd636c55d0e18d, type: 2}
+  - {fileID: 11400000, guid: 92e202d996095d546bfe8234a6871637, type: 2}
+  - {fileID: 11400000, guid: 7d3137dbe830b454ba63d4356d646ea1, type: 2}
+  - {fileID: 11400000, guid: d76b8e16e1fc00b4e9dc9fad0908e7de, type: 2}
+  - {fileID: 11400000, guid: b5a6bca096f3f4b418c85b8959e33183, type: 2}
+  - {fileID: 11400000, guid: 48056960b44fdaa4f99f38597ab2d172, type: 2}
+  - {fileID: 11400000, guid: e0ae721c3bf516341aa6963ddf045627, type: 2}
+  - {fileID: 11400000, guid: 25ef9c4f9ddce2a46b73a0abef3fe3ad, type: 2}
+  - {fileID: 11400000, guid: 3a3119ff7e8f942409344df7df39ff6f, type: 2}
+  - {fileID: 11400000, guid: 11c18cf9b3a6fca4ca4b02891dcce088, type: 2}
+  - {fileID: 11400000, guid: 2c0bc7a294711ec4e8a017639254ba3c, type: 2}
+  - {fileID: 11400000, guid: 7242237c16652c941baac8a8933265d0, type: 2}
+  _output: {fileID: 0}
+  _voiceCount: 20
+--- !u!114 &2958410736519833664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256922370188649644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62ca0911d2f145b390933405bc576131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeEventBridge
+  _player: {fileID: 7391845203316420017}

@@ -256,6 +256,38 @@ public sealed class GameManager : MonoBehaviour
         _phaseManager.RequestReturnToTitle();
     }
 
+    // ===== SE（#85〜#88）=====
+    // 受けるのは AudioManager の SePlayer（別 Prefab なので参照は持たず、イベントで渡す）。
+    // 呼ぶ側は「何が・どこで起きたか」だけを伝え、どの音をどう鳴らすかは知らない。
+
+    public static event Action<SeRequest> OnSeRequested;
+
+    /// <summary>2D で鳴らす（UI・自分の被弾など、位置を持たない音）。</summary>
+    public void RequestSe(SeId id)
+    {
+        OnSeRequested?.Invoke(SeRequest.OneShot2D(id));
+    }
+
+    /// <summary>その場所で 3D で鳴らす（着弾・爆発など）。</summary>
+    public void RequestSe(SeId id, Vector3 position)
+    {
+        OnSeRequested?.Invoke(SeRequest.OneShotAt(id, position));
+    }
+
+    /// <summary>
+    /// 止めるまで鳴らし続ける（レーザー・チャージ）。owner と id の組で識別するので、
+    /// 止めるときも同じ owner を渡す。follow を渡すとその位置に付いていく。
+    /// </summary>
+    public void RequestSeLoop(SeId id, UnityEngine.Object owner, Transform follow)
+    {
+        OnSeRequested?.Invoke(SeRequest.LoopStart(id, owner, follow));
+    }
+
+    public void StopSeLoop(SeId id, UnityEngine.Object owner)
+    {
+        OnSeRequested?.Invoke(SeRequest.LoopStop(id, owner));
+    }
+
     private void Awake()
     {
         Instance = this;

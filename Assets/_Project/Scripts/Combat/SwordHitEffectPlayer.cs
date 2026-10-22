@@ -97,7 +97,10 @@ public sealed class SwordHitEffectPlayer : MonoBehaviour
     {
         if (_hitEffectPrefab == null)
         {
-            Debug.LogError("[SwordHitEffectPlayer] 敵斬撃ヒットエフェクトのPrefabが未設定です。", this);
+            Debug.LogError(
+                "[SwordHitEffectPlayer] 敵斬撃ヒットエフェクトのPrefabが未設定です。",
+                this
+            );
             return;
         }
 
@@ -108,7 +111,8 @@ public sealed class SwordHitEffectPlayer : MonoBehaviour
             EnemySlashHitEffect instance = Instantiate(
                 _hitEffectPrefab,
                 transform.position,
-                transform.rotation);
+                transform.rotation
+            );
             instance.name = _hitEffectPrefab.name + " (Sword " + i + ")";
             instance.Stop();
             _instances[i] = instance;
@@ -117,11 +121,14 @@ public sealed class SwordHitEffectPlayer : MonoBehaviour
 
     private void HandleHitLanded(SwordHit hit)
     {
-        if (_instances == null || _instances.Length == 0)
-            return;
-
         // SwordWeapon は IDamageable 全般へ通知するため、敵以外には出さない。
         if (hit.Target == null || !hit.Target.BuildsCombo)
+            return;
+
+        // ★音はエフェクトの Prefab が未設定でも鳴らすので、下の早期 return より先に頼む。
+        GameManager.Instance?.RequestSe(SeId.SlashHit, hit.HitPoint);
+
+        if (_instances == null || _instances.Length == 0)
             return;
 
         Vector3 slashDirection = hit.Swing.TipVelocity;
@@ -144,18 +151,16 @@ public sealed class SwordHitEffectPlayer : MonoBehaviour
             return;
 
         Transform targetTransform = GetTargetTransform(hit.Target);
-        instance.transform.SetParent(
-            targetTransform != null ? targetTransform : transform,
-            true);
+        instance.transform.SetParent(targetTransform != null ? targetTransform : transform, true);
         instance.transform.position = surfacePoint + surfaceNormal * SurfaceOffset;
 
-        Vector3 parentScale = instance.transform.parent != null
-            ? instance.transform.parent.lossyScale
-            : Vector3.one;
+        Vector3 parentScale =
+            instance.transform.parent != null ? instance.transform.parent.lossyScale : Vector3.one;
         instance.transform.localScale = new Vector3(
             1f / SafeScale(parentScale.x),
             1f / SafeScale(parentScale.y),
-            1f / SafeScale(parentScale.z));
+            1f / SafeScale(parentScale.z)
+        );
 
         instance.Play(slashDirection, surfaceNormal);
         EffectPlayed?.Invoke(hit, instance);
@@ -207,7 +212,8 @@ public sealed class SwordHitEffectPlayer : MonoBehaviour
             EnemySlashHitEffect replacement = Instantiate(
                 _hitEffectPrefab,
                 transform.position,
-                transform.rotation);
+                transform.rotation
+            );
             replacement.name = _hitEffectPrefab.name + " (Sword " + i + ")";
             replacement.Stop();
             _instances[i] = replacement;

@@ -444,8 +444,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         // ④ 基本射撃の代わりになる弾（ReplacesBasic）が1つも無ければ、基本射撃を足す（#49）
         bool hasPrimary = false;
+        bool hasSpreadShot = false;
+        bool usesLaser = false;
         foreach (ShotSpec s in _shots)
         {
+            hasSpreadShot |= s.Kind == ShotKind.Spread;
+            usesLaser |= s.UsesLaserEffect;
             if (s.ReplacesBasic)
             {
                 hasPrimary = true;
@@ -472,6 +476,15 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         StopMuzzleEffect();
         _flashedFirePoints.Clear();
         int muzzleIndex = 0;
+
+        // 発砲音。ショットガン装着時は基本の発砲音と置き換える（#88）。
+        // ★レーザーは撃っている間ずっと鳴るループ音があるので重ねない
+        //   （レーザーは短い間隔で Tick するので、ここで鳴らすと連打音になる）。
+        if (!usesLaser)
+        {
+            SeId fireSe = hasSpreadShot ? SeId.ShotgunFire : SeId.GunFire;
+            GameManager.Instance?.RequestSe(fireSe, _muzzle.position);
+        }
 
         // ⑤ Kind に応じて実際に撃つ
         foreach (ShotSpec s in _shots)
@@ -639,6 +652,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
         // 見た目は着弾した弾だけに流す。ミスや実体なし（IDamageable が無い）では何も再生しない。
         PlayChainSegment(s.Origin, firstHit.point);
+        GameManager.Instance?.RequestSe(SeId.Lightning, firstHit.point);
 
         int chainCount = Mathf.Max(0, s.ChainCount);
         if (chainCount == 0)
@@ -812,6 +826,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         _activeHomingProjectiles.Add(projectile);
         projectile.gameObject.SetActive(true);
         PlayHomingLaserEffect(projectile);
+        GameManager.Instance?.RequestSe(SeId.HomingLaunch, s.Origin);
     }
 
     /// <summary>ホーミング弾に軌跡エフェクトを付けて再生する。先端は弾の位置に追従する。</summary>
@@ -1052,6 +1067,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         Vector3 impactNormal = normal.sqrMagnitude > 0.000001f ? normal.normalized : Vector3.up;
 
         PlayExplosionEffect(point, spec.ExplosionRadius);
+        GameManager.Instance?.RequestSe(SeId.Explosion, point);
         _explosionTargets.Clear();
         _explosionTargetHits.Clear();
         if (directTarget != null)
@@ -1220,6 +1236,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         {
             _shotEffect.Play(_shotEffectOrigin, _shotEffectDirection, _shotEffectLength);
             _shotEffectPlaying = true;
+
+            // レーザーは撃っている間ずっと鳴らす。止めるのは StopShotEffect。
+            GameManager.Instance?.RequestSeLoop(SeId.Laser, this, _muzzle);
         }
         else
         {
@@ -1341,8 +1360,12 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void StopShotEffect()
     {
         // 収束に入る瞬間の銃口を覚えておき、残光が消えるまで LateUpdate で追従させる（#260）。
+        // ★毎フレーム呼ばれるので、鳴らしていたときだけ止める依頼を出す。
         if (_shotEffectPlaying)
+        {
             _shotEffectStopSource = _shotEffectFirePoint != null ? _shotEffectFirePoint : _muzzle;
+            GameManager.Instance?.StopSeLoop(SeId.Laser, this);
+        }
 
         _shotEffect?.Stop();
         _shotEffectPlaying = false;
@@ -1595,6 +1618,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (target.BuildsCombo && UsesHitEffect(shotKind))
         {
             SpawnHitEffect((target as Component)?.transform, point, normal);
+            GameManager.Instance?.RequestSe(SeId.GunHit, point);
         }
     }
 
