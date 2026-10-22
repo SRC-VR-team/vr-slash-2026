@@ -47,6 +47,9 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     private Sprite _faceHighlightSprite;
 
     private bool _isOpen;
+    private CrtUiTransition _transition;
+
+    private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
 
     private void Awake()
     {
@@ -63,6 +66,7 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        _transition?.Stop();
     }
 
     /// <summary>
@@ -91,7 +95,7 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     {
         // 閉じている間は反応しない。非アクティブ中に指されることは無いはずだが、
         // ContextMenu から呼べるので念のため。
-        if (!_isOpen)
+        if (!_isOpen || _transition.IsAnimating)
         {
             return;
         }
@@ -129,10 +133,7 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     {
         _isOpen = true;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(true);
-        }
+        Transition.SetVisible(true);
     }
 
     [ContextMenu("テスト：閉じる")]
@@ -148,10 +149,7 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
 
         _isOpen = false;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(false);
-        }
+        Transition.SetVisible(false);
     }
 
     private void ApplyColor(Color color)

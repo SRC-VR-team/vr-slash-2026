@@ -41,10 +41,14 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     private readonly List<UpgradeData> _pool = new List<UpgradeData>();
 
     private bool _isOpen;
+    private CrtUiTransition _transition;
+
+    private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
 
     private void OnEnable()
     {
         PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        PhaseManager.OnShipStopped += HandleShipStopped;
         LevelSystem.OnUpgradeChoicesChanged += HandleChoicesChanged;
 
         // ★イベントは「変化」しか伝えない。Play 開始直後は一度も飛ばないので、今の状態を引く。
@@ -54,7 +58,9 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        PhaseManager.OnShipStopped -= HandleShipStopped;
         LevelSystem.OnUpgradeChoicesChanged -= HandleChoicesChanged;
+        _transition?.Stop();
     }
 
     /// <summary>
@@ -69,7 +75,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     /// <summary>カードが選ばれた。★効果は知らない。窓口に渡すだけ。</summary>
     public void Select(UpgradeData data)
     {
-        if (data == null)
+        if (!_isOpen || _transition.IsAnimating || data == null)
         {
             return;
         }
@@ -84,6 +90,11 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     /// </summary>
     public void Skip()
     {
+        if (!_isOpen || _transition.IsAnimating)
+        {
+            return;
+        }
+
         GameManager.Instance?.RequestSkipUpgrade();
     }
 
@@ -93,6 +104,11 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     }
 
     private void HandleChoicesChanged(int pending)
+    {
+        Refresh();
+    }
+
+    private void HandleShipStopped()
     {
         Refresh();
     }
@@ -111,7 +127,9 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
             return;
         }
 
-        bool shouldOpen = gm.Phase == GamePhase.Intermission && gm.PendingUpgradeChoices > 0;
+        // ★船が止まるまで開かない。ゴール直後はゲートが遠く、開閉演出が見えないうちに終わる（#187）。
+        bool shouldOpen =
+            gm.Phase == GamePhase.Intermission && gm.IsShipStopped && gm.PendingUpgradeChoices > 0;
 
         if (shouldOpen)
         {
@@ -136,10 +154,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
 
         _isOpen = true;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(true);
-        }
+        Transition.SetVisible(true);
     }
 
     [ContextMenu("テスト：閉じる")]
@@ -154,10 +169,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
 
         _isOpen = false;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(false);
-        }
+        Transition.SetVisible(false);
     }
 
     /// <summary>

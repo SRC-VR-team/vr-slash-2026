@@ -44,6 +44,12 @@ public sealed class PhaseManager : MonoBehaviour
 
     public static event Action<GamePhase, GamePhase> OnPhaseChanged;
 
+    /// <summary>
+    /// 現フェーズで船が止まった（1フェーズにつき1回）。
+    /// 強化パネルは止まるまで開かない。動いている間に開くと遠くで開閉演出が終わってしまう（#187）。
+    /// </summary>
+    public static event Action OnShipStopped;
+
     public GamePhase Phase { get; private set; } = GamePhase.Title;
 
     /// <summary>進行中のステージ。System 側にステージ番号のマジックナンバーは入れない。</summary>
@@ -65,6 +71,9 @@ public sealed class PhaseManager : MonoBehaviour
 
     /// <summary>船が止まった時刻。クリア後の余韻は「止まってから」数える。</summary>
     private float _shipStoppedAt;
+
+    /// <summary>現フェーズで船が止まったか。フェーズが変わると false に戻る。</summary>
+    public bool IsShipStopped => _shipStopped;
 
     /// <summary>Title → InStage(1)。</summary>
     public void RequestStartGame()
@@ -106,12 +115,18 @@ public sealed class PhaseManager : MonoBehaviour
     /// </summary>
     public void ReportShipStopped()
     {
-        if (!_shipStopped)
+        bool first = !_shipStopped;
+        if (first)
         {
             _shipStoppedAt = Time.time;
         }
 
         _shipStopped = true;
+        if (first)
+        {
+            OnShipStopped?.Invoke();
+        }
+
         TryFinishIntermission();
     }
 
@@ -231,10 +246,24 @@ public sealed class PhaseManager : MonoBehaviour
             return;
         if (_levelSystem == null)
             return;
-        if (_levelSystem.PendingUpgradeChoices > 0)
-            return;
-
         float waited = Time.time - _phaseEnteredAt;
+
+        // ★保険：強化が残っていても、停止報告が来ないまま上限に達したら止まったものとして扱う。
+        //   強化パネルは停止を待って開くので、これが無いと Sandbox で選択画面が永久に出ない。
+        if (_levelSystem.PendingUpgradeChoices > 0)
+        {
+            if (!_shipStopped && waited >= _intermissionMaxWaitSeconds)
+            {
+                Debug.LogWarning(
+                    "[PhaseManager] 船の停止報告が来ないまま上限に達したので強化選択を始めます。"
+                        + " ShipPath が登録されているか確認してください。",
+                    this
+                );
+                ReportShipStopped();
+            }
+
+            return;
+        }
 
         // ★保険：経路が無い Sandbox などで船の停止報告が来なくても、いつかは進める。
         //   これが無いと Intermission から抜けられなくなる。

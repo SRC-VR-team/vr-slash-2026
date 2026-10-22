@@ -34,6 +34,9 @@ public sealed class GameOverPanel : MonoBehaviour
     private GameObject _continueButton;
 
     private bool _isOpen;
+    private CrtUiTransition _transition;
+
+    private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
 
     /// <summary>Title へ戻すまでの残り秒。開いている間だけ動く。</summary>
     private float _returnLeft;
@@ -50,6 +53,7 @@ public sealed class GameOverPanel : MonoBehaviour
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        _transition?.Stop();
     }
 
     private void Start()
@@ -128,10 +132,7 @@ public sealed class GameOverPanel : MonoBehaviour
             _continueButton.SetActive(false); // M1 では出さない
         }
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(true);
-        }
+        Transition.SetVisible(true);
     }
 
     [ContextMenu("テスト：閉じる")]
@@ -143,10 +144,7 @@ public sealed class GameOverPanel : MonoBehaviour
 
         _isOpen = false;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(false);
-        }
+        Transition.SetVisible(false);
     }
 
     /// <summary>

@@ -37,7 +37,9 @@ namespace DesktopPlay
                     _resumeAt = EditorApplication.timeSinceStartup + (float)_steps.Current;
                     return;
                 }
-                Result = "PASS: bootstrap/camera, UI/combat aim masks, four swing directions, re-enable subscriptions, "
+                Result = "PASS: unchanged world-space paths/start position, "
+                    + "CRT UI open/close/reversal/re-enable, per-element HUD CRT, 0.5s after blackout before start, "
+                    + "bootstrap/camera, UI/combat aim masks, four swing directions, re-enable subscriptions, "
                     + "Title/InStage/Intermission/upgrade/GameOver/Title/Cleared/Passthrough/Return pointer/Title, "
                     + "Title layout stable after GameOver and two Return cycles (API-driven)";
             }
@@ -59,6 +61,10 @@ namespace DesktopPlay
             var gm = GameManager.Instance;
             Require(driver != null && driver.enabled && gm != null && gm.Phase == GamePhase.Title, "DesktopPlay Title");
             Require(Object.FindObjectsByType<DesktopRigDriver>(FindObjectsSortMode.None).Length == 1, "single driver");
+            CheckBakedPaths();
+            Pose pathStart = ShipPathRegistry.GetSegment(1).Points[0];
+            Require(Vector3.Distance(PlayerRegistry.Player.position, pathStart.position) < 0.15f,
+                $"Title ship {PlayerRegistry.Player.position:F3} aligns with path start {pathStart.position:F3}");
             Require(rig.centerEyeAnchor.GetComponent<Camera>().isActiveAndEnabled, "centerEye camera enabled");
             var manager = Object.FindAnyObjectByType<OVRManager>();
             float headHeight = manager != null && manager.trackingOriginType != OVRManager.TrackingOrigin.EyeLevel
@@ -72,11 +78,107 @@ namespace DesktopPlay
             var titlePoses = titlePanels.Select(t => new Pose(rig.centerEyeAnchor.InverseTransformPoint(t.position),
                 Quaternion.Inverse(rig.centerEyeAnchor.rotation) * t.rotation)).ToArray();
             var titleScales = titlePanels.Select(t => t.lossyScale).ToArray();
+            yield return CrtUiTransition.Duration + 0.1f;
+            var hudVisibility = Object.FindObjectsByType<PhaseVisibility>(FindObjectsSortMode.None)
+                .First(panel => panel.name == "HudPanel");
+            var hudVisual = (GameObject)new SerializedObject(hudVisibility).FindProperty("_target").objectReferenceValue;
+            var hudTransitions = (CrtUiTransition[])typeof(PhaseVisibility).GetField("_transitions",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hudVisibility);
+            Require(hudTransitions != null && hudTransitions.Length == hudVisual.transform.childCount,
+                "HUD CRT per element");
+            Transform hpInfo = hudVisual.transform.Find("HPEXPInfo");
+            Transform hpRoot = hpInfo.Find(PhaseVisibility.CrtRootName);
+            foreach (var transition in hudTransitions)
+                transition.SetVisible(true);
+            yield return CrtUiTransition.Duration + 0.1f;
+            float hudHeight = hpRoot.lossyScale.y;
+            Vector3 hpPosition = hpInfo.position;
+            var hpBounds = hpRoot.GetComponentsInChildren<Renderer>().Where(r => !r.name.StartsWith("Crt"))
+                .Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+            foreach (var transition in hudTransitions)
+                transition.SetVisible(false);
+            yield return 0.15f;
+            Require(hpRoot.gameObject.activeSelf && hpRoot.lossyScale.y < hudHeight * 0.95f,
+                "desktop HUD element collapses on its own");
+            Require((hpInfo.position - hpPosition).sqrMagnitude < 0.000001f, "desktop HUD layout stable during CRT");
+            var hpGlow = hpRoot.Find("CrtGlow").GetComponent<Renderer>();
+            // 光は縁をまたいでぼかすので、その分だけはみ出しを許す。
+            Require(hpGlow.bounds.size.x <= hpBounds.size.x * 1.2f && hpGlow.bounds.size.y <= hpBounds.size.y * 1.2f,
+                "HUD glow stays within its element");
+            yield return CrtUiTransition.Duration + 0.1f;
+            Require(hudVisual.transform.Cast<Transform>().All(e => !e.Find(PhaseVisibility.CrtRootName).gameObject.activeSelf),
+                "HUD closed");
+            var dock = Object.FindAnyObjectByType<DockPanel>();
+            var dockVisual = (GameObject)new SerializedObject(dock).FindProperty("_visualRoot").objectReferenceValue;
+            Vector3 dockScale = dockVisual.transform.localScale;
+            Vector3 dockPosition = dockVisual.transform.localPosition;
+            int uiObjects = dock.transform.parent.GetComponentsInChildren<Transform>(true).Length;
+            foreach (var panel in new MonoBehaviour[]
+            {
+                dock, Object.FindAnyObjectByType<UpgradeSelectPanel>(),
+                Object.FindAnyObjectByType<GameOverPanel>(), Object.FindAnyObjectByType<PassthroughPanel>(),
+            })
+            {
+                var visual = (GameObject)new SerializedObject(panel).FindProperty("_visualRoot").objectReferenceValue;
+                Vector3 scale = visual.transform.localScale;
+                panel.GetType().GetMethod("Open").Invoke(panel, null);
+                yield return CrtUiTransition.Duration + 0.1f;
+                Require(visual.activeSelf && visual.transform.localScale == scale, panel.name + " opened");
+                panel.GetType().GetMethod("Close").Invoke(panel, null);
+                Require(visual.activeSelf, panel.name + " stays visible during shutdown");
+                Require(visual.GetComponentsInChildren<Collider>(true).All(c => !c.enabled),
+                    panel.name + " input blocked during shutdown");
+                yield return 0.1f;
+                panel.GetType().GetMethod("Open").Invoke(panel, null);
+                yield return CrtUiTransition.Duration + 0.1f;
+                Require(visual.activeSelf && visual.transform.localScale == scale, panel.name + " reversed");
+                panel.GetType().GetMethod("Close").Invoke(panel, null);
+                yield return CrtUiTransition.Duration + 0.1f;
+                Require(!visual.activeSelf && visual.transform.localScale == scale, panel.name + " closed/reset");
+                panel.enabled = false;
+                panel.enabled = true;
+            }
+            yield return CrtUiTransition.Duration + 0.1f;
+            dock.StartGame();
+            yield return CrtUiTransition.Duration + 0.1f;
+            dock.enabled = false;
+            dock.enabled = true;
+            yield return 0.6f;
+            Require(gm.Phase == GamePhase.Title && dockVisual.activeSelf, "disabled start is cancelled");
+            Require(dockVisual.transform.localScale == dockScale
+                && dockVisual.transform.localPosition == dockPosition, "Dock visual pose restored");
+            Require(dock.transform.parent.GetComponentsInChildren<Transform>(true).Length == uiObjects,
+                "UI children stable after replay/re-enable");
             var start = Object.FindObjectsByType<DockButton>(FindObjectsSortMode.None).First(b =>
                 new SerializedObject(b).FindProperty("_action").enumValueIndex == (int)DockButton.DockAction.StartGame);
-            CheckAimMasks(driver, start);
+            CheckAimMasks(driver, false);
+            Vector3 dockedPosition = PlayerRegistry.Player.position;
+            start.OnPointerSelect();
+            start.OnPointerSelect();
+            double timeout = EditorApplication.timeSinceStartup + 3f;
+            while (dockVisual.activeSelf)
+            {
+                Require(gm.Phase == GamePhase.Title, "no start during CRT shutdown");
+                Require(PlayerRegistry.Player.position == dockedPosition, "ship waits for blackout");
+                Require(EditorApplication.timeSinceStartup < timeout, "CRT shutdown completed");
+                yield return 0f;
+            }
+            double darkAt = EditorApplication.timeSinceStartup;
+            while (gm.Phase == GamePhase.Title)
+            {
+                Require(PlayerRegistry.Player.position == dockedPosition, "ship waits during post-blackout delay");
+                Require(EditorApplication.timeSinceStartup < timeout, "start completed after blackout");
+                yield return 0f;
+            }
+            Require(EditorApplication.timeSinceStartup - darkAt >= 0.5f - Time.unscaledDeltaTime * 2f,
+                "at least 0.5 seconds after blackout before start");
             Require(gm.Phase == GamePhase.InStage, "Title start callback");
+            CheckAimMasks(driver, true);
             yield return 0.1f;
+            Require(Mathf.Abs(PlayerRegistry.Player.position.y - dockedPosition.y) < 0.01f,
+                "ship does not jump vertically on start");
+            yield return CrtUiTransition.Duration;
+            Require(hpRoot.gameObject.activeSelf && Mathf.Abs(hpRoot.lossyScale.y - hudHeight) < hudHeight * 0.01f, "HUD turned on per element in stage");
             foreach (var direction in new[] { Vector3.down, Vector3.up, Vector3.left, Vector3.right })
             {
                 int before = driver.SwingCount;
@@ -101,20 +203,22 @@ namespace DesktopPlay
             Object.FindAnyObjectByType<LevelSystem>().AddExp(gm.NextExpThreshold, false);
             gm.ReportGoalReached(gm.StageId, false);
             Require(gm.Phase == GamePhase.Intermission && gm.PendingUpgradeChoices > 0, "Intermission with choice");
-            yield return 0.1f;
+            Require(!Object.FindObjectsByType<UpgradeButton>(FindObjectsSortMode.None).Any(), "upgrade panel waits for ship stop");
+            gm.ReportShipStopped();
+            yield return CrtUiTransition.Duration + 0.1f;
             var card = Object.FindObjectsByType<UpgradeButton>(FindObjectsSortMode.None).First(b => !b.IsSkip);
             int applied = gm.AppliedUpgrades.Count;
             card.OnPointerSelect();
             Require(gm.AppliedUpgrades.Count == applied + 1, "upgrade callback applied");
             while (gm.PendingUpgradeChoices > 0)
                 gm.RequestSkipUpgrade();
-            gm.ReportShipStopped();
             yield return 2.2f;
             Require(gm.Phase == GamePhase.InStage, "Intermission finished");
             gm.ReportPlayerDamaged(gm.MaxHp * 10f);
             Require(gm.Phase == GamePhase.GameOver, "GameOver");
             yield return 3.5f;
             Require(gm.Phase == GamePhase.Title, "automatic GameOver return");
+            CheckBakedPaths();
             CheckTitleLayout(rig.centerEyeAnchor, titlePanels, titlePoses, titleScales);
             for (int i = 0; i < 2; i++)
             {
@@ -126,8 +230,26 @@ namespace DesktopPlay
                 Require(gm.Phase == GamePhase.Passthrough, "Passthrough");
                 CheckReturnPointer(driver, rig);
                 Require(gm.Phase == GamePhase.Title, "return from Passthrough");
-                yield return 0.1f;
+                yield return CrtUiTransition.Duration + 0.1f;
+                CheckBakedPaths();
                 CheckTitleLayout(rig.centerEyeAnchor, titlePanels, titlePoses, titleScales);
+            }
+        }
+
+        private static void CheckBakedPaths()
+        {
+            foreach (var path in Object.FindObjectsByType<ShipPath>(FindObjectsSortMode.None))
+            {
+                var settings = new SerializedObject(path);
+                int stageId = settings.FindProperty("_stageId").intValue;
+                var controls = settings.FindProperty("_controlPoints");
+                var first = (Waypoint)controls.GetArrayElementAtIndex(0).objectReferenceValue;
+                var last = (Waypoint)controls.GetArrayElementAtIndex(controls.arraySize - 1).objectReferenceValue;
+                var segment = ShipPathRegistry.GetSegment(stageId);
+                Require(segment != null, "registered path for stage " + stageId);
+                Require(Vector3.Distance(segment.Points[0].position, first.transform.position) < 0.001f
+                    && Vector3.Distance(segment.Points[segment.Points.Length - 1].position, last.transform.position) < 0.001f,
+                    "stage " + stageId + " path baked without CRT scaling/translation");
             }
         }
 
@@ -210,7 +332,7 @@ namespace DesktopPlay
             }
         }
 
-        private static void CheckAimMasks(DesktopRigDriver driver, DockButton start)
+        private static void CheckAimMasks(DesktopRigDriver driver, bool inStage)
         {
             var objects = new GameObject("DesktopPlay aim checks");
             try
@@ -239,10 +361,8 @@ namespace DesktopPlay
                 var aim = typeof(DesktopRigDriver).GetMethod("AimPoint", BindingFlags.Instance | BindingFlags.NonPublic);
                 var ray = new Ray(origin, Vector3.forward);
                 Vector3 point = (Vector3)aim.Invoke(driver, new object[] { ray });
-                Require(Mathf.Abs(point.z - origin.z - 2.5f) < 0.01f, "Title aims only at UI");
-                start.OnPointerSelect();
-                point = (Vector3)aim.Invoke(driver, new object[] { ray });
-                Require(Mathf.Abs(point.z - origin.z - 4.5f) < 0.01f, "combat ignores invisible trigger, hits enemy trigger");
+                Require(Mathf.Abs(point.z - origin.z - (inStage ? 4.5f : 2.5f)) < 0.01f,
+                    inStage ? "combat ignores invisible trigger, hits enemy trigger" : "Title aims only at UI");
             }
             finally
             {
