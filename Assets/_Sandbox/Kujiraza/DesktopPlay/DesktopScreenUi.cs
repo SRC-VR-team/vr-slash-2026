@@ -222,16 +222,21 @@ namespace DesktopPlay
         }
 
         // 表示中の描画物を、グループ自身の座標（XY）で囲む矩形。
+        // CRTの点灯・消灯中は中身を包む子だけが縮むので、その子の座標で測って元の大きさのまま配置する。
         private bool TryGetContentRect(Transform group, out Rect rect)
         {
             rect = default;
+            Transform space = group.Find(PhaseVisibility.CrtRootName);
+            if (space == null)
+                space = group;
             group.GetComponentsInChildren(false, _renderers);
             bool found = false;
             Vector2 min = Vector2.zero;
             Vector2 max = Vector2.zero;
             foreach (var renderer in _renderers)
             {
-                if (!renderer.enabled)
+                // CRTの光（CrtGlow / CrtHalo）は中身ではないので測らない。
+                if (!renderer.enabled || (space != group && renderer.transform.parent == space && renderer.name.StartsWith("Crt")))
                     continue;
                 Bounds bounds = renderer.localBounds;
                 // 文字のメッシュ範囲は書き換え前の古い内容を返すことがあるので、行の範囲で測る。
@@ -245,7 +250,7 @@ namespace DesktopPlay
                 {
                     Vector3 local = bounds.center + Vector3.Scale(bounds.extents,
                         new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
-                    Vector3 point = group.InverseTransformPoint(renderer.transform.TransformPoint(local));
+                    Vector3 point = space.InverseTransformPoint(renderer.transform.TransformPoint(local));
                     min = found ? Vector2.Min(min, point) : (Vector2)point;
                     max = found ? Vector2.Max(max, point) : (Vector2)point;
                     found = true;

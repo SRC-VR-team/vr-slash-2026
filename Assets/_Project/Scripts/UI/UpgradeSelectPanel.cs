@@ -41,6 +41,9 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     private readonly List<UpgradeData> _pool = new List<UpgradeData>();
 
     private bool _isOpen;
+    private CrtUiTransition _transition;
+
+    private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
 
     private void OnEnable()
     {
@@ -55,6 +58,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         LevelSystem.OnUpgradeChoicesChanged -= HandleChoicesChanged;
+        _transition?.Stop();
     }
 
     /// <summary>
@@ -69,7 +73,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     /// <summary>カードが選ばれた。★効果は知らない。窓口に渡すだけ。</summary>
     public void Select(UpgradeData data)
     {
-        if (data == null)
+        if (!_isOpen || _transition.IsAnimating || data == null)
         {
             return;
         }
@@ -84,6 +88,11 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
     /// </summary>
     public void Skip()
     {
+        if (!_isOpen || _transition.IsAnimating)
+        {
+            return;
+        }
+
         GameManager.Instance?.RequestSkipUpgrade();
     }
 
@@ -136,10 +145,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
 
         _isOpen = true;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(true);
-        }
+        Transition.SetVisible(true);
     }
 
     [ContextMenu("テスト：閉じる")]
@@ -154,10 +160,7 @@ public sealed class UpgradeSelectPanel : MonoBehaviour
 
         _isOpen = false;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(false);
-        }
+        Transition.SetVisible(false);
     }
 
     /// <summary>

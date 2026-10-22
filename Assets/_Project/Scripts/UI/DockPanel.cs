@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -23,6 +24,10 @@ public sealed class DockPanel : MonoBehaviour
     private DockButton[] _buttons;
 
     private bool _isOpen;
+    private CrtUiTransition _transition;
+    private Coroutine _startRoutine;
+
+    private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
 
     private void OnEnable()
     {
@@ -35,6 +40,8 @@ public sealed class DockPanel : MonoBehaviour
     private void OnDisable()
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        CancelStart();
+        _transition?.Stop();
     }
 
     /// <summary>
@@ -46,20 +53,61 @@ public sealed class DockPanel : MonoBehaviour
         Refresh();
     }
 
-    /// <summary>スタートボタン。★判断はしない。窓口に渡すだけ。</summary>
+    /// <summary>
+    /// スタート画面の UI をまとめて消灯し、消え切ってから余韻をおいて既存のゲーム開始を要求する。
+    /// 開始で隠れる UI（スコアボードなど）もフェーズ切り替えを待たずに一緒に消す。
+    /// </summary>
     public void StartGame()
     {
+        if (!_isOpen || _transition.IsAnimating || _startRoutine != null)
+        {
+            return;
+        }
+
+        _startRoutine = StartCoroutine(StartAfterClose());
+    }
+
+    private IEnumerator StartAfterClose()
+    {
+        Close();
+        PhaseVisibility.HideAhead(GamePhase.InStage);
+        while (_transition.IsAnimating)
+        {
+            yield return null;
+        }
+
+        yield return new WaitForSecondsRealtime(0.5f);
+        _startRoutine = null;
         GameManager.Instance?.RequestStartGame();
+    }
+
+    private void CancelStart()
+    {
+        if (_startRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(_startRoutine);
+        _startRoutine = null;
+        // 開始しなかったので、先に隠したものを今のフェーズの表示へ戻す。
+        PhaseVisibility.RefreshAll();
     }
 
     /// <summary>コンフィグ。M1 は枠だけ用意して中身は作らない。</summary>
     public void OpenConfig()
     {
+        if (!_isOpen || _transition.IsAnimating)
+        {
+            return;
+        }
+
         Debug.Log("[DockPanel] コンフィグは M1 では未実装です。", this);
     }
 
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
+        CancelStart();
         Refresh();
     }
 
@@ -89,14 +137,12 @@ public sealed class DockPanel : MonoBehaviour
     [ContextMenu("テスト：開く")]
     public void Open()
     {
+        CancelStart();
         PlaceAtDock();
 
         _isOpen = true;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(true);
-        }
+        Transition.SetVisible(true);
     }
 
     [ContextMenu("テスト：閉じる")]
@@ -110,10 +156,7 @@ public sealed class DockPanel : MonoBehaviour
 
         _isOpen = false;
 
-        if (_visualRoot != null)
-        {
-            _visualRoot.SetActive(false);
-        }
+        Transition.SetVisible(false);
     }
 
     /// <summary>
