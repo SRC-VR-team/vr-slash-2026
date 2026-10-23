@@ -273,7 +273,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     /// </summary>
     private void FollowStoppingShotEffect()
     {
-        if (_shotEffect == null || _shotEffectStopSource == null)
+        if (_shotEffectObject == null || _shotEffect == null || _shotEffectStopSource == null)
             return;
 
         _shotEffect.FollowStopping(_shotEffectStopSource.position);
@@ -1251,12 +1251,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (_shotEffectObject != null && _shotEffect != null)
             return true;
 
-        if (_shotEffectObject != null)
-        {
-            Destroy(_shotEffectObject);
-            _shotEffectObject = null;
-            _shotEffect = null;
-        }
+        DestroyShotEffect();
 
         if (_laserEffectPrefab == null)
         {
@@ -1271,14 +1266,13 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return false;
         }
 
-        _shotEffectObject = Instantiate(_laserEffectPrefab).gameObject;
+        _shotEffectObject = Instantiate(_laserEffectPrefab, transform, false).gameObject;
         _shotEffectObject.name = "E7 Laser Effect (Runtime)";
         _shotEffectObject.hideFlags = HideFlags.HideAndDontSave;
         _shotEffect = _shotEffectObject.GetComponent<GunLaserEffect>();
         if (_shotEffect == null)
         {
-            Destroy(_shotEffectObject);
-            _shotEffectObject = null;
+            DestroyShotEffect();
             return false;
         }
 
@@ -1287,7 +1281,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void RefreshShotEffect()
     {
-        if (!_shotEffectPlaying || _shotEffect == null)
+        if (!_shotEffectPlaying || _shotEffectObject == null || _shotEffect == null)
         {
             return;
         }
@@ -1375,9 +1369,16 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     private void DestroyShotEffect()
     {
         if (_shotEffectObject != null)
+        {
+            // HideAndDontSave の生成物は、親の破棄だけに任せず明示的に解放する。
+            _shotEffectObject.SetActive(false);
+            if (_shotEffect is GunLaserEffect effect)
+                effect.ClearGeneratedLayers();
             Destroy(_shotEffectObject);
+        }
         _shotEffect = null;
         _shotEffectObject = null;
+        _shotEffectFirePoint = null;
         _shotEffectStopSource = null;
         _shotEffectPlaying = false;
     }
