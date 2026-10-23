@@ -21,6 +21,11 @@ public sealed class SeData : ScriptableObject
     public float pitchRandom = 0.05f;
 
     [Header("3D（位置付きで頼まれたときだけ使う）")]
+    [Tooltip(
+        "位置付きで頼まれても 2D で鳴らす。遠くでも同じ音量で聞かせたい手応えの音（銃のヒットなど）用"
+    )]
+    public bool always2D;
+
     [Tooltip("この距離までは最大音量")]
     [Min(0.01f)]
     public float minDistance = 1f;

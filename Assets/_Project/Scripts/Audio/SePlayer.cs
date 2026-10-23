@@ -201,7 +201,8 @@ public sealed class SePlayer : MonoBehaviour
         s.pitch = 1f + Random.Range(-data.pitchRandom, data.pitchRandom);
 
         // ★位置が無い依頼（UI・自分の被弾）は 2D。位置付きは 3D で距離減衰させる。
-        s.spatialBlend = hasPosition ? 1f : 0f;
+        //   SeData.always2D なら位置付きでも 2D（遠くの命中音が発砲音に埋もれないように）。
+        s.spatialBlend = hasPosition && !data.always2D ? 1f : 0f;
         s.minDistance = data.minDistance;
         s.maxDistance = Mathf.Max(data.minDistance, data.maxDistance);
         if (hasPosition)
