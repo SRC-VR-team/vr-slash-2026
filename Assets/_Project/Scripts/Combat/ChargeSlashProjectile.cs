@@ -116,8 +116,8 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
             {
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);
 
-                // ★飛ぶ斬撃には専用のヒット音が無いので、敵の被ダメージ音で手応えを出す。
-                GameManager.Instance?.RequestSe(SeId.EnemyDamaged, point);
+                // ★飛ぶ斬撃も近接の斬撃と同じヒット音にする。
+                GameManager.Instance?.RequestSe(SeId.SlashHit, point);
             }
         }
 
