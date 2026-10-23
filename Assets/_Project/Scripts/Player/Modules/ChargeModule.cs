@@ -94,6 +94,7 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
     private SwordSwingDetector _swingDetector;
     private float _chargeSeconds;
     private bool _wasCharging;
+    private bool _isActive;
 
     // 振り始めで発射を予約し、数フレーム分の刃の動きから振りの面を求めてから撃つ。
     private int _pendingStage;
@@ -135,9 +136,23 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
         }
     }
 
+    private void OnEnable()
+    {
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        _isActive = GameManager.Instance != null && GameManager.Instance.Phase == GamePhase.InStage;
+    }
+
+    /// <summary>溜めは InStage の間だけ。外れたら溜めた秒数と演出を捨てる。</summary>
+    private void HandlePhaseChanged(GamePhase previous, GamePhase next)
+    {
+        _isActive = next == GamePhase.InStage;
+        if (!_isActive)
+            ResetCharge();
+    }
+
     private void Update()
     {
-        bool charging = _input != null && _input.ChargeHeld;
+        bool charging = _isActive && _input != null && _input.ChargeHeld;
         if (!charging)
         {
             if (_wasCharging)
@@ -166,7 +181,7 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
     public void OnSwing(in FireContext ctx)
     {
         int stage = ChargeStage;
-        if (stage == 0)
+        if (!_isActive || stage == 0)
             return;
 
         if (_chargeEffect != null)
@@ -414,6 +429,13 @@ public sealed class ChargeModule : MonoBehaviour, IWeaponModule
     }
 
     private void OnDisable()
+    {
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        _isActive = false;
+        ResetCharge();
+    }
+
+    private void ResetCharge()
     {
         // SePlayer も持ち主が無効になったループを止めるが、止める依頼もはっきり出しておく。
         if (_wasCharging)
