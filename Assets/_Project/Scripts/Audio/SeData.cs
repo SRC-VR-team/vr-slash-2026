@@ -36,7 +36,7 @@ public sealed class SeData : ScriptableObject
     [Min(0f)]
     public float minInterval = 0.05f;
 
-    [Tooltip("同じ SE を同時に鳴らせる数")]
+    [Tooltip("同じ SE を同時に鳴らせる数。超えたら一番古いものを止めて新しい音を鳴らす")]
     [Min(1)]
     public int maxVoices = 4;
 

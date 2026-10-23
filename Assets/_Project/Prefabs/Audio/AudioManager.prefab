@@ -83,6 +83,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 11c18cf9b3a6fca4ca4b02891dcce088, type: 2}
   - {fileID: 11400000, guid: 2c0bc7a294711ec4e8a017639254ba3c, type: 2}
   - {fileID: 11400000, guid: 7242237c16652c941baac8a8933265d0, type: 2}
+  - {fileID: 11400000, guid: 2ce6d6c3892735d44813adc4a4767a95, type: 2}
   _output: {fileID: 0}
   _voiceCount: 20
 --- !u!114 &2958410736519833664
