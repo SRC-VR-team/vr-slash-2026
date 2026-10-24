@@ -1427,7 +1427,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return false;
         }
 
-        _chainLightningObject = Instantiate(_chainLightningEffectPrefab).gameObject;
+        _chainLightningObject = Instantiate(_chainLightningEffectPrefab, transform, false).gameObject;
         _chainLightningObject.name = "Chain Lightning Effect (Runtime)";
         _chainLightningObject.hideFlags = HideFlags.HideAndDontSave;
         _chainLightning = _chainLightningObject.GetComponent<ChainLightningEffect>();
