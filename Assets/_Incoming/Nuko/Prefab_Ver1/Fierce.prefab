@@ -11098,58 +11098,49 @@ MonoBehaviour:
   m_RendererInfo:
   - renderer: {fileID: 4060198490868578288}
     lightmapIndex: 0
-    lightmapScaleOffset: {x: 0.49026823, y: 0.4901061, z: 0.49908698, w: 0.020083638}
+    lightmapScaleOffset: {x: 0.4630586, y: 0.46257764, z: 0.50308454, w: 0.47476587}
   - renderer: {fileID: 667427832612025368}
-    lightmapIndex: 1
-    lightmapScaleOffset: {x: 1.0048285, y: 1.0047792, z: -0.002902548, w: -0.0029023837}
+    lightmapIndex: 0
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.027938498, w: 0.47178465}
   - renderer: {fileID: 5158493975131000574}
-    lightmapIndex: 2
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: 0.01563857, w: 0.4985488}
+    lightmapIndex: 1
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.50059474, w: 0.47471434}
   - renderer: {fileID: 6462148899675103628}
-    lightmapIndex: 0
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: -0.001451274, w: -0.0014511918}
+    lightmapIndex: 2
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.5064541, w: 0.02061279}
   - renderer: {fileID: 3069074851026363879}
-    lightmapIndex: 2
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: 0.499037, w: 0.004408183}
-  - renderer: {fileID: 3919446196645040959}
-    lightmapIndex: 2
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: -0.001451274, w: -0.0014511918}
-  - renderer: {fileID: 6164043138011369575}
-    lightmapIndex: 3
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: 0.499037, w: 0.012708965}
-  - renderer: {fileID: 7498047239174943125}
     lightmapIndex: 0
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: 0.011244038, w: 0.4985488}
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: -0.0013583768, w: -0.0013598672}
+  - renderer: {fileID: 3919446196645040959}
+    lightmapIndex: 1
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.026961936, w: 0.47178465}
+  - renderer: {fileID: 6164043138011369575}
+    lightmapIndex: 1
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: -0.0013583768, w: -0.0013598672}
+  - renderer: {fileID: 7498047239174943125}
+    lightmapIndex: 2
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.5088955, w: 0.49717528}
   - renderer: {fileID: 1921348182283676633}
-    lightmapIndex: 3
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: 0.0053846636, w: 0.4985488}
+    lightmapIndex: 1
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.47227442, w: -0.0013598672}
   - renderer: {fileID: 3408518221425123206}
-    lightmapIndex: 4
-    lightmapScaleOffset: {x: 1.0048285, y: 1.0047792, z: -0.002902548, w: -0.0029023837}
+    lightmapIndex: 0
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.47227442, w: -0.0013598672}
   - renderer: {fileID: 4620346996410226413}
-    lightmapIndex: 3
-    lightmapScaleOffset: {x: 0.5024142, y: 0.5023896, z: -0.001451274, w: -0.0014511918}
+    lightmapIndex: 2
+    lightmapScaleOffset: {x: 0.4748847, y: 0.47532648, z: 0.01670803, w: 0.5074292}
   - renderer: {fileID: 6552743701176470677}
-    lightmapIndex: 5
-    lightmapScaleOffset: {x: 0.5457256, y: 0.5461672, z: -0.00086586515, w: -0.0008667718}
+    lightmapIndex: 2
+    lightmapScaleOffset: {x: 0.5093766, y: 0.5093965, z: -0.0007919335, w: -0.0007919796}
   m_Lightmaps:
   - {fileID: 2800000, guid: 8c7eed6e4b2ceda44a6a101c7eea08cf, type: 3}
   - {fileID: 2800000, guid: 7374e33bad0de384ea0130349d2f89af, type: 3}
   - {fileID: 2800000, guid: 7050a15bc86c8b947be7b080b6aad8a0, type: 3}
-  - {fileID: 2800000, guid: 7f186de5e09eadc428fd2d8c7ce9e4e2, type: 3}
-  - {fileID: 2800000, guid: 51cc402a333e26f4d9a7bb7b7c34043d, type: 3}
-  - {fileID: 2800000, guid: 7219c0436c4376d4e8f603785b6f2f97, type: 3}
   m_LightmapsDir:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
   m_ShadowMasks:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
