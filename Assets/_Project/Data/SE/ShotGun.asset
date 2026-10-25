@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SeData
   id: 14
   clips:
-  - {fileID: 8300000, guid: b81e732fc920c2e479fe7fa97284b249, type: 3}
+  - {fileID: 8300000, guid: 79f57b39bdbaf664a96454e5395e4221, type: 3}
   volume: 0.963
   pitchRandom: 0
   minDistance: 1

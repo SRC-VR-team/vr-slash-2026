@@ -23,5 +23,6 @@ public class ShutterController : MonoBehaviour
             return;
         }
         _animator.SetTrigger(CloseTriggerId);
+        GameManager.Instance?.RequestSe(SeId.ShutterClose, transform.position);
     }
 }
