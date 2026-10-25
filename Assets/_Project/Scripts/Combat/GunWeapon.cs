@@ -358,7 +358,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
 
     private void UpdateOverHeat(bool fireHeld)
     {
-        if (fireHeld && !_isOverHeat)
+        // ボタンを離しても、次に撃てる時刻までは射撃中として加熱する。
+        bool isFiring = fireHeld || Time.time < _nextFireTime;
+        if (isFiring && !_isOverHeat)
         {
             _percentageOfOverHeat += Time.deltaTime / Mathf.Max(0.001f, _timeToOverHeat);
         }
@@ -388,7 +390,7 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
     {
         if (resetSchedule)
         {
-            _nextFireTime = Time.time;
+            _nextFireTime = Mathf.Max(_nextFireTime, Time.time);
         }
 
         // 次回時刻を「現在時刻 + 間隔」ではなく予定時刻から進める。
