@@ -11,6 +11,10 @@ public sealed class RunRecord
     public bool cleared;
     public int score;
     public int kills;
+
+    /// <summary>ステージごとの撃破数（ステージ1から順）。リザルト画面のカードに出す。</summary>
+    public int[] stageKills;
+
     public string[] modules;
 }
 
@@ -31,6 +35,12 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
 
     public RunRecord LastRun { get; private set; }
 
+    /// <summary>終わったステージの撃破数（ステージ1から順）。</summary>
+    private readonly List<int> _stageKills = new List<int>();
+
+    /// <summary>今のステージが始まった時点の撃破総数。ステージの撃破数はここからの差で出す。</summary>
+    private int _killsAtStageStart;
+
     private static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
     private void OnEnable()
@@ -50,6 +60,8 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
     public void ResetSession()
     {
         LastRun = null;
+        _stageKills.Clear();
+        _killsAtStageStart = 0;
     }
 
     /// <summary>保存済みの全プレイ。読めないときは空（表示側は何も描かない）。</summary>
@@ -59,16 +71,41 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
         return file != null ? file.records : new List<RunRecord>();
     }
 
+    /// <summary>
+    /// ★ステージの区切りは「次のステージが始まったとき」にする。ゴール後の休息区間で
+    ///   倒した敵も、そのステージの撃破数に入れるため（StageId が進むのも同じ時点）。
+    /// </summary>
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        if (next == GamePhase.Cleared)
+        if (next == GamePhase.InStage)
         {
+            if (prev == GamePhase.Intermission)
+            {
+                CloseStage();
+            }
+
+            _killsAtStageStart = CurrentKills();
+        }
+        else if (next == GamePhase.Cleared)
+        {
+            CloseStage();
             Record(cleared: true);
         }
         else if (next == GamePhase.GameOver)
         {
+            CloseStage();
             Record(cleared: false);
         }
+    }
+
+    private void CloseStage()
+    {
+        _stageKills.Add(CurrentKills() - _killsAtStageStart);
+    }
+
+    private static int CurrentKills()
+    {
+        return GameManager.Instance != null ? GameManager.Instance.SessionDefeatedCount : 0;
     }
 
     private void Record(bool cleared)
@@ -97,6 +134,7 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
             cleared = cleared,
             score = gm.Score,
             kills = gm.SessionDefeatedCount,
+            stageKills = _stageKills.ToArray(),
             modules = modules.ToArray(),
         };
 
