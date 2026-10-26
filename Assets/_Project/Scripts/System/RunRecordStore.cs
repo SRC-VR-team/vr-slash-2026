@@ -11,6 +11,24 @@ public sealed class RunRecord
     public bool cleared;
     public int score;
     public int kills;
+
+    /// <summary>ステージごとの記録（ステージ1から順）。リザルト画面のカードに出す。</summary>
+    public StageRecord[] stages;
+
+    public string[] modules;
+}
+
+/// <summary>1ステージ分の記録。★JsonUtility は配列の配列を保存できないので、クラスで包む。</summary>
+[Serializable]
+public sealed class StageRecord
+{
+    /// <summary>撃破数。ゴール後の休息区間で倒した分も含む。</summary>
+    public int kills;
+
+    /// <summary>
+    /// そのステージを戦ったときに付けていたモジュール（displayName）。
+    /// ★ステージ開始時点で適用済みの物。休息区間で選んだモジュールが効くのは次のステージから。
+    /// </summary>
     public string[] modules;
 }
 
@@ -31,6 +49,15 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
 
     public RunRecord LastRun { get; private set; }
 
+    /// <summary>終わったステージの記録（ステージ1から順）。</summary>
+    private readonly List<StageRecord> _stages = new List<StageRecord>();
+
+    /// <summary>戦っている最中のステージ。終わったら撃破数を書いて _stages に移す。</summary>
+    private StageRecord _currentStage;
+
+    /// <summary>今のステージが始まった時点の撃破総数。ステージの撃破数はここからの差で出す。</summary>
+    private int _killsAtStageStart;
+
     private static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
     private void OnEnable()
@@ -50,6 +77,9 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
     public void ResetSession()
     {
         LastRun = null;
+        _stages.Clear();
+        _currentStage = null;
+        _killsAtStageStart = 0;
     }
 
     /// <summary>保存済みの全プレイ。読めないときは空（表示側は何も描かない）。</summary>
@@ -59,16 +89,74 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
         return file != null ? file.records : new List<RunRecord>();
     }
 
+    /// <summary>
+    /// ★ステージの区切りは「次のステージが始まったとき」にする。ゴール後の休息区間で
+    ///   倒した敵も、そのステージの撃破数に入れるため（StageId が進むのも同じ時点）。
+    /// </summary>
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
-        if (next == GamePhase.Cleared)
+        if (next == GamePhase.InStage)
         {
+            if (prev == GamePhase.Intermission)
+            {
+                CloseStage();
+            }
+
+            OpenStage();
+        }
+        else if (next == GamePhase.Cleared)
+        {
+            CloseStage();
             Record(cleared: true);
         }
         else if (next == GamePhase.GameOver)
         {
+            CloseStage();
             Record(cleared: false);
         }
+    }
+
+    private void OpenStage()
+    {
+        _killsAtStageStart = CurrentKills();
+        _currentStage = new StageRecord { modules = AppliedModuleNames(GameManager.Instance) };
+    }
+
+    private void CloseStage()
+    {
+        if (_currentStage == null)
+        {
+            return;
+        }
+
+        _currentStage.kills = CurrentKills() - _killsAtStageStart;
+        _stages.Add(_currentStage);
+        _currentStage = null;
+    }
+
+    /// <summary>今付けているモジュールの displayName（取得順）。</summary>
+    private static string[] AppliedModuleNames(GameManager gm)
+    {
+        if (gm == null)
+        {
+            return Array.Empty<string>();
+        }
+
+        var modules = new List<string>();
+        foreach (UpgradeData upgrade in gm.AppliedUpgrades)
+        {
+            if (upgrade != null)
+            {
+                modules.Add(upgrade.displayName);
+            }
+        }
+
+        return modules.ToArray();
+    }
+
+    private static int CurrentKills()
+    {
+        return GameManager.Instance != null ? GameManager.Instance.SessionDefeatedCount : 0;
     }
 
     private void Record(bool cleared)
@@ -82,22 +170,14 @@ public sealed class RunRecordStore : MonoBehaviour, IGameStateResettable
             return;
         }
 
-        var modules = new List<string>();
-        foreach (UpgradeData upgrade in gm.AppliedUpgrades)
-        {
-            if (upgrade != null)
-            {
-                modules.Add(upgrade.displayName);
-            }
-        }
-
         LastRun = new RunRecord
         {
             recordedAtUtc = DateTime.UtcNow.ToString("o"),
             cleared = cleared,
             score = gm.Score,
             kills = gm.SessionDefeatedCount,
-            modules = modules.ToArray(),
+            stages = _stages.ToArray(),
+            modules = AppliedModuleNames(gm),
         };
 
         // 既存ファイルが読めないときは上書きせず、警告だけ出す（過去の記録を消さないため）。

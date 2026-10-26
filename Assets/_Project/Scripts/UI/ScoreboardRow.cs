@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -60,49 +58,19 @@ public sealed class ScoreboardRow : MonoBehaviour
         BindModules(record, catalog);
     }
 
+    /// <summary>並べ方はリザルトの各ステージのカードと共通（ModuleIconGrid）。</summary>
     private void BindModules(RunRecord record, UpgradeCatalog catalog)
     {
-        var applied = new HashSet<string>(record.modules ?? Array.Empty<string>());
-        UpgradeData[] all = catalog != null ? catalog.all : Array.Empty<UpgradeData>();
-        int columns = Mathf.Max(1, _columns);
-
-        Vector3 origin = _iconTemplate.transform.localPosition;
-
-        int slot = 0;
-        for (int i = 0; i < all.Length; i++)
-        {
-            UpgradeData module = all[i];
-            if (module == null)
-            {
-                continue;
-            }
-
-            SpriteRenderer icon = Instantiate(_iconTemplate, transform);
-            icon.gameObject.SetActive(true);
-
-            int column = slot % columns;
-            int row = slot / columns;
-            icon.transform.localPosition =
-                origin + new Vector3(column * _iconSpacing.x, -row * _iconSpacing.y, 0f);
-
-            bool isApplied = applied.Contains(module.displayName);
-            icon.sprite = IconFor(module, isApplied);
-            icon.color = isApplied ? _appliedColor : _unappliedColor;
-            slot++;
-        }
-    }
-
-    /// <summary>
-    /// 適用したなら色付き、していないなら白黒のアイコン。
-    /// ★片方しか設定されていない強化は、もう片方で代用する（空白にはしない）。
-    /// </summary>
-    private static Sprite IconFor(UpgradeData module, bool isApplied)
-    {
-        if (isApplied)
-        {
-            return module.iconSelected != null ? module.iconSelected : module.icon;
-        }
-
-        return module.icon != null ? module.icon : module.iconSelected;
+        ModuleIconGrid.Build(
+            _iconTemplate,
+            transform,
+            _iconTemplate.transform.localPosition,
+            catalog,
+            record.modules,
+            _columns,
+            _iconSpacing,
+            _appliedColor,
+            _unappliedColor
+        );
     }
 }
