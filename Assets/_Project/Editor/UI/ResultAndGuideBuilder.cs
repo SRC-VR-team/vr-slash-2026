@@ -71,6 +71,13 @@ public static class ResultAndGuideBuilder
     private const float TotalScoreWidthU = 0.1f;
     private const float TotalV = 0.918f;
 
+    // ステージごとのモジュール。kill の下線（v 0.621）とカードの下端（v 0.7758）の間に、
+    // スコアボードの行と同じ格子（5 列）で並べる。モジュールが 10 個なら 2 段になる。
+    private const float ModuleTopV = 0.6644f;
+    private const float ModuleIconSize = 0.032f;
+    private const int ModuleColumns = 5;
+    private static readonly Vector2 ModuleSpacing = new Vector2(0.05f, 0.038f);
+
     /// <summary>TextMeshPro（3D）は fontSize 1 で 1 文字の高さが約 0.1m。</summary>
     private const float StageKillFontSize = 0.3f;
 
@@ -121,7 +128,18 @@ public static class ResultAndGuideBuilder
         var fontPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FontSourcePath);
         TMP_Text fontSource = fontPrefab != null ? fontPrefab.GetComponentInChildren<TMP_Text>(true) : null;
 
-        GameObject board = BuildResultBoard(plane, material, fontSource, out float boardHeight);
+        // モジュールのアイコンは、スコアボードの行の見本と同じマテリアル・大きさの基準にする。
+        Transform rowIconTransform = fontPrefab != null ? fontPrefab.transform.Find("IconTemplate") : null;
+        SpriteRenderer rowIcon =
+            rowIconTransform != null ? rowIconTransform.GetComponent<SpriteRenderer>() : null;
+
+        GameObject board = BuildResultBoard(
+            plane,
+            material,
+            fontSource,
+            rowIcon,
+            out float boardHeight
+        );
         RemoveFromUIManager(board.name);
         NestIntoPassthroughPanel(board, boardHeight);
         bool guideAdded = AddActionGuide(gun, slash, charge, material);
@@ -162,6 +180,7 @@ public static class ResultAndGuideBuilder
         Sprite plane,
         Material material,
         TMP_Text fontSource,
+        SpriteRenderer rowIcon,
         out float boardHeight
     )
     {
@@ -220,6 +239,31 @@ public static class ResultAndGuideBuilder
         );
         totalScore.transform.localPosition = At(TotalScoreLeftU + TotalScoreWidthU * 0.5f, TotalV, -0.004f);
 
+        // ステージごとのモジュール。見本は非アクティブにして、実行中に ResultBoard が複製する。
+        SpriteRenderer iconTemplate = AddSprite(
+            "ModuleIconTemplate",
+            visual.transform,
+            rowIcon != null ? rowIcon.sprite : null,
+            rowIcon != null ? rowIcon.sharedMaterial : material,
+            1
+        );
+        float iconScale =
+            iconTemplate.sprite != null ? ModuleIconSize / iconTemplate.sprite.bounds.size.x : 1f;
+        iconTemplate.transform.localScale = new Vector3(iconScale, iconScale, 1f);
+        iconTemplate.transform.localPosition = new Vector3(0f, 0f, -0.003f);
+        iconTemplate.gameObject.SetActive(false);
+
+        var moduleGrids = new Transform[CardLeft.Length];
+        float gridHalfWidth = (ModuleColumns - 1) * 0.5f * ModuleSpacing.x;
+        for (int i = 0; i < CardLeft.Length; i++)
+        {
+            var grid = new GameObject($"Stage{i + 1}Modules").transform;
+            grid.SetParent(visual.transform, false);
+            grid.localPosition =
+                At(CardLeft[i] + ShotCenterU, ModuleTopV, -0.003f) - new Vector3(gridHalfWidth, 0f, 0f);
+            moduleGrids[i] = grid;
+        }
+
         var board = root.AddComponent<ResultBoard>();
         var so = new SerializedObject(board);
         SetArray(so.FindProperty("_stageKills"), stageKills);
@@ -230,6 +274,11 @@ public static class ResultAndGuideBuilder
         );
         so.FindProperty("_totalKills").objectReferenceValue = totalKills;
         so.FindProperty("_totalScore").objectReferenceValue = totalScore;
+        so.FindProperty("_catalog").objectReferenceValue = FindCatalog();
+        so.FindProperty("_moduleIconTemplate").objectReferenceValue = iconTemplate;
+        SetArray(so.FindProperty("_moduleGrids"), moduleGrids);
+        so.FindProperty("_moduleColumns").intValue = ModuleColumns;
+        so.FindProperty("_moduleIconSpacing").vector2Value = ModuleSpacing;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, ResultBoardPath);
@@ -403,6 +452,22 @@ public static class ResultAndGuideBuilder
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    /// <summary>全モジュールの一覧（強化選択・スコアボードと同じカタログ）。</summary>
+    private static UpgradeCatalog FindCatalog()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:UpgradeCatalog"))
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<UpgradeCatalog>(AssetDatabase.GUIDToAssetPath(guid));
+            if (catalog != null)
+            {
+                return catalog;
+            }
+        }
+
+        Debug.LogWarning("[ResultAndGuideBuilder] UpgradeCatalog が見つかりません。ResultBoard の _catalog を手で入れてください。");
+        return null;
     }
 
     /// <summary>モジュールの Prefab に ChargeModule が付いている強化を探す（ファイル名に頼らない）。</summary>
