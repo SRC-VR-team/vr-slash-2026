@@ -64,6 +64,12 @@ public sealed class StageChunk : MonoBehaviour
         {
             x.AssignStageId(stageId);
         }
+
+        // ★Tube の扉は自分のステージが終わったときだけ開く。先読みした先の扉まで開かないように番号を配る。
+        foreach (IntersectionalGate x in GetComponentsInChildren<IntersectionalGate>(true))
+        {
+            x.AssignStageId(stageId);
+        }
     }
 
     private void OnDrawGizmos()
