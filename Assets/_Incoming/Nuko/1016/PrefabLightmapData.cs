@@ -41,6 +41,45 @@ public class PrefabLightmapData : MonoBehaviour
     // 同じテクスチャは再登録しないので、何度呼ばれても結果は同じ
     void OnEnable() => Apply();
 
+#if UNITY_EDITOR
+    // ★エディタ上では、Prefab モードへの出入り・シーンの切り替え・ライティングの読み直しで
+    //   LightmapSettings（ライトマップの配列とモード）がシーンの物に戻されることがある。
+    //   戻されると Renderer は「別のライトマップの番号」を指したままになり、ライトマップの模様が
+    //   そのまま貼られたように見える（モードが Directional に戻ると真っ白にも飛ぶ）。
+    //   崩れていたら貼り直す。実行中は起動時の Apply 1回で崩れないので、エディタだけで見る。
+    void Update()
+    {
+        if (Application.isPlaying || IsApplied()) return;
+        Apply();
+
+        // 毎フレーム戻される場合に Console を埋めないよう、知らせるのは最初の1回だけ。
+        if (!m_ReapplyLogged)
+        {
+            m_ReapplyLogged = true;
+            Debug.Log($"[PrefabLightmapData] {name}: ライトマップが外れていたので貼り直しました。", this);
+        }
+    }
+
+    [NonSerialized] bool m_ReapplyLogged;
+
+    /// <summary>モードと、最初の Renderer が自分のライトマップの正しい範囲を指しているかを見る。</summary>
+    bool IsApplied()
+    {
+        if (!HasAny(m_LightmapsDir) && LightmapSettings.lightmapsMode != LightmapsMode.NonDirectional) return false;
+
+        foreach (var info in m_RendererInfo)
+        {
+            if (info.renderer == null || info.lightmapIndex < 0 || info.lightmapIndex >= m_Lightmaps.Length) continue;
+            var maps = LightmapSettings.lightmaps;
+            int index = info.renderer.lightmapIndex;
+            return index >= 0 && index < maps.Length
+                && maps[index].lightmapColor == m_Lightmaps[info.lightmapIndex]
+                && info.renderer.lightmapScaleOffset == info.lightmapScaleOffset;
+        }
+        return true;
+    }
+#endif
+
     public void Apply()
     {
         if (m_RendererInfo == null || m_RendererInfo.Length == 0) return;
@@ -66,6 +105,14 @@ public class PrefabLightmapData : MonoBehaviour
             indexMap[i] = found;
         }
         LightmapSettings.lightmaps = lightmaps.ToArray();
+
+        // ★ライトマップを Non-Directional で焼いてあり、方向マップ（_dir）が1枚も無い場合。
+        //   読み込む側のシーン（Main など）が Directional のままだと、シェーダーが「無い方向マップ」の値で
+        //   明るさを割り算し（URP の SampleDirectionalLightmap）、真っ白に飛ぶ。モードを焼いたときにそろえる。
+        if (!HasAny(m_LightmapsDir))
+        {
+            LightmapSettings.lightmapsMode = LightmapsMode.NonDirectional;
+        }
 
         // 各 Renderer を追加先のインデックスに付け替え
         foreach (var info in m_RendererInfo)
@@ -93,6 +140,16 @@ public class PrefabLightmapData : MonoBehaviour
 
     static Texture2D GetOrNull(Texture2D[] array, int i)
         => array != null && i < array.Length ? array[i] : null;
+
+    static bool HasAny(Texture2D[] array)
+    {
+        if (array == null) return false;
+        foreach (var texture in array)
+        {
+            if (texture != null) return true;
+        }
+        return false;
+    }
 
 #if UNITY_EDITOR
     const string OutputRoot = "Assets/PrefabLightmaps";

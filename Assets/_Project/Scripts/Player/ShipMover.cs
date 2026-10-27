@@ -54,6 +54,16 @@ public sealed class ShipMover : MonoBehaviour
 
     private void OnDisable() => PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
 
+    private void Start()
+    {
+        // ★起動直後は Phase が最初から Title なので、OnPhaseChanged が来ない。
+        //   そのままだと船は Main.unity に置いた PlayerRig の位置・向きのままになるので、ここで 1 回 Dock に置く。
+        if (GameManager.Instance == null || GameManager.Instance.Phase == GamePhase.Title)
+        {
+            ReturnToDock();
+        }
+    }
+
     private void HandlePhaseChanged(GamePhase prev, GamePhase next)
     {
         if (next == GamePhase.InStage)

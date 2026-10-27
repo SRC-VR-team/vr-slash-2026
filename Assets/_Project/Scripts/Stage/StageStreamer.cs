@@ -158,8 +158,12 @@ public sealed class StageStreamer : MonoBehaviour
         }
 
         Transform socket = index == 0 ? _start : _loaded[index - 1].Exit;
-        Vector3 pos = socket != null ? socket.position : transform.position;
-        Quaternion rot = socket != null ? socket.rotation : transform.rotation;
+        Vector3 socketPos = socket != null ? socket.position : transform.position;
+        Quaternion socketRot = socket != null ? socket.rotation : transform.rotation;
+
+        // ★ルートではなく Entry を socket に重ねる。シーンで組んだ物をそのまま Prefab にすると
+        //   Entry がルートの原点から離れていることがあり、ルートを socket に置くとその分だけずれて生成される。
+        PlaceByEntry(prefab, socketPos, socketRot, out Vector3 pos, out Quaternion rot);
 
         // ★位置は Instantiate の引数で渡す。後から動かすと ShipPath が「移動前の位置」で経路を焼く。
         // ★Prefab のルートが非アクティブなので、この時点では Awake がまだ走らない。
@@ -188,5 +192,34 @@ public sealed class StageStreamer : MonoBehaviour
 
         _loaded.Add(chunk);
         return true;
+    }
+
+    /// <summary>
+    /// Entry が socket の位置・向きにぴったり重なるときの、チャンクのルートの位置と向きを求める。
+    /// ★生成前なので、Prefab アセット上の「ルートから見た Entry の位置・向き」を読んで逆算する。
+    ///   Entry がルートの原点・向き 0° にあれば、従来どおりルートを socket に置くのと同じ結果になる。
+    /// </summary>
+    private static void PlaceByEntry(
+        StageChunk prefab,
+        Vector3 socketPos,
+        Quaternion socketRot,
+        out Vector3 pos,
+        out Quaternion rot
+    )
+    {
+        Transform root = prefab.transform;
+        Transform entry = prefab.Entry;
+        if (entry == null)
+        {
+            pos = socketPos;
+            rot = socketRot;
+            return;
+        }
+
+        Quaternion entryLocalRot = Quaternion.Inverse(root.rotation) * entry.rotation;
+        Vector3 entryLocalPos = root.InverseTransformPoint(entry.position);
+
+        rot = socketRot * Quaternion.Inverse(entryLocalRot);
+        pos = socketPos - rot * Vector3.Scale(root.localScale, entryLocalPos);
     }
 }

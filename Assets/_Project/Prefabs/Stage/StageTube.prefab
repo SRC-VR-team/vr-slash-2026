@@ -1,0 +1,223 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &3674134006011659602
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.140173
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180522125166482918, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 307409595550053500, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_Name
+      value: Shutter
+      objectReference: {fileID: 0}
+    - target: {fileID: 307409595550053500, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483643
+      objectReference: {fileID: 0}
+    - target: {fileID: 600981681777533769, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483643
+      objectReference: {fileID: 0}
+    - target: {fileID: 1289444326084754962, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_Name
+      value: StageTube
+      objectReference: {fileID: 0}
+    - target: {fileID: 6498195175652722262, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7302029609192422392, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483643
+      objectReference: {fileID: 0}
+    - target: {fileID: 7556199255767709898, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 600981681777533769, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5689921417153294359}
+    - targetCorrespondingSourceObject: {fileID: 600981681777533769, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5429484989001461064}
+    - targetCorrespondingSourceObject: {fileID: 7302029609192422392, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3944695059087470961}
+    - targetCorrespondingSourceObject: {fileID: 7302029609192422392, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 9040431066730976673}
+    - targetCorrespondingSourceObject: {fileID: 307409595550053500, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4831983731214520987}
+    - targetCorrespondingSourceObject: {fileID: 307409595550053500, guid: 06deb806f7819f5489363134d242600d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7633531906729482418}
+  m_SourcePrefab: {fileID: 100100000, guid: 06deb806f7819f5489363134d242600d, type: 3}
+--- !u!1 &3943189599543406894 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 307409595550053500, guid: 06deb806f7819f5489363134d242600d, type: 3}
+  m_PrefabInstance: {fileID: 3674134006011659602}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &4831983731214520987
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3943189599543406894}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 0cfde4a57885dd844a9f3b79ed69800d, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7633531906729482418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3943189599543406894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3414a88f6fd796e43aee75a37eb3390b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShutterController
+  _animator: {fileID: 4831983731214520987}
+--- !u!1 &4227253660731565595 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 600981681777533769, guid: 06deb806f7819f5489363134d242600d, type: 3}
+  m_PrefabInstance: {fileID: 3674134006011659602}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &5689921417153294359
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4227253660731565595}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 6e4336181da433941a9bb5c9794f7564, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5429484989001461064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4227253660731565595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2835318ba9379e44a6e003c61ab2b11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IntersectionalGate
+  _animator: {fileID: 0}
+  _triggerName: StartStage
+--- !u!1 &6317178450130927274 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7302029609192422392, guid: 06deb806f7819f5489363134d242600d, type: 3}
+  m_PrefabInstance: {fileID: 3674134006011659602}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &3944695059087470961
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6317178450130927274}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: be18ac63900ee0448bc8ad209ea80abe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &9040431066730976673
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6317178450130927274}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2835318ba9379e44a6e003c61ab2b11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IntersectionalGate
+  _animator: {fileID: 0}
+  _triggerName: StartStage

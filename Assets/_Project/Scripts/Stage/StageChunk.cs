@@ -12,7 +12,9 @@ using UnityEngine;
 /// </summary>
 public sealed class StageChunk : MonoBehaviour
 {
-    [Header("前のチャンクの Exit に合わせる基準点（★ローカル原点に置く）")]
+    [Header(
+        "前のチャンクの Exit に重ねる基準点（ルートの原点でなくてよい。Exit と同じ向きにそろえる）"
+    )]
     [SerializeField]
     private Transform _entry;
 
