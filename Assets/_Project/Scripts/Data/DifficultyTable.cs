@@ -7,7 +7,8 @@ public class DifficultyTable : ScriptableObject
     [Serializable]
     public struct Row
     {
-        public int ExtraEnemiesPerWave;
+        [Range(0f, 1f)]
+        public float SecondEnemyChance; // 1つの SpawnPoint から2体目が出る確率（0 なら必ず1体）
         public float EnemyHpMultiplier;
         public float ExpMultiplier;
     }
@@ -20,7 +21,7 @@ public class DifficultyTable : ScriptableObject
         if (_rows == null || _rows.Length < 7)
             return new Row
             {
-                ExtraEnemiesPerWave = 0,
+                SecondEnemyChance = 0,
                 EnemyHpMultiplier = 1,
                 ExpMultiplier = 1,
             };

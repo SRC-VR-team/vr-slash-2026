@@ -13,24 +13,24 @@ MonoBehaviour:
   m_Name: Default
   m_EditorClassIdentifier: Assembly-CSharp::DifficultyTable
   _rows:
-  - ExtraEnemiesPerWave: 0
+  - SecondEnemyChance: 0.05
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 0
+  - SecondEnemyChance: 0.05
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 0
+  - SecondEnemyChance: 0.05
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 0
+  - SecondEnemyChance: 0.05
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 1
+  - SecondEnemyChance: 0.2
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 2
+  - SecondEnemyChance: 0.4
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
-  - ExtraEnemiesPerWave: 2
+  - SecondEnemyChance: 0.4
     EnemyHpMultiplier: 1
     ExpMultiplier: 1
