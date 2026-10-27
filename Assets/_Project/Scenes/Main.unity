@@ -14,10 +14,10 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_Fog: 1
+  m_FogColor: {r: 0.39937097, g: 1, b: 0.98625386, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.01
+  m_FogDensity: 0.008
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 0}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!108 &410087040
 Light:
   m_ObjectHideFlags: 0
@@ -618,7 +618,7 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 4253127279153851684, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7712798753023096466, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 3870911841385013985, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
@@ -630,25 +630,13 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5228415824169247318, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7712798753023096466, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7984859717628359109, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8868573840449407393, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 4253127279153851684, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7213720240709583218, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 275148831421077964, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1649272176797727447, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6795038803166499202, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7435925915730631895, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1081986308392453718, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 8072569405658015253, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
@@ -664,6 +652,9 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 128764627135047983, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6622286097262253587, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: e043c34bcc715c845b9f0f2c42ed8227, type: 3}
