@@ -17,7 +17,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a82c22305f05ae34d8ebaa9fee834283, type: 3}
   volume: 1
   pitchRandom: 0.149
-  minDistance: 1
+  always2D: 0
+  minDistance: 10
   maxDistance: 30
   minInterval: 0.01
   maxVoices: 4

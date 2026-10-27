@@ -15,6 +15,10 @@ using UnityEngine;
 /// ★位置は HudPanelAnchor（頭固定）に任せる。現実のどこを向いても視界に入る必要があるため。
 ///   このクラスは配置を持たない。
 ///
+/// ★リザルト（ResultBoard）も同じ板（_visualRoot の子）に載せて、ボタンと一緒に開閉する。
+///   開くのは Passthrough に入ってから少し待った後（現実の映像に切り替わったのを見せてから出す）。
+///   リザルトの数字は開くときに渡す。ResultBoard 側はフェーズも位置も知らない。
+///
 /// ★このコンポーネント自身は非アクティブにしない。
 ///   自分を SetActive(false) すると OnDisable で購読が外れ、
 ///   次に Passthrough に入ったことを聞けず二度と出なくなる。出し入れするのは _visualRoot だけ。
@@ -46,7 +50,20 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     [SerializeField]
     private Sprite _faceHighlightSprite;
 
+    [Header("一緒に出すリザルト（_visualRoot の子）。無ければボタンだけ出す")]
+    [SerializeField]
+    private ResultBoard _resultBoard;
+
+    [Header("Passthrough に入ってから開くまで（秒）")]
+    [SerializeField]
+    private float _openDelaySeconds = 1f;
+
     private bool _isOpen;
+
+    /// <summary>Passthrough に入って、開くのを待っている間だけ true。</summary>
+    private bool _openPending;
+
+    private float _openAt;
     private CrtUiTransition _transition;
 
     private CrtUiTransition Transition => _transition ??= new CrtUiTransition(this, _visualRoot);
@@ -67,6 +84,7 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     {
         PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
         _transition?.Stop();
+        _openPending = false;
     }
 
     /// <summary>
@@ -76,6 +94,18 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     private void Start()
     {
         Refresh();
+    }
+
+    private void Update()
+    {
+        // ★待っている間だけ動く。それ以外は1行目で抜ける。
+        if (!_openPending || Time.time < _openAt)
+        {
+            return;
+        }
+
+        _openPending = false;
+        Open();
     }
 
     public void OnPointerEnter()
@@ -120,10 +150,16 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
 
         if (gm.Phase == GamePhase.Passthrough)
         {
-            Open();
+            // ★開いている・待っている最中に呼ばれても、待ち時間を数え直さない。
+            if (!_isOpen && !_openPending)
+            {
+                _openPending = true;
+                _openAt = Time.time + _openDelaySeconds;
+            }
         }
         else
         {
+            _openPending = false;
             Close();
         }
     }
@@ -131,6 +167,12 @@ public sealed class PassthroughPanel : MonoBehaviour, IPointerTarget
     [ContextMenu("テスト：開く")]
     public void Open()
     {
+        if (_resultBoard != null)
+        {
+            GameManager gm = GameManager.Instance;
+            _resultBoard.Bind(gm != null ? gm.LastRun : null);
+        }
+
         _isOpen = true;
 
         Transition.SetVisible(true);

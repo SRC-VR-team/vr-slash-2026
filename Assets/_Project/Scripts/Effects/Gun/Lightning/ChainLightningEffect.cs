@@ -65,6 +65,7 @@ public sealed class ChainLightningEffect : MonoBehaviour, IPlayableEffect
     {
         public bool active;
         public float elapsed;
+        // 端点はこのエフェクトのローカル空間で保持し、親（銃）の移動に追従させる。
         public Vector3 from;
         public Vector3 to;
         public int seed;
@@ -298,8 +299,8 @@ public sealed class ChainLightningEffect : MonoBehaviour, IPlayableEffect
         SegmentState state = states[segmentIndex];
         state.active = true;
         state.elapsed = 0f;
-        state.from = from;
-        state.to = to;
+        state.from = transform.InverseTransformPoint(from);
+        state.to = transform.InverseTransformPoint(to);
         state.seed = NextSeed(segmentIndex);
         states[segmentIndex] = state;
     }
@@ -341,6 +342,9 @@ public sealed class ChainLightningEffect : MonoBehaviour, IPlayableEffect
 
         progress = Mathf.Clamp01(progress);
         SegmentState state = states[segmentIndex];
+        // LineRenderer はワールド座標で描くので、毎フレーム現在の姿勢でワールドへ戻す。
+        state.from = transform.TransformPoint(state.from);
+        state.to = transform.TransformPoint(state.to);
         Vector3 delta = state.to - state.from;
         float length = delta.magnitude;
         if (length < 0.0001f)
@@ -1060,8 +1064,8 @@ public sealed class ChainLightningEffect : MonoBehaviour, IPlayableEffect
 
         SegmentState state = states[segmentIndex];
         state.active = false;
-        state.from = from;
-        state.to = to;
+        state.from = transform.InverseTransformPoint(from);
+        state.to = transform.InverseTransformPoint(to);
         state.seed = 1234567 + segmentIndex * 7919;
         state.elapsed = Mathf.Clamp01(progress) * EffectiveDuration;
         states[segmentIndex] = state;

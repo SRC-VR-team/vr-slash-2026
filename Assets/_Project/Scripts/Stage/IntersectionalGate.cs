@@ -66,5 +66,6 @@ public class IntersectionalGate : MonoBehaviour
         }
 
         _animator.SetTrigger(_triggerName);
+        GameManager.Instance?.RequestSe(SeId.GateOpen, transform.position);
     }
 }

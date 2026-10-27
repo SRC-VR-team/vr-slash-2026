@@ -26,6 +26,8 @@ public sealed class SeEventBridge : MonoBehaviour
         HpSystem.OnDamageApplied += HandleDamageApplied;
         DrainModule.Activated += HandleDrainActivated;
         SwordExplosionModule.Exploded += HandleSwordExploded;
+        WaveSystem.OnWaveStarted += HandleWaveStarted;
+        PhaseManager.OnPhaseChanged += HandlePhaseChanged;
     }
 
     private void OnDisable()
@@ -33,6 +35,37 @@ public sealed class SeEventBridge : MonoBehaviour
         HpSystem.OnDamageApplied -= HandleDamageApplied;
         DrainModule.Activated -= HandleDrainActivated;
         SwordExplosionModule.Exploded -= HandleSwordExploded;
+        WaveSystem.OnWaveStarted -= HandleWaveStarted;
+        PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+    }
+
+    private void HandleWaveStarted(int waveId)
+    {
+        Play(SeRequest.OneShot2D(SeId.WaveAlarm));
+    }
+
+    private void HandlePhaseChanged(GamePhase prev, GamePhase next)
+    {
+        // ★クリア・ゲームオーバーは InStage から入ったときだけ鳴らす（遷移表の契機と一致させる）。
+        if (prev != GamePhase.InStage)
+        {
+            return;
+        }
+
+        switch (next)
+        {
+            case GamePhase.Intermission:
+                Play(SeRequest.OneShot2D(SeId.StageClear));
+                break;
+
+            case GamePhase.Cleared:
+                Play(SeRequest.OneShot2D(SeId.StageClearFinal));
+                break;
+
+            case GamePhase.GameOver:
+                Play(SeRequest.OneShot2D(SeId.GameOver));
+                break;
+        }
     }
 
     private void HandleDamageApplied(float amount)

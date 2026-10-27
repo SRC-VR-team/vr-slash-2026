@@ -31,6 +31,17 @@ public enum SeId
     // 戦闘の手応え（後から追加）
     GunFire = 13,
     ShotgunFire = 14, // ショットガン装着時は GunFire の代わりにこちら
+
+    // 戦闘の手応え・ゲームプレイ情報（#274）
+    EnemyDamaged = 15,
+    WaveAlarm = 16, // 増援ライン通過（ウェーブ出現の予兆）
+
+    // 進行（#274）
+    StageClear = 17,
+    StageClearFinal = 18,
+    GameOver = 19,
+    GateOpen = 20, // ステージ開始時に交差点のゲートが開く
+    ShutterClose = 21, // ゴール通過でシャッターが閉まる
 }
 
 /// <summary>SE の依頼1件。GameManager.OnSeRequested で SePlayer へ届く。</summary>

@@ -120,19 +120,15 @@ public sealed class SePlayer : MonoBehaviour
             return;
         }
 
-        // 鳴りすぎ防止②：同じ SE の同時発音数。超えたら新しい方を諦める。
-        if (CountPlaying(request.Id) >= data.maxVoices)
-        {
-            return;
-        }
-
         AudioClip clip = data.PickClip();
         if (clip == null)
         {
             return;
         }
 
-        Voice v = TakeVoice();
+        // 鳴りすぎ防止②：同じ SE の同時発音数。超えたら同じ SE の一番古い声を止めて使う。
+        //   ★新しい方を諦めると、余韻の長い発砲音が連射で数発おきに抜ける。
+        Voice v = TakeOldestSameIdIfFull(request.Id, data.maxVoices) ?? TakeVoice();
         if (v == null)
         {
             return;
@@ -205,7 +201,8 @@ public sealed class SePlayer : MonoBehaviour
         s.pitch = 1f + Random.Range(-data.pitchRandom, data.pitchRandom);
 
         // ★位置が無い依頼（UI・自分の被弾）は 2D。位置付きは 3D で距離減衰させる。
-        s.spatialBlend = hasPosition ? 1f : 0f;
+        //   SeData.always2D なら位置付きでも 2D（遠くの命中音が発砲音に埋もれないように）。
+        s.spatialBlend = hasPosition && !data.always2D ? 1f : 0f;
         s.minDistance = data.minDistance;
         s.maxDistance = Mathf.Max(data.minDistance, data.maxDistance);
         if (hasPosition)
@@ -248,18 +245,34 @@ public sealed class SePlayer : MonoBehaviour
         return oldest;
     }
 
-    private int CountPlaying(SeId id)
+    /// <summary>
+    /// 同じ SE が上限まで鳴っていたら、その中で一番古い声を止めて返す。上限未満なら null。
+    /// </summary>
+    private Voice TakeOldestSameIdIfFull(SeId id, int maxVoices)
     {
         int count = 0;
+        Voice oldest = null;
         foreach (Voice v in _voices)
         {
-            if (!v.IsLoop && v.Id == id && v.Source.isPlaying)
+            if (v.IsLoop || v.Id != id || !v.Source.isPlaying)
             {
-                count++;
+                continue;
+            }
+
+            count++;
+            if (oldest == null || v.StartedAt < oldest.StartedAt)
+            {
+                oldest = v;
             }
         }
 
-        return count;
+        if (count < maxVoices || oldest == null)
+        {
+            return null;
+        }
+
+        oldest.Source.Stop();
+        return oldest;
     }
 
     private Voice FindLoop(SeId id, Object owner)

@@ -202,14 +202,18 @@ public sealed class EnemyHealth
             && _dotNextTick <= _dotUntil + boundaryEpsilon
         )
         {
+            Vector3 dotPoint = transform.TransformPoint(_dotLocalPoint);
             TakeDamage(
                 new DamageInfo(
                     _dotDamagePerTick,
-                    transform.TransformPoint(_dotLocalPoint),
+                    dotPoint,
                     transform.TransformDirection(_dotLocalNormal).normalized,
                     DamageType.Sword
                 )
             );
+
+            // ★専用のヒット音が無い攻撃だけ EnemyDamaged を鳴らす（銃・斬撃・爆発・雷撃と重ねない）。
+            GameManager.Instance?.RequestSe(SeId.EnemyDamaged, dotPoint);
 
             // SwordWeapon と同じく、実際に敵へ入った DoT Tick だけをコンボに数える。
             if (BuildsCombo)

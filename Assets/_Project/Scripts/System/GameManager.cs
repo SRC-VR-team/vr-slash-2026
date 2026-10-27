@@ -41,6 +41,9 @@ public sealed class GameManager : MonoBehaviour
     [SerializeField]
     private DifficultySystem _difficultySystem;
 
+    [SerializeField]
+    private RunRecordStore _runRecordStore;
+
     // ===== 読み取り専用（pull）===== 実処理は各 System に委譲するだけ
 
     public int Score => _scoreSystem != null ? _scoreSystem.Score : 0;
@@ -73,6 +76,12 @@ public sealed class GameManager : MonoBehaviour
     /// <summary>適用済みの強化の取得順（スコアボード用・#191）。読むだけ。</summary>
     public IReadOnlyList<UpgradeData> AppliedUpgrades =>
         _upgradeSystem != null ? _upgradeSystem.Applied : Array.Empty<UpgradeData>();
+
+    /// <summary>
+    /// 直近のプレイ結果（リザルト画面用）。Cleared / GameOver に入った瞬間に取った記録で、
+    /// Title に戻るまで残る。まだ無ければ null。
+    /// </summary>
+    public RunRecord LastRun => _runRecordStore != null ? _runRecordStore.LastRun : null;
 
     public int Combo => _comboSystem != null ? _comboSystem.Combo : 0;
 
@@ -309,6 +318,8 @@ public sealed class GameManager : MonoBehaviour
             _comboSystem = GetComponentInChildren<ComboSystem>(true);
         if (_difficultySystem == null)
             _difficultySystem = GetComponentInChildren<DifficultySystem>(true);
+        if (_runRecordStore == null)
+            _runRecordStore = GetComponentInChildren<RunRecordStore>(true);
     }
 
     private void OnDestroy()
