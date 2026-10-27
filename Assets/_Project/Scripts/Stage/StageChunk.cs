@@ -12,7 +12,9 @@ using UnityEngine;
 /// </summary>
 public sealed class StageChunk : MonoBehaviour
 {
-    [Header("前のチャンクの Exit に合わせる基準点（★ローカル原点に置く）")]
+    [Header(
+        "前のチャンクの Exit に重ねる基準点（ルートの原点でなくてよい。Exit と同じ向きにそろえる）"
+    )]
     [SerializeField]
     private Transform _entry;
 
@@ -59,6 +61,12 @@ public sealed class StageChunk : MonoBehaviour
 
         // ★ShipPathRegistry は stageId で引くので、経路にも番号が要る。
         foreach (ShipPath x in GetComponentsInChildren<ShipPath>(true))
+        {
+            x.AssignStageId(stageId);
+        }
+
+        // ★Tube の扉は自分のステージが終わったときだけ開く。先読みした先の扉まで開かないように番号を配る。
+        foreach (IntersectionalGate x in GetComponentsInChildren<IntersectionalGate>(true))
         {
             x.AssignStageId(stageId);
         }

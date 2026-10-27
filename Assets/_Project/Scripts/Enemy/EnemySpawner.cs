@@ -36,9 +36,14 @@ public sealed class EnemySpawner : MonoBehaviour
         {
             if (point.MinDifficulty > GameManager.Instance?.Difficulty)
                 continue;
+            // 1か所から出るのは1体か2体。2体目は難易度ごとの確率で抽選し、湧き場所ごとに振り直す。
             int enemies = 1;
-            if (_table != null && GameManager.Instance != null)
-                enemies += _table.Get(GameManager.Instance.Difficulty).ExtraEnemiesPerWave;
+            if (
+                _table != null
+                && GameManager.Instance != null
+                && Random.value < _table.Get(GameManager.Instance.Difficulty).SecondEnemyChance
+            )
+                enemies = 2;
             for (int i = 0; i < enemies; i++)
             {
                 Vector3 offset = Random.insideUnitCircle * _spawnRadius;

@@ -465,8 +465,10 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             }
         }
 
+        int basicIndex = -1;
         if (!hasPrimary)
         {
+            basicIndex = _shots.Count;
             _shots.Add(ShotSpec.Basic(in ctx));
         }
 
@@ -489,9 +491,15 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         }
 
         // ⑤ Kind に応じて実際に撃つ
-        foreach (ShotSpec s in _shots)
+        for (int i = 0; i < _shots.Count; i++)
         {
-            if (_flashedFirePoints.Add(s.FirePoint != null ? s.FirePoint : _muzzle))
+            ShotSpec s = _shots[i];
+
+            // ★発砲の光は主の弾（基本射撃か、それを置き換える弾）にだけ出す。
+            //   追加系（爆発・伝播雷撃・ホーミング）はモジュール部品の先から撃つので、ここで光らせると
+            //   銃口と部品の先で上下に2つ光って見える。追加系は弾そのもの（弾体・雷・光線）が見えるので光は要らない。
+            bool isPrimary = s.ReplacesBasic || i == basicIndex;
+            if (isPrimary && _flashedFirePoints.Add(s.FirePoint != null ? s.FirePoint : _muzzle))
                 PlayMuzzleEffect(in s, ref muzzleIndex);
             Execute(in s);
         }
