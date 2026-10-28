@@ -2356,7 +2356,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PhaseVisibility
   _target: {fileID: 4775649899197349201}
-  _hideIn: 0500000000000000
+  _hideIn: 050000000000000002000000
 --- !u!1 &8462742026620628609
 GameObject:
   m_ObjectHideFlags: 0
