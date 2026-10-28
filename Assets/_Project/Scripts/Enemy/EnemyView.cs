@@ -10,7 +10,7 @@ using UnityEngine;
 ///   Attack  (Trigger) … 攻撃開始。予兆 → 攻撃を Animator が続けて再生する
 ///   Dead    (Trigger) … 死亡。Any State → Death
 ///   Chasing (Bool)    … 追いかけている間 true（Idle ⇔ Chase の切り替え）
-///   Flinch  (Trigger) … 被弾ののけぞり。Idle / Chase の間だけ送る
+///   Flinch  (Trigger) … 被弾ののけぞり。死亡後以外は送る（攻撃中は攻撃を打ち切る）
 /// ★コントローラーに無いパラメータは送らない（古いコントローラーでも警告を出さない）。
 ///
 /// ★状態ごとの色は M1 のグレーボックス用。本番モデルでは _tintByState をオフにする。
@@ -22,7 +22,9 @@ public sealed class EnemyView : MonoBehaviour
     private Animator _animator;
 
     [Header("被弾ののけぞり")]
-    [Tooltip("Idle / Chase の間の被弾で Flinch を送る（攻撃中・死亡後は送らない）")]
+    [Tooltip(
+        "被弾で Flinch を送る（死亡後は送らない）。攻撃中にのけぞると、その攻撃は打ち切られる"
+    )]
     [SerializeField]
     private bool _flinchOnHit = true;
 
@@ -71,6 +73,11 @@ public sealed class EnemyView : MonoBehaviour
         new System.Collections.Generic.HashSet<int>();
 
     private float _lastFlinchAt = float.NegativeInfinity;
+
+    /// <summary>
+    /// のけぞりを送った。★見た目はこのクラスが出すが、攻撃の打ち切りは EnemyAttack が判断する。
+    /// </summary>
+    public event System.Action Flinched;
 
     // ★マテリアルそのものを書き換えると（_renderer.material）、敵1体ごとに
     //   マテリアルの複製が作られて増えていく。MaterialPropertyBlock なら複製されない。
@@ -195,8 +202,9 @@ public sealed class EnemyView : MonoBehaviour
     }
 
     /// <summary>
-    /// 被弾ののけぞり。★攻撃中に送ると予兆・攻撃が途中で切れ、OnAttackEnd が来なくなるので送らない。
-    /// 死亡後も送らない（Death を上書きしてしまう）。
+    /// 被弾ののけぞり。死亡後は送らない（Death を上書きしてしまう）。
+    /// ★攻撃中に送ると予兆・攻撃のクリップが途中で切れ、OnAttackEnd が来なくなる。
+    ///   そのため Flinched で知らせ、EnemyAttack にその攻撃を打ち切らせる。
     /// </summary>
     private void TryFlinch()
     {
@@ -205,7 +213,7 @@ public sealed class EnemyView : MonoBehaviour
             return;
         }
 
-        if (_state != EnemyBrain.EnemyState.Idle && _state != EnemyBrain.EnemyState.Chase)
+        if (_state == EnemyBrain.EnemyState.Dead)
         {
             return;
         }
@@ -216,7 +224,15 @@ public sealed class EnemyView : MonoBehaviour
         }
 
         _lastFlinchAt = Time.time;
+
+        // 予約済みの攻撃がのけぞりの後に拾われないよう、先に取り消す。
+        if (_parameters.Contains(AttackTriggerId))
+        {
+            _animator.ResetTrigger(AttackTriggerId);
+        }
+
         _animator.SetTrigger(FlinchTriggerId);
+        Flinched?.Invoke();
     }
 
     private void Update()

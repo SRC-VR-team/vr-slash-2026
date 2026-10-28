@@ -196,6 +196,38 @@ public sealed class EnemyAttack : MonoBehaviour
         _isAttacking = false;
     }
 
+    private void OnEnable()
+    {
+        if (_view != null)
+        {
+            _view.Flinched += HandleFlinched;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (_view != null)
+        {
+            _view.Flinched -= HandleFlinched;
+        }
+    }
+
+    /// <summary>
+    /// 攻撃中にのけぞった。予兆・攻撃のクリップが途中で切れて OnAttackEnd が来ないので、ここで打ち切る。
+    /// ★当たる前に切れたならダメージは入らない（このあと届く OnAttackHitFrame は空振りになる）。
+    /// ★クールダウンは打ち切った時点から数え直す。すぐ次の攻撃に入らないように。
+    /// </summary>
+    private void HandleFlinched()
+    {
+        if (!_isAttacking)
+        {
+            return;
+        }
+
+        _isAttacking = false;
+        _elapsedTime = 0f;
+    }
+
     private void Update()
     {
         _elapsedTime += Time.deltaTime;
