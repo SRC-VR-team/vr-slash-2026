@@ -50,6 +50,8 @@ Shader "Custom/InteriorWindow"
             Tags { "LightMode"="UniversalForward" }
 
             HLSLPROGRAM
+            #pragma target 3.5
+            #pragma multi_compile_instancing
             #pragma vertex vert
             #pragma fragment frag
             #pragma shader_feature_local _MODE_CUBE _MODE_PHOTO _MODE_OUTDOOR
@@ -88,6 +90,7 @@ Shader "Custom/InteriorWindow"
                 float3 normalOS   : NORMAL;
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -97,11 +100,14 @@ Shader "Custom/InteriorWindow"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS   : TEXCOORD2;
                 float3 viewTS     : TEXCOORD3; // カメラ→表面（接線空間、奥が +z）
+                UNITY_VERTEX_OUTPUT_STEREO     // Quest の両目描画（Single Pass Instanced）用
             };
 
             Varyings vert (Attributes IN)
             {
                 Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 VertexPositionInputs p = GetVertexPositionInputs(IN.positionOS.xyz);
                 VertexNormalInputs   n = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
 
@@ -140,6 +146,9 @@ Shader "Custom/InteriorWindow"
 
             half4 frag (Varyings IN) : SV_Target
             {
+                // どちらの目を描いているかを戻す。これが無いと GetCameraPositionWS() が片目の位置のままになる。
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+
                 float3 N = normalize(IN.normalWS);
                 float3 V = normalize(GetCameraPositionWS() - IN.positionWS);
 
