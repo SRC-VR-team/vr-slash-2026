@@ -3,11 +3,12 @@ using UnityEngine;
 
 public sealed class LaserModule : MonoBehaviour, IWeaponModule
 {
-    [SerializeField] private Transform _firePoint;
+    [SerializeField]
+    private Transform _firePoint;
 
-    private const float LaserDamage = 30f;
+    private const float LaserDamage = 10f;
     private const float LaserFireInterval = 0.5f;
-    private const float LaserRange = 20f;
+    private const float LaserRange = 40f;
 
     [SerializeField]
     [Tooltip("長押し中の1ダメージTickで命中させる対象数")]

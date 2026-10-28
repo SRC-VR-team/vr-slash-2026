@@ -188,7 +188,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChainLightningModule
   _firePoint: {fileID: 1796653060341011664}
   _chainCount: 6
-  _damage: 40
+  _damage: 3
   _chainRadius: 2
   _shockDuration: 3
 --- !u!1 &7023994549187179642
