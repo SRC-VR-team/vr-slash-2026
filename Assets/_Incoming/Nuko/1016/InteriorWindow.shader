@@ -52,6 +52,7 @@ Shader "Custom/InteriorWindow"
             HLSLPROGRAM
             #pragma target 3.5
             #pragma multi_compile_instancing
+            #pragma multi_compile_fog
             #pragma vertex vert
             #pragma fragment frag
             #pragma shader_feature_local _MODE_CUBE _MODE_PHOTO _MODE_OUTDOOR
@@ -100,6 +101,7 @@ Shader "Custom/InteriorWindow"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS   : TEXCOORD2;
                 float3 viewTS     : TEXCOORD3; // カメラ→表面（接線空間、奥が +z）
+                float  fogFactor  : TEXCOORD4;
                 UNITY_VERTEX_OUTPUT_STEREO     // Quest の両目描画（Single Pass Instanced）用
             };
 
@@ -115,6 +117,7 @@ Shader "Custom/InteriorWindow"
                 OUT.positionWS = p.positionWS;
                 OUT.normalWS   = n.normalWS;
                 OUT.uv         = IN.uv;
+                OUT.fogFactor  = ComputeFogFactor(p.positionCS.z);
 
                 float3 v = p.positionWS - GetCameraPositionWS();
                 OUT.viewTS = float3(dot(v, n.tangentWS), dot(v, n.bitangentWS), -dot(v, n.normalWS));
@@ -204,6 +207,8 @@ Shader "Custom/InteriorWindow"
                 half F = _F0 + (1 - _F0) * pow(1 - NdotV, 5);
                 half3 col = lerp(behind * _GlassColor.rgb, refl, F);
 
+                // シーンのフォグ（Lighting の Environment）を他のマテリアルと同じように掛ける。
+                col = MixFog(col, IN.fogFactor);
                 return half4(col, 1);
             }
             ENDHLSL
