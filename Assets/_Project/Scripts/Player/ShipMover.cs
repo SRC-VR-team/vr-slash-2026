@@ -50,6 +50,12 @@ public sealed class ShipMover : MonoBehaviour
     /// <summary>終端に着いたことを報告済みか。★1本の経路につき1回だけ報告する。</summary>
     private bool _reportedStop;
 
+    /// <summary>
+    /// 今の移動速度（m/秒）。止まっている間は 0。
+    /// スクリューの回転など、見た目の演出が読む。★Dock へ戻すときの瞬間移動は含めない。
+    /// </summary>
+    public float Speed { get; private set; }
+
     private void OnEnable() => PhaseManager.OnPhaseChanged += HandlePhaseChanged;
 
     private void OnDisable() => PhaseManager.OnPhaseChanged -= HandlePhaseChanged;
@@ -117,6 +123,7 @@ public sealed class ShipMover : MonoBehaviour
     {
         if (!_wantMove)
         {
+            Speed = 0f;
             return;
         }
         if (_points == null || _points.Length < 2 || _totalLength <= 0)
@@ -124,6 +131,7 @@ public sealed class ShipMover : MonoBehaviour
             var seg = ShipPathRegistry.GetSegment(GameManager.Instance.StageId);
             if (seg == null)
             {
+                Speed = 0f;
                 return;
             }
             _points = seg.Points;
@@ -135,6 +143,12 @@ public sealed class ShipMover : MonoBehaviour
         _elapsed += Time.deltaTime;
 
         Pose p = Evaluate(Progress(_elapsed));
+
+        // 速さは「このフレームで進んだ距離 ÷ 時間」。台形の加減速もカーブの減速も、そのまま反映される。
+        Speed =
+            Time.deltaTime > 0f
+                ? Vector3.Distance(transform.position, p.position) / Time.deltaTime
+                : 0f;
         transform.SetPositionAndRotation(p.position, p.rotation);
 
         // ★終端に着いた瞬間を1回だけ報告する。
