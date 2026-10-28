@@ -241,7 +241,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d6d159e457eeaae95d8823d9f8167d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _thresholds: 64000000fa000000f4010000
+  _thresholds: 64000000dc0000006801000008020000b2020000660300002e04000000050000dc050000
   _stageClearBonusExp: 50
   _phaseManager: {fileID: 7400000000000000005}
 --- !u!1 &7200000000000000004

@@ -1833,7 +1833,7 @@ MonoBehaviour:
   _stats:
     Damage: 10
     FireRate: 4
-    Range: 10
+    Range: 20
   _damageableMask:
     serializedVersion: 2
     m_Bits: 64
