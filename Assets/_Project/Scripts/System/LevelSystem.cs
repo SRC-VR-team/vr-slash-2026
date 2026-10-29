@@ -35,6 +35,30 @@ public sealed class LevelSystem : MonoBehaviour, IGameStateResettable
     /// <summary>次のレベルまでの閾値。最大レベルなら現在値を返す。</summary>
     public int NextThreshold => Level - 1 < _thresholds.Length ? _thresholds[Level - 1] : Exp;
 
+    /// <summary>今のレベルに上がった時点の累計経験値。Lv1 は 0。</summary>
+    public int CurrentLevelThreshold =>
+        Level >= 2 && Level - 2 < _thresholds.Length ? _thresholds[Level - 2] : 0;
+
+    /// <summary>
+    /// 今のレベルの中での進み具合（0〜1）。最大レベルなら 1。
+    /// ★ゲージは累計ではなく「このレベルに必要な分」で見せる。
+    ///   累計で割ると、上がった直後でもゲージが前のレベルの分だけ埋まって見える。
+    /// </summary>
+    public float LevelProgress
+    {
+        get
+        {
+            if (Level - 1 >= _thresholds.Length)
+            {
+                return 1f;
+            }
+
+            int floor = CurrentLevelThreshold;
+            int span = NextThreshold - floor;
+            return span > 0 ? Mathf.Clamp01((float)(Exp - floor) / span) : 0f;
+        }
+    }
+
     /// <summary>
     /// Exp を加算する。<paramref name="isEnemyDefeated"/> が true（＝敵撃破由来）のときだけ、
     /// InStage 以外で弾く（#55）。クリアボーナスは Intermission に入った瞬間に入るので false で呼ぶこと。

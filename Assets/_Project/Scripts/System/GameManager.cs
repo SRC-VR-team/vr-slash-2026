@@ -58,6 +58,9 @@ public sealed class GameManager : MonoBehaviour
     /// </summary>
     public int NextExpThreshold => _levelSystem != null ? _levelSystem.NextThreshold : 0;
 
+    /// <summary>今のレベルの中での経験値の進み具合（0〜1）。ゲージはこれを使う。</summary>
+    public float ExpProgress => _levelSystem != null ? _levelSystem.LevelProgress : 0f;
+
     /// <summary>未消費の強化選択回数。UI はこれが 0 になるまで選ばせる。</summary>
     public int PendingUpgradeChoices =>
         _levelSystem != null ? _levelSystem.PendingUpgradeChoices : 0;

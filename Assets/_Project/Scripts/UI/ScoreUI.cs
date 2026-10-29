@@ -167,7 +167,9 @@ public sealed class ScoreUI : MonoBehaviour
             _levelLabel.SetText("Lv {0}", gm.Level);
         }
 
-        ApplyExpFill(next > 0 ? (float)exp / next : 0f);
+        // ★ゲージは「今のレベルに必要な分のうち、どれだけ貯まったか」。累計 ÷ 累計にしない。
+        //   AddExp の途中（Level++ 前）は 1 を超えて満タンに見えるが、直後の OnLevelUp で引き直される。
+        ApplyExpFill(gm != null ? gm.ExpProgress : (next > 0 ? (float)exp / next : 0f));
     }
 
     /// <summary>
