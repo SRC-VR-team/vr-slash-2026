@@ -17,6 +17,11 @@ public sealed class StageTrigger : MonoBehaviour
     // OnTriggerEnter が何度も来る。1本のラインは1回だけ報告する。
     private bool _fired;
 
+    private BoxCollider _box;
+
+    /// <summary>★速いと箱を飛び越えて OnTriggerEnter が来ないので、通った線でも調べる。</summary>
+    private readonly ShipPassage _passage = new ShipPassage();
+
     /// <summary>
     /// #60 の Streamer が SetActive の直前に呼ぶ。同じチャンク Prefab を複数回使うため、
     /// waveId をステージごとに一意にする（Stage1 → 101,102 / Stage2 → 201,202）。
@@ -27,7 +32,25 @@ public sealed class StageTrigger : MonoBehaviour
         _waveId += offset;
     }
 
+    private void Awake()
+    {
+        _box = GetComponent<BoxCollider>();
+    }
+
+    private void Update()
+    {
+        if (!_fired && _passage.Crossed(_box))
+        {
+            Fire();
+        }
+    }
+
     private void OnTriggerEnter(Collider other)
+    {
+        Fire();
+    }
+
+    private void Fire()
     {
         if (_fired)
         {

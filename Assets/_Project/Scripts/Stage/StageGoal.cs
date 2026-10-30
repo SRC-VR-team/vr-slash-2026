@@ -23,6 +23,11 @@ public sealed class StageGoal : MonoBehaviour
 
     private bool _fired;
 
+    private BoxCollider _box;
+
+    /// <summary>★速いと箱を飛び越えて OnTriggerEnter が来ないので、通った線でも調べる。</summary>
+    private readonly ShipPassage _passage = new ShipPassage();
+
     /// <summary>#60 の Streamer が SetActive の直前に呼ぶ。Inspector では設定しない。</summary>
     public void AssignStageId(int stageId, bool isFinal)
     {
@@ -30,7 +35,25 @@ public sealed class StageGoal : MonoBehaviour
         _isFinalStage = isFinal;
     }
 
+    private void Awake()
+    {
+        _box = GetComponent<BoxCollider>();
+    }
+
+    private void Update()
+    {
+        if (!_fired && _passage.Crossed(_box))
+        {
+            Fire();
+        }
+    }
+
     private void OnTriggerEnter(Collider other)
+    {
+        Fire();
+    }
+
+    private void Fire()
     {
         if (_fired)
         {
