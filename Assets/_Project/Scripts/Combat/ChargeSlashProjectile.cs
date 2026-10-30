@@ -111,7 +111,15 @@ public sealed class ChargeSlashProjectile : MonoBehaviour
                 continue;
 
             Vector3 point = collider.ClosestPoint(transform.position);
-            target.TakeDamage(new DamageInfo(_damage, point, _damageNormal, DamageType.Sword));
+            target.TakeDamage(
+                new DamageInfo(
+                    _damage,
+                    point,
+                    _damageNormal,
+                    DamageType.Sword,
+                    DamageSource.SwordCharge
+                )
+            );
             if (target.BuildsCombo)
             {
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);

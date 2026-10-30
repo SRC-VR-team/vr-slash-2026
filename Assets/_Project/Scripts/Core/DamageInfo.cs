@@ -35,13 +35,49 @@ public readonly struct DamageInfo
 
     public readonly DamageType Type;
 
-    public DamageInfo(float amount, Vector3 point, Vector3 normal, DamageType type)
+    /// <summary>何で与えたか（プレイログの内訳用）。省略すると Unknown。</summary>
+    public readonly DamageSource Source;
+
+    public DamageInfo(
+        float amount,
+        Vector3 point,
+        Vector3 normal,
+        DamageType type,
+        DamageSource source = DamageSource.Unknown
+    )
     {
         Amount = amount;
         Point = point;
         Normal = normal;
         Type = type;
+        Source = source;
     }
+}
+
+/// <summary>
+/// ダメージの出どころの内訳（プレイログ用）。「参加者がどの攻撃で敵を倒しているか」を知るために使う。
+/// ★挙動の分岐には使わない（切断するかどうか等は DamageType で決める）。
+/// ★CSV の列名になるので、名前を変えると過去のログと突き合わせられなくなる。
+/// </summary>
+public enum DamageSource
+{
+    Unknown,
+
+    /// <summary>銃の通常弾。</summary>
+    GunShot,
+    GunShotgun,
+    GunLaser,
+    GunHoming,
+    GunExplosive,
+    GunLightning,
+
+    /// <summary>剣の振り（剣の爆発モジュールの直撃も含む）。</summary>
+    SwordSlash,
+    SwordCharge,
+    SwordDoT,
+
+    /// <summary>剣の爆発モジュールの周囲ダメージ。</summary>
+    SwordExplosion,
 }
 
 /// <summary>

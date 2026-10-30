@@ -208,7 +208,8 @@ public sealed class EnemyHealth
                     _dotDamagePerTick,
                     dotPoint,
                     transform.TransformDirection(_dotLocalNormal).normalized,
-                    DamageType.Sword
+                    DamageType.Sword,
+                    DamageSource.SwordDoT
                 )
             );
 
@@ -375,7 +376,15 @@ public sealed class EnemyHealth
         _brain?.NotifyDead();
 
         GameManager.Instance?.ReportEnemyDefeated(
-            new EnemyDefeatedInfo(score, exp, transform.position, _waveId, aliveSeconds)
+            new EnemyDefeatedInfo(
+                score,
+                exp,
+                transform.position,
+                _waveId,
+                aliveSeconds,
+                info.Type,
+                info.Source
+            )
         );
         _spawner?.NotifyDead(this, _waveId);
 

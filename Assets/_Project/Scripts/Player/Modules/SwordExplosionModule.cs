@@ -43,9 +43,7 @@ public sealed class SwordExplosionModule : MonoBehaviour, IWeaponModule, IWeapon
 
     public void OnHit(in HitContext ctx)
     {
-        if (ctx.Weapon != WeaponKind.Sword ||
-            !_armedForSwing ||
-            ctx.Target == null)
+        if (ctx.Weapon != WeaponKind.Sword || !_armedForSwing || ctx.Target == null)
         {
             return;
         }
@@ -54,12 +52,21 @@ public sealed class SwordExplosionModule : MonoBehaviour, IWeaponModule, IWeapon
         _nextReadyTime = Time.time + _cooldownSeconds;
         _damagedTargets.Clear();
 
-        int count = Physics.OverlapSphereNonAlloc(ctx.Point, _explosionRadius, _overlapBuf, _damageableMask);
+        int count = Physics.OverlapSphereNonAlloc(
+            ctx.Point,
+            _explosionRadius,
+            _overlapBuf,
+            _damageableMask
+        );
         for (int i = 0; i < count; i++)
         {
             Collider collider = _overlapBuf[i];
             IDamageable target = collider.GetComponentInParent<IDamageable>();
-            if (target == null || object.ReferenceEquals(target, ctx.Target) || !_damagedTargets.Add(target))
+            if (
+                target == null
+                || object.ReferenceEquals(target, ctx.Target)
+                || !_damagedTargets.Add(target)
+            )
             {
                 continue;
             }
@@ -75,11 +82,15 @@ public sealed class SwordExplosionModule : MonoBehaviour, IWeaponModule, IWeapon
                 normal = ctx.Normal;
             }
 
-            target.TakeDamage(new DamageInfo(
-                _explosionDamage * _swingDamageScale,
-                point,
-                normal,
-                DamageType.Explosion));
+            target.TakeDamage(
+                new DamageInfo(
+                    _explosionDamage * _swingDamageScale,
+                    point,
+                    normal,
+                    DamageType.Explosion,
+                    DamageSource.SwordExplosion
+                )
+            );
             if (target.BuildsCombo)
             {
                 GameManager.Instance?.ReportHitLanded(DamageType.Sword);

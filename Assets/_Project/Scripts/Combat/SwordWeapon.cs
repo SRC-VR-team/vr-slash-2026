@@ -263,7 +263,13 @@ public sealed class SwordWeapon : MonoBehaviour
             // Normal は「この一撃で割れる面の法線」（#57 の規約）。
             // 刃が薙いだ面をそのまま渡すので、斬った軌跡どおりに割れる。
             target.TakeDamage(
-                new DamageInfo(_swingDamage, point, cutPlane.normal, DamageType.Sword)
+                new DamageInfo(
+                    _swingDamage,
+                    point,
+                    cutPlane.normal,
+                    DamageType.Sword,
+                    DamageSource.SwordSlash
+                )
             );
             OnHitLanded?.Invoke(hit);
             if (target.BuildsCombo)

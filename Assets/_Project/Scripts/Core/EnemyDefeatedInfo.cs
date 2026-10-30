@@ -18,12 +18,28 @@ public readonly struct EnemyDefeatedInfo
     /// </summary>
     public readonly float AliveSeconds;
 
-    public EnemyDefeatedInfo(int score, int exp, Vector3 position, int waveId, float aliveSeconds)
+    /// <summary>とどめを刺した攻撃の種類（Sword なら切断で倒した）。プレイログ用。</summary>
+    public readonly DamageType KilledBy;
+
+    /// <summary>とどめを刺した攻撃の内訳（どのモジュールか）。プレイログ用。</summary>
+    public readonly DamageSource Source;
+
+    public EnemyDefeatedInfo(
+        int score,
+        int exp,
+        Vector3 position,
+        int waveId,
+        float aliveSeconds,
+        DamageType killedBy = DamageType.Gun,
+        DamageSource source = DamageSource.Unknown
+    )
     {
         Score = score;
         Exp = exp;
         Position = position;
         WaveId = waveId;
         AliveSeconds = aliveSeconds;
+        KilledBy = killedBy;
+        Source = source;
     }
 }

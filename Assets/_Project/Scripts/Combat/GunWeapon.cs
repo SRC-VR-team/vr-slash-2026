@@ -1437,7 +1437,11 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             return false;
         }
 
-        _chainLightningObject = Instantiate(_chainLightningEffectPrefab, transform, false).gameObject;
+        _chainLightningObject = Instantiate(
+            _chainLightningEffectPrefab,
+            transform,
+            false
+        ).gameObject;
         _chainLightningObject.name = "Chain Lightning Effect (Runtime)";
         _chainLightningObject.hideFlags = HideFlags.HideAndDontSave;
         _chainLightning = _chainLightningObject.GetComponent<ChainLightningEffect>();
@@ -1609,7 +1613,9 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
         if (target == null || (target is Object unityTarget && unityTarget == null))
             return;
 
-        target.TakeDamage(new DamageInfo(damage, point, normal, DamageType.Gun));
+        target.TakeDamage(
+            new DamageInfo(damage, point, normal, DamageType.Gun, SourceOf(shotKind))
+        );
 
         // 障害物は数えない（#59）。GameManager が無い Sandbox でも落ちない書き方。
         if (target.BuildsCombo)
@@ -1631,6 +1637,21 @@ public sealed class GunWeapon : MonoBehaviour, IShotHitReceiver
             SpawnHitEffect((target as Component)?.transform, point, normal);
             GameManager.Instance?.RequestSe(SeId.GunHit, point);
         }
+    }
+
+    /// <summary>弾の種類 → プレイログの内訳。どのモジュールで倒したかを残すため。</summary>
+    private static DamageSource SourceOf(ShotKind kind)
+    {
+        return kind switch
+        {
+            ShotKind.Hitscan => DamageSource.GunShot,
+            ShotKind.Spread => DamageSource.GunShotgun,
+            ShotKind.Piercing => DamageSource.GunLaser,
+            ShotKind.Homing => DamageSource.GunHoming,
+            ShotKind.Explosive => DamageSource.GunExplosive,
+            ShotKind.Lightning => DamageSource.GunLightning,
+            _ => DamageSource.Unknown,
+        };
     }
 
     /// <summary>有効なInStage中の銃弾命中だけを共通命中処理へ渡す。</summary>

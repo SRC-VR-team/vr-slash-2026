@@ -44,6 +44,9 @@ public sealed class GameManager : MonoBehaviour
     [SerializeField]
     private RunRecordStore _runRecordStore;
 
+    [SerializeField]
+    private PlayLogRecorder _playLogRecorder;
+
     // ===== 読み取り専用（pull）===== 実処理は各 System に委譲するだけ
 
     public int Score => _scoreSystem != null ? _scoreSystem.Score : 0;
@@ -152,6 +155,11 @@ public sealed class GameManager : MonoBehaviour
         if (_waveSystem != null)
         {
             _waveSystem.ReportEnemyDefeated(in info);
+        }
+
+        if (_playLogRecorder != null)
+        {
+            _playLogRecorder.ReportEnemyDefeated(in info);
         }
     }
 
@@ -323,6 +331,8 @@ public sealed class GameManager : MonoBehaviour
             _difficultySystem = GetComponentInChildren<DifficultySystem>(true);
         if (_runRecordStore == null)
             _runRecordStore = GetComponentInChildren<RunRecordStore>(true);
+        if (_playLogRecorder == null)
+            _playLogRecorder = GetComponentInChildren<PlayLogRecorder>(true);
     }
 
     private void OnDestroy()
