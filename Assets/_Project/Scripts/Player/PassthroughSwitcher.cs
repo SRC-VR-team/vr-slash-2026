@@ -39,6 +39,7 @@ public sealed class PassthroughSwitcher : MonoBehaviour
     private CameraClearFlags _savedClearFlags;
     private Color _savedBackground;
     private bool _savedPostProcessing;
+    private bool _savedHdr;
     private bool _saved;
 
     private void Awake()
@@ -138,6 +139,12 @@ public sealed class PassthroughSwitcher : MonoBehaviour
     /// ★ポストプロセスもパススルー中は切る。RP Asset の「Post Processing の Alpha 出力」が
     ///   オフなので、ポストプロセスを通すとアルファが 1 で塗られ、現実の映像が隠れてしまう
     ///   （ビネット等が現実に乗る問題もこれで一緒に消える）。
+    ///
+    /// ★HDR もパススルー中は切る。URP は HDR（32bit）のとき、GPU が対応していれば中間バッファに
+    ///   アルファの無い B10G11R11 を選ぶ（Player Settings の Preserve framebuffer alpha が OFF のため）。
+    ///   すると背景のアルファ 0 が消えて全面がアルファ 1 になり、Underlay のパススルーが隠れて真っ黒になる。
+    ///   Quest 実機はこの形式を使えずアルファ付きの形式に落ちるので映るが、
+    ///   Link 経由の Editor（PC の GPU）ではこの形式が選ばれて映らなかった。
     /// </summary>
     private void ApplyCamera(bool on)
     {
@@ -155,11 +162,13 @@ public sealed class PassthroughSwitcher : MonoBehaviour
                 _savedClearFlags = _camera.clearFlags;
                 _savedBackground = _camera.backgroundColor;
                 _savedPostProcessing = cameraData != null && cameraData.renderPostProcessing;
+                _savedHdr = _camera.allowHDR;
                 _saved = true;
             }
 
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            _camera.allowHDR = false;
             if (cameraData != null)
             {
                 cameraData.renderPostProcessing = false;
@@ -172,6 +181,7 @@ public sealed class PassthroughSwitcher : MonoBehaviour
         {
             _camera.clearFlags = _savedClearFlags;
             _camera.backgroundColor = _savedBackground;
+            _camera.allowHDR = _savedHdr;
             if (cameraData != null)
             {
                 cameraData.renderPostProcessing = _savedPostProcessing;
