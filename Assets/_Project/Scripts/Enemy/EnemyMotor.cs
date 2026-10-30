@@ -27,11 +27,18 @@ public sealed class EnemyMotor : MonoBehaviour
     [SerializeField]
     private float _arriveDistance = 0.05f;
 
+    [Header("取り付く位置のばらつき（度）。円周上の一番近い点から ± この角度だけずらす")]
+    [SerializeField]
+    private float _approachAngleJitter = 30f;
+
     /// <summary>
     /// 取り付く位置の、<b>プレイヤーのローカル空間での</b>オフセット。
     /// ワールド固定にすると、船が曲がった瞬間に「後ろ」だったはずの位置が横や前になる。
     /// </summary>
     private Vector3 _localApproachOffset;
+
+    /// <summary>_localApproachOffset を決めたか。追いかけ始めた最初のフレームで1回だけ決める。</summary>
+    private bool _hasApproachOffset;
 
     /// <summary>個体ごとの揺れの位相。全員同じだと人形が並んでいるように見える。</summary>
     private float _bobPhase;
@@ -46,14 +53,31 @@ public sealed class EnemyMotor : MonoBehaviour
 
     private void Awake()
     {
-        // ★全員が同じ点を目指さない。素直にプレイヤーへ向かわせると船の後ろに縦一列に並ぶ。
-        //   角度を π〜2π に限っているのは「後ろ半周にだけ取り付く」という設計判断
-        //   （わざわざ回り込んで正面に出るのが不自然なため）。
-        float angle = Random.Range(Mathf.PI / 6, Mathf.PI * 5 / 6);
+        _bobPhase = Random.Range(0f, Mathf.PI * 2f);
+    }
+
+    /// <summary>
+    /// 取り付く位置を決める。プレイヤーを中心とした半径 KeepDistance の円周上で、
+    /// <b>敵から一番近い点</b>に ±_approachAngleJitter 度の乱数を足した点。
+    /// ★一番近い点だけだと、同じ方向から来た敵が同じ点に重なる。乱数でばらけさせる。
+    /// ★わざわざ回り込まないので、来た側にそのまま取り付く。
+    /// </summary>
+    private void DecideApproachOffset(Transform target)
+    {
+        // プレイヤーのローカル空間で見た、プレイヤー → 敵 の向き（水平のみ）
+        Vector3 local =
+            Quaternion.Inverse(target.rotation) * (transform.position - target.position);
+        local.y = 0f;
+
+        float angle =
+            local.sqrMagnitude > 0.0001f
+                ? Mathf.Atan2(local.z, local.x)
+                : Random.Range(0f, Mathf.PI * 2f); // 真上に居て向きが決まらないときは適当に
+        angle += Random.Range(-_approachAngleJitter, _approachAngleJitter) * Mathf.Deg2Rad;
+
         float keep = _data != null ? _data.KeepDistance : 1f;
         _localApproachOffset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * keep;
-
-        _bobPhase = Random.Range(0f, Mathf.PI * 2f);
+        _hasApproachOffset = true;
     }
 
     private void Update()
@@ -73,6 +97,11 @@ public sealed class EnemyMotor : MonoBehaviour
         if (target == null)
         {
             return; // Sandbox でプレイヤーが居なくても落ちない
+        }
+
+        if (!_hasApproachOffset)
+        {
+            DecideApproachOffset(target);
         }
 
         // ★オフセットをプレイヤーの向きで回す。これで船が曲がっても「後ろ」に居続ける。
