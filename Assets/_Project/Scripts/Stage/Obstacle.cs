@@ -6,7 +6,7 @@ using UnityEngine;
 /// 被弾はコンボ消失（#58）を伴うので、撃ち損ねの損失は二重になる。
 ///
 /// ★プレイヤーへのダメージは IDamageable 経由。
-///   このクラスは「船に当たった」ことを知らず、相手が誰かも見ない。
+///   通過対象は _passerLayers で絞り（#277）、型名やタグは見ない。
 ///   PlayerHitbox に TakeDamage を渡すだけで、敵の攻撃（#45）と完全に同じ経路になる。
 ///
 /// ★Destroy しない。SetActive と enabled の切り替えだけで表現し、Restore() で元に戻す。
@@ -45,6 +45,10 @@ public sealed class Obstacle : MonoBehaviour, IDamageable, IThreat
 
     [SerializeField]
     private Collider _passZone;
+
+    [Header("通過判定")]
+    [SerializeField]
+    private LayerMask _passerLayers = 1 << 8; // Player レイヤーは初期化子で名前から取得できないため番号で指定する（#277）。
 
     private float _hp;
 
@@ -92,11 +96,16 @@ public sealed class Obstacle : MonoBehaviour, IDamageable, IThreat
 
     /// <summary>
     /// 船が壊れていない障害物を通過した。
-    /// ★相手が船かどうかを判定しない。Layer Collision Matrix（StageTrigger × Player）で絞る。
+    /// ★相手が船かどうかは _passerLayers（既定は Player レイヤー）で絞る（#277）。
     ///   コード内で型名やタグを見ると Player 担当への依存が生まれる（StageTrigger #34 と同じ方針）。
     /// </summary>
     private void OnTriggerEnter(Collider other)
     {
+        if ((_passerLayers.value & (1 << other.gameObject.layer)) == 0)
+        {
+            return;
+        }
+
         if (_hp <= 0f)
         {
             return;
